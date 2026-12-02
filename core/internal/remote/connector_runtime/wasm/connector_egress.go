@@ -7,12 +7,16 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 
 	extism "github.com/extism/go-sdk"
 	"github.com/gobwas/glob"
 	"github.com/open-iga/core/internal/domain"
 )
+
+// pathParameter matches a `{name}` path segment of a declared endpoint.
+var pathParameter = regexp.MustCompile(`^{\w+}$`)
 
 // maxEgressResponseBytes caps a connector HTTP response read into guest memory.
 const maxEgressResponseBytes = 16 * 1024 * 1024
@@ -112,15 +116,15 @@ func (c *ConnectorRuntime) doFetch(ctx context.Context, cp *extism.CurrentPlugin
 		return c.egressError(http.StatusForbidden, fmt.Sprintf("egress blocked: host %s is not in the connector's allowed domains %v", parsed.Hostname(), allowedDomains))
 	}
 
-	// Action level: host+method must match a resolved endpoint of the operation being executed
+	// Action level: host+method+path must match a resolved endpoint of the operation being executed
 	// endpoints are set on the context by Execute
 	allowedEndpoints := allowedEndpointsFrom(ctx)
 	method := strings.ToUpper(request.Method)
 	if method == "" {
 		method = http.MethodGet
 	}
-	if !allowedByEndpoints(allowedEndpoints, parsed.Hostname(), method) {
-		return c.egressError(http.StatusForbidden, fmt.Sprintf("egress blocked: %s method on %s does not match any endpoint declared for this operation", method, parsed.Hostname()))
+	if !allowedByEndpoints(allowedEndpoints, parsed, method) {
+		return c.egressError(http.StatusForbidden, fmt.Sprintf("egress blocked: %s %s%s does not match any endpoint declared for this operation", method, parsed.Hostname(), parsed.Path))
 	}
 
 	return c.send(ctx, request, method, parsed.Hostname())
@@ -159,19 +163,46 @@ func (c *ConnectorRuntime) send(ctx context.Context, request egressRequest, meth
 	return egressResponse{Status: httpResp.StatusCode, Body: string(data), Error: ""}
 }
 
-// allowedByEndpoints reports whether host+method matches any resolved endpoint. Empty endpoints
+// allowedByEndpoints reports whether host+method+path matches any resolved endpoint. Empty endpoints
 // (no operation context, or an operation with none declared) denies — egress fails closed.
-func allowedByEndpoints(endpoints []domain.ResolvedEndpoint, host string, method string) bool {
+func allowedByEndpoints(endpoints []domain.ResolvedEndpoint, target *url.URL, method string) bool {
 	for _, endpoint := range endpoints {
 		parsed, err := url.Parse(endpoint.URL)
 		if err != nil {
 			continue
 		}
-		if parsed.Hostname() == host && (endpoint.Method == "" || endpoint.Method == method) {
+		if parsed.Hostname() == target.Hostname() && (endpoint.Method == "" || endpoint.Method == method) && matchesPath(parsed.Path, target.Path) {
 			return true
 		}
 	}
+
 	return false
+}
+
+// matchesPath reports whether the target path matches the declared path, where a `{name}` path
+// parameter matches any one segment. Dot segments are denied, so a value cannot climb out of its slot.
+func matchesPath(declaredPath string, targetPath string) bool {
+	declared := strings.Split(declaredPath, "/")
+	target := strings.Split(targetPath, "/")
+	if len(declared) != len(target) {
+		return false
+	}
+
+	for index, segment := range declared {
+		if !matchesSegment(segment, target[index]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func matchesSegment(declared string, target string) bool {
+	if pathParameter.MatchString(declared) {
+		return target != "" && target != "." && target != ".."
+	}
+
+	return declared == target
 }
 
 func compileGlobs(patterns []string) []glob.Glob {
