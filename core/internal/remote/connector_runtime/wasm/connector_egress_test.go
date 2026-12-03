@@ -22,16 +22,19 @@ func TestMatchesAnyGlob(t *testing.T) {
 	assert.False(t, matchesAnyGlob(globs, "amazonaws.com.evil.com"))
 }
 
-func TestAllowedByEndpoints(t *testing.T) {
+func TestIsEndpointAllowed(t *testing.T) {
 	endpoints := []domain.ResolvedEndpoint{
 		{Method: "POST", URL: "https://api.personio.de/v2/auth/token"},
 		{Method: "GET", URL: "https://api.personio.de/v2/persons/{personId}/employments"},
 	}
-	allowed := func(method string, rawURL string) bool {
+	check := func(method string, rawURL string) endpointCheck {
 		target, err := url.Parse(rawURL)
 		require.NoError(t, err)
 
-		return allowedByEndpoints(endpoints, target, method)
+		return isEndpointAllowed(endpoints, target, method)
+	}
+	allowed := func(method string, rawURL string) bool {
+		return check(method, rawURL).allowed
 	}
 
 	t.Run("allows a declared host+method+path", func(t *testing.T) {
@@ -43,7 +46,7 @@ func TestAllowedByEndpoints(t *testing.T) {
 	})
 
 	t.Run("denies an undeclared path on a declared host", func(t *testing.T) {
-		assert.False(t, allowed("GET", "https://api.personio.de/v2/persons"))
+		assert.ErrorContains(t, check("GET", "https://api.personio.de/v2/persons").err, "path /v2/persons does not match")
 		assert.False(t, allowed("POST", "https://api.personio.de/v2/auth/token/extra"))
 	})
 
@@ -51,21 +54,41 @@ func TestAllowedByEndpoints(t *testing.T) {
 		assert.False(t, allowed("GET", "https://api.personio.de/v2/persons//employments"))
 		assert.False(t, allowed("GET", "https://api.personio.de/v2/persons/../employments"))
 		assert.False(t, allowed("GET", "https://api.personio.de/v2/persons/42%2Fx/employments"))
+		assert.False(t, allowed("GET", "https://api.personio.de/v2/persons/..;/employments"))
+		assert.False(t, allowed("GET", `https://api.personio.de/v2/persons/..\employments`))
+	})
+
+	t.Run("allows an id with unreserved characters, @ and :", func(t *testing.T) {
+		assert.True(t, allowed("GET", "https://api.personio.de/v2/persons/jane.doe@example.com/employments"))
+		assert.True(t, allowed("GET", "https://api.personio.de/v2/persons/arn:aws:iam::42:user~x/employments"))
+	})
+
+	t.Run("treats an empty path as the root path", func(t *testing.T) {
+		rootEndpoints := []domain.ResolvedEndpoint{
+			{Method: "POST", URL: "https://iam.amazonaws.com"},
+			{Method: "POST", URL: "https://sts.amazonaws.com/"},
+		}
+		for _, rawURL := range []string{"https://iam.amazonaws.com/", "https://sts.amazonaws.com"} {
+			target, err := url.Parse(rawURL)
+			require.NoError(t, err)
+
+			assert.True(t, isEndpointAllowed(rootEndpoints, target, "POST").allowed, rawURL)
+		}
 	})
 
 	t.Run("denies an undeclared host", func(t *testing.T) {
-		assert.False(t, allowed("POST", "https://evil.personio.de/v2/auth/token"))
+		assert.ErrorContains(t, check("POST", "https://evil.personio.de/v2/auth/token").err, "host evil.personio.de does not match")
 	})
 
 	t.Run("denies a mismatched method", func(t *testing.T) {
-		assert.False(t, allowed("GET", "https://api.personio.de/v2/auth/token"))
+		assert.ErrorContains(t, check("DELETE", "https://api.personio.de/v2/auth/token").err, "method DELETE does not match")
 	})
 
 	t.Run("fails closed on empty endpoints", func(t *testing.T) {
 		target, err := url.Parse("https://api.personio.de/v2/auth/token")
 		require.NoError(t, err)
 
-		assert.False(t, allowedByEndpoints(nil, target, "POST"))
+		assert.False(t, isEndpointAllowed(nil, target, "POST").allowed)
 	})
 }
 
