@@ -7,12 +7,20 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 
 	extism "github.com/extism/go-sdk"
 	"github.com/gobwas/glob"
 	"github.com/open-iga/core/internal/domain"
 )
+
+// pathParameter matches a `{name}` path segment of a declared endpoint.
+var pathParameter = regexp.MustCompile(`^{\w+}$`)
+
+// pathParameterValue allows only RFC 3986 unreserved characters plus `@` and `:` in a path parameter
+// value, so characters that some servers normalize (`;`, `\`) cannot climb out of the segment.
+var pathParameterValue = regexp.MustCompile(`^[A-Za-z0-9._~@:-]+$`)
 
 // maxEgressResponseBytes caps a connector HTTP response read into guest memory.
 const maxEgressResponseBytes = 16 * 1024 * 1024
@@ -112,15 +120,15 @@ func (c *ConnectorRuntime) doFetch(ctx context.Context, cp *extism.CurrentPlugin
 		return c.egressError(http.StatusForbidden, fmt.Sprintf("egress blocked: host %s is not in the connector's allowed domains %v", parsed.Hostname(), allowedDomains))
 	}
 
-	// Action level: host+method must match a resolved endpoint of the operation being executed
+	// Action level: host+method+path must match a resolved endpoint of the operation being executed
 	// endpoints are set on the context by Execute
 	allowedEndpoints := allowedEndpointsFrom(ctx)
 	method := strings.ToUpper(request.Method)
 	if method == "" {
 		method = http.MethodGet
 	}
-	if !allowedByEndpoints(allowedEndpoints, parsed.Hostname(), method) {
-		return c.egressError(http.StatusForbidden, fmt.Sprintf("egress blocked: %s method on %s does not match any endpoint declared for this operation", method, parsed.Hostname()))
+	if check := isEndpointAllowed(allowedEndpoints, parsed, method); !check.allowed {
+		return c.egressError(http.StatusForbidden, fmt.Sprintf("egress blocked: %v", check.err))
 	}
 
 	return c.send(ctx, request, method, parsed.Hostname())
@@ -159,19 +167,80 @@ func (c *ConnectorRuntime) send(ctx context.Context, request egressRequest, meth
 	return egressResponse{Status: httpResp.StatusCode, Body: string(data), Error: ""}
 }
 
-// allowedByEndpoints reports whether host+method matches any resolved endpoint. Empty endpoints
-// (no operation context, or an operation with none declared) denies — egress fails closed.
-func allowedByEndpoints(endpoints []domain.ResolvedEndpoint, host string, method string) bool {
+// endpointCheck is the result of isEndpointAllowed; err says which part does not match.
+type endpointCheck struct {
+	allowed bool
+	err     error
+}
+
+// isEndpointAllowed checks host+method+path against the resolved endpoints. Empty endpoints
+// (no operation context, or none declared) deny: egress fails closed.
+func isEndpointAllowed(endpoints []domain.ResolvedEndpoint, target *url.URL, method string) endpointCheck {
+	hostMatched := false
+	methodMatched := false
+
 	for _, endpoint := range endpoints {
 		parsed, err := url.Parse(endpoint.URL)
-		if err != nil {
+		if err != nil || parsed.Hostname() != target.Hostname() {
 			continue
 		}
-		if parsed.Hostname() == host && (endpoint.Method == "" || endpoint.Method == method) {
-			return true
+		hostMatched = true
+
+		if endpoint.Method != "" && endpoint.Method != method {
+			continue
+		}
+		methodMatched = true
+
+		if matchesPath(parsed.Path, target.Path) {
+			return endpointCheck{allowed: true, err: nil}
 		}
 	}
-	return false
+
+	if !hostMatched {
+		return endpointCheck{allowed: false, err: fmt.Errorf("host %s does not match any endpoint declared for this operation", target.Hostname())}
+	}
+
+	if !methodMatched {
+		return endpointCheck{allowed: false, err: fmt.Errorf("method %s does not match any endpoint declared for host %s", method, target.Hostname())}
+	}
+
+	return endpointCheck{allowed: false, err: fmt.Errorf("path %s does not match any endpoint declared for %s %s", target.Path, method, target.Hostname())}
+}
+
+// matchesPath reports whether the target path matches the declared path, where a `{name}` path
+// parameter matches any one segment. Dot segments are denied, so a value cannot climb out of its slot.
+func matchesPath(declaredPath string, targetPath string) bool {
+	declared := strings.Split(toRootIfEmpty(declaredPath), "/")
+	target := strings.Split(toRootIfEmpty(targetPath), "/")
+
+	if len(declared) != len(target) {
+		return false
+	}
+
+	for index, segment := range declared {
+		if !matchesSegment(segment, target[index]) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// toRootIfEmpty maps an empty path to "/", because HTTP sends "/" for an empty path.
+func toRootIfEmpty(path string) string {
+	if path == "" {
+		return "/"
+	}
+
+	return path
+}
+
+func matchesSegment(declared string, target string) bool {
+	if pathParameter.MatchString(declared) {
+		return pathParameterValue.MatchString(target) && target != "." && target != ".."
+	}
+
+	return declared == target
 }
 
 func compileGlobs(patterns []string) []glob.Glob {
