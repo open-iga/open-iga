@@ -74,6 +74,7 @@ func TestConfigManager(t *testing.T) {
 				SignIn:             "/auth/sign-in",
 				GoogleAuthCallback: "/auth/google/callback",
 			},
+			Smtp: Smtp{Port: "587"},
 		}, config)
 	})
 }

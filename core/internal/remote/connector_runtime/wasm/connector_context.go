@@ -20,3 +20,17 @@ func allowedEndpointsFrom(ctx context.Context) []domain.ResolvedEndpoint {
 	endpoints, _ := ctx.Value(allowedEndpointsKey{}).([]domain.ResolvedEndpoint)
 	return endpoints
 }
+
+// emailRecipientKey carries the identity email of the current invocation, so the shared sendEmail host function sends only to it.
+type emailRecipientKey struct{}
+
+func withEmailRecipient(ctx context.Context, recipient string) context.Context {
+	return context.WithValue(ctx, emailRecipientKey{}, recipient)
+}
+
+// emailRecipientFrom returns the recipient set by withEmailRecipient, or "" (sendEmail fails) if none was set.
+func emailRecipientFrom(ctx context.Context) string {
+	recipient, _ := ctx.Value(emailRecipientKey{}).(string)
+
+	return recipient
+}

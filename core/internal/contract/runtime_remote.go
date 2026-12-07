@@ -32,6 +32,11 @@ type ConnectorRuntime interface {
 	Execute(ctx context.Context, url string, hash string, invocation domain.ConnectorInvocation) ([]byte, error)
 }
 
+// EmailSender delivers a rendered email. It fails with domain.ErrEmailNotConfigured when no mail server is set.
+type EmailSender interface {
+	Send(ctx context.Context, email *domain.Email) error
+}
+
 // WorkflowEngine runs workflow runs durably: a run survives a restart. A step waits at its gate until it is continued, and fails after 30 days.
 type WorkflowEngine interface {
 	// Launch starts the engine with the step runner that executes each step, the queue of each type that has one, and the starter it calls on each tick of a schedule; it also picks up runs left from before a restart.

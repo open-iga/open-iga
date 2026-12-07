@@ -26,14 +26,14 @@ func tlsServe(t *testing.T, body []byte) (*ConnectorRuntime, string) {
 	}))
 	t.Cleanup(srv.Close)
 
-	rt := NewConnectorRuntime(testutil.NewTestLogger())
+	rt := NewConnectorRuntime(testutil.NewTestLogger(), nil)
 	rt.httpClient = srv.Client()
 	return rt, srv.URL
 }
 
 func TestConnectorRuntime_ValidateConnectorByURL(t *testing.T) {
 	t.Run("errors when hash is empty", func(t *testing.T) {
-		rt := NewConnectorRuntime(testutil.NewTestLogger())
+		rt := NewConnectorRuntime(testutil.NewTestLogger(), nil)
 
 		spec, err := rt.ValidateConnectorByURL(context.TODO(), "https://example.com/aws.wasm", "")
 
@@ -42,7 +42,7 @@ func TestConnectorRuntime_ValidateConnectorByURL(t *testing.T) {
 	})
 
 	t.Run("rejects non-https urls", func(t *testing.T) {
-		rt := NewConnectorRuntime(testutil.NewTestLogger())
+		rt := NewConnectorRuntime(testutil.NewTestLogger(), nil)
 
 		spec, err := rt.ValidateConnectorByURL(context.TODO(), "http://example.com/aws.wasm", "somehash")
 
@@ -51,7 +51,7 @@ func TestConnectorRuntime_ValidateConnectorByURL(t *testing.T) {
 	})
 
 	t.Run("blocks non-public addresses", func(t *testing.T) {
-		rt := NewConnectorRuntime(testutil.NewTestLogger()) // the real, secure client
+		rt := NewConnectorRuntime(testutil.NewTestLogger(), nil) // the real, secure client
 
 		spec, err := rt.ValidateConnectorByURL(context.TODO(), "https://127.0.0.1:9/aws.wasm", "somehash")
 
