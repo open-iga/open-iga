@@ -20,6 +20,8 @@ type ConnectorInvocation struct {
 	ManagedResource string
 	Type            string
 	Input           json.RawMessage
+	// EmailRecipient is the identity's address from the DB. The host sends connector emails only to it; the connector never sets it.
+	EmailRecipient string
 }
 
 type ConnectorValidationStatus string

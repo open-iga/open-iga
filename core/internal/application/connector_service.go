@@ -143,6 +143,7 @@ func (c *ConnectorService) Execute(ctx context.Context, connectorName string, ma
 		ManagedResource: managedResource,
 		Type:            operation.Type(),
 		Input:           input,
+		EmailRecipient:  toEmailRecipient(data.Identity),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("execute connector %s: %w", connectorName, err)
@@ -157,6 +158,15 @@ func (c *ConnectorService) Execute(ctx context.Context, connectorName string, ma
 	c.logger.Info("connector executed", "connector", connectorName, "resource", managedResource, "action", action, "output", output)
 
 	return output, nil
+}
+
+// toEmailRecipient returns the identity's address, or "" when the operation has no identity.
+func toEmailRecipient(identity *domain.Identity) string {
+	if identity == nil {
+		return ""
+	}
+
+	return identity.Email
 }
 
 // loadOperationData loads the rows the ref points to. The tenant and entitlement must belong to the

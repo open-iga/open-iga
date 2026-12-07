@@ -145,13 +145,38 @@ func TestConnectorService_Execute_BuildsInputFromDB(t *testing.T) {
 	identities.EXPECT().GetIdentityById(gomock.Any(), identityID).Return(&domain.Identity{Email: "a@b.c", FirstName: "Ada", LastName: "L"}, nil)
 	runtime.EXPECT().Execute(gomock.Any(), "u", "h", domain.ConnectorInvocation{
 		Kind: domain.AccountActionKind, ManagedResource: "iam-user", Type: "create",
-		Input: json.RawMessage(`{"tenant":{"id":"acct-1"},"email":"a@b.c","firstname":"Ada","lastname":"L"}`),
+		Input:          json.RawMessage(`{"tenant":{"id":"acct-1"},"email":"a@b.c","firstname":"Ada","lastname":"L"}`),
+		EmailRecipient: "a@b.c",
 	}).Return([]byte(`{"accountId":"arn:1","created":true}`), nil)
 
 	output, err := service.Execute(context.Background(), "aws", "iam-user", domain.AccountActionKind, "create", domain.OperationRef{TenantId: tenantID, IdentityId: identityID})
 
 	assert.NoError(t, err)
 	assert.Equal(t, domain.AccountCreateOutput{AccountID: "arn:1", Created: true}, output)
+}
+
+func TestConnectorService_Execute_EnableSendsEmailToIdentityFromDB(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	runtime := testutil.NewMockConnectorRuntime(ctrl)
+	systems := testutil.NewMockManagedSystemRepository(ctrl)
+	identities := testutil.NewMockIdentityRepository(ctrl)
+	accounts := testutil.NewMockAccountRepository(ctrl)
+	service := NewConnectorService(runtime, systems, identities, accounts, testutil.NewMockEntitlementCatalogRepository(ctrl), testutil.NewTestLogger())
+
+	tenantID, identityID := uuid.New(), uuid.New()
+	systems.EXPECT().GetManagedSystemByName(gomock.Any(), "aws").Return(&domain.ManagedSystem{Id: "ms1", ConnectorUrl: "u", ConnectorHash: "h"}, nil)
+	systems.EXPECT().GetManagedSystemTenant(gomock.Any(), tenantID).Return(&domain.ManagedSystemTenant{Id: tenantID.String(), ManagedSystemId: "ms1", ExternalId: "acct-1"}, nil)
+	identities.EXPECT().GetIdentityById(gomock.Any(), identityID).Return(&domain.Identity{Email: "ada@example.com"}, nil)
+	accounts.EXPECT().GetAccount(gomock.Any(), gomock.Any(), tenantID, identityID).Return(&domain.Account{ExternalId: "arn:user"}, nil)
+	runtime.EXPECT().Execute(gomock.Any(), "u", "h", domain.ConnectorInvocation{
+		Kind: domain.AccountActionKind, ManagedResource: "iam-user", Type: "enable",
+		Input:          json.RawMessage(`{"tenant":{"id":"acct-1"},"accountId":"arn:user"}`),
+		EmailRecipient: "ada@example.com",
+	}).Return([]byte(`{"enabled":true}`), nil)
+
+	_, err := service.Execute(context.Background(), "aws", "iam-user", domain.AccountActionKind, "enable", domain.OperationRef{TenantId: tenantID, IdentityId: identityID})
+
+	assert.NoError(t, err)
 }
 
 func TestConnectorService_Execute_RejectsTenantOfAnotherSystem(t *testing.T) {

@@ -49,6 +49,17 @@ func TestConfigManager(t *testing.T) {
 		NewAppConfig()
 	})
 
+	t.Run("panics when SMTP_HOST is set without SMTP_FROM", func(t *testing.T) {
+		t.Setenv("HOST_URL", "http://localhost:8080")
+		t.Setenv("GOOGLE_OAUTH_CLIENT_ID", "dummy-client-id")
+		t.Setenv("GOOGLE_OAUTH_CLIENT_SECRET", "dummy-client-secret")
+		t.Setenv("DATABASE_URL", "postgres://test:test@localhost:5432/open_iga")
+		t.Setenv("SMTP_HOST", "smtp.example.com")
+		defer assertPanicWithError(t)
+
+		NewAppConfig()
+	})
+
 	t.Run("returns AppConfig with correct values when all env variables are set", func(t *testing.T) {
 		t.Setenv("HOST_URL", "http://localhost:8080")
 		t.Setenv("GOOGLE_OAUTH_CLIENT_ID", "dummy-client-id")
@@ -74,6 +85,7 @@ func TestConfigManager(t *testing.T) {
 				SignIn:             "/auth/sign-in",
 				GoogleAuthCallback: "/auth/google/callback",
 			},
+			Smtp: Smtp{Port: "587"},
 		}, config)
 	})
 }

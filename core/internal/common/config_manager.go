@@ -42,6 +42,15 @@ type (
 		LogsEndpoint    string
 	}
 
+	// Smtp is the mail server the host sends connector emails through. An empty Host disables sending.
+	Smtp struct {
+		Host     string
+		Port     string
+		Username string
+		Password string
+		From     string
+	}
+
 	AppConfig struct {
 		AdminUser AdminUser
 		Port      string
@@ -49,6 +58,7 @@ type (
 		Oauth     Oauth
 		Database  Database
 		Redirect  Redirect
+		Smtp      Smtp
 		Telemetry
 	}
 )
@@ -66,6 +76,7 @@ type (
 	ConfigFromEnv struct {
 		AdminUserEmail, Port, HostUrl, GoogleOauthClientId, GoogleOauthClientSecret, DatabaseUrl *EnvField[any]
 		OtelTracesEndpoint, OtelMetricsEndpoint, OtelLogsEndpoint                                *EnvField[any]
+		SmtpHost, SmtpPort, SmtpUsername, SmtpPassword, SmtpFrom                                 *EnvField[any]
 	}
 )
 
@@ -122,9 +133,27 @@ var (
 	OtelTracesEndpoint      = Var[any]("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT").WithDefault("").WithDescription("OTLP traces endpoint URL; empty disables tracing").WithValidationRules(is.URL)
 	OtelMetricsEndpoint     = Var[any]("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT").WithDefault("").WithDescription("OTLP metrics endpoint URL; empty disables metrics").WithValidationRules(is.URL)
 	OtelLogsEndpoint        = Var[any]("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT").WithDefault("").WithDescription("OTLP logs endpoint URL; empty disables log export").WithValidationRules(is.URL)
+	SmtpHost                = Var[any]("SMTP_HOST").WithDefault("").WithDescription("SMTP server host for connector emails; empty disables sending").WithValidationRules(is.Host)
+	SmtpPort                = Var[any]("SMTP_PORT").WithDefault("587").WithDescription("SMTP server port (STARTTLS)").WithValidationRules(is.Port)
+	SmtpUsername            = Var[any]("SMTP_USERNAME").WithDefault("").WithDescription("SMTP username; empty skips authentication")
+	SmtpPassword            = Var[any]("SMTP_PASSWORD").WithDefault("").WithDescription("SMTP password")
+	SmtpFrom                = Var[any]("SMTP_FROM").WithDefault("").WithDescription("Sender address of connector emails; required when SMTP_HOST is set").WithValidationRules(is.Email, validation.By(requireWhenSmtpHostSet))
 
-	configFromEnv = ConfigFromEnv{AdminUserEmail, Port, HostUrl, GoogleOauthClientId, GoogleOauthClientSecret, DatabaseUrl, OtelTracesEndpoint, OtelMetricsEndpoint, OtelLogsEndpoint}
+	configFromEnv = ConfigFromEnv{AdminUserEmail, Port, HostUrl, GoogleOauthClientId, GoogleOauthClientSecret, DatabaseUrl, OtelTracesEndpoint, OtelMetricsEndpoint, OtelLogsEndpoint, SmtpHost, SmtpPort, SmtpUsername, SmtpPassword, SmtpFrom}
 )
+
+// requireWhenSmtpHostSet rejects an empty value when SMTP_HOST is set. An empty SMTP_HOST disables sending.
+func requireWhenSmtpHostSet(value any) error {
+	if os.Getenv("SMTP_HOST") == "" {
+		return nil
+	}
+
+	if err := validation.Validate(value, validation.Required); err != nil {
+		return fmt.Errorf("required when SMTP_HOST is set: %w", err)
+	}
+
+	return nil
+}
 
 // IsAppEnvKey reports whether name is an env var owned by the application itself. Connector
 // config must not use these names, or the connector would be handed the app's secrets.
@@ -180,6 +209,13 @@ func NewAppConfig() *AppConfig {
 			Home:               "/",
 			SignIn:             "/auth/sign-in",
 			GoogleAuthCallback: "/auth/google/callback",
+		},
+		Smtp: Smtp{
+			Host:     validatedEnv.SmtpHost.value.(string),
+			Port:     validatedEnv.SmtpPort.value.(string),
+			Username: validatedEnv.SmtpUsername.value.(string),
+			Password: validatedEnv.SmtpPassword.value.(string),
+			From:     validatedEnv.SmtpFrom.value.(string),
 		},
 		Telemetry: Telemetry{
 			TracesEndpoint:  validatedEnv.OtelTracesEndpoint.value.(string),

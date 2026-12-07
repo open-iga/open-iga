@@ -42,6 +42,7 @@ linters:
                 - github.com/open-iga/core/internal/common.EnvField
                 - net/http.Client
                 - net/http.Transport
+                - crypto/tls.Config
                 - net.Dialer
                 - github.com/extism/go-sdk.Manifest
                 - github.com/dbos-inc/dbos-transact-golang/dbos.Config

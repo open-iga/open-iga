@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/open-iga/core/internal/common"
+	"github.com/open-iga/core/internal/contract"
 	"github.com/open-iga/core/internal/domain"
 	"github.com/tetratelabs/wazero"
 )
@@ -25,6 +26,7 @@ type ConnectorRuntime struct {
 	logger            *slog.Logger
 	httpClient        *http.Client
 	verifiedWasmBytes common.SyncMap[string, []byte]
+	emailSender       contract.EmailSender
 }
 
 const (

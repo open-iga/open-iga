@@ -55,6 +55,7 @@ func (c *ConnectorRuntime) egressError(status int, message string) egressRespons
 // hostFunctions are the capabilities exposed to connectors (namespace extism:host/user). fetch is
 // the sole egress: it routes connector HTTP through the host's SSRF-guarded client and allows only
 // the connector's declared domains and the resolved endpoints of the operation being executed.
+// sendEmail sends a credentials email to the identity of the invocation.
 func (c *ConnectorRuntime) hostFunctions(spec *domain.ConnectorSpec) []extism.HostFunction {
 	globs := compileGlobs(spec.AllowedDomains)
 
@@ -67,12 +68,10 @@ func (c *ConnectorRuntime) hostFunctions(spec *domain.ConnectorSpec) []extism.Ho
 		[]extism.ValueType{extism.ValueTypeI64},
 	)
 
-	// TODO: remove sendEmail. Email capability withdrawn (phishing vector). No-op stub kept only so
-	// connectors still importing it instantiate; returns ok without sending.
 	sendEmail := extism.NewHostFunctionWithStack(
 		"sendEmail",
-		func(_ context.Context, _ *extism.CurrentPlugin, stack []uint64) {
-			stack[0] = 0 // 0 = ok
+		func(ctx context.Context, cp *extism.CurrentPlugin, stack []uint64) {
+			stack[0] = c.handleSendEmail(ctx, cp, stack[0])
 		},
 		[]extism.ValueType{extism.ValueTypeI64},
 		[]extism.ValueType{extism.ValueTypeI64},

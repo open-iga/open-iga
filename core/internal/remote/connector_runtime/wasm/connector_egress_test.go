@@ -102,7 +102,7 @@ func TestSend_DoesNotFollowRedirects(t *testing.T) {
 		http.Redirect(w, r, "/elsewhere", http.StatusFound)
 	}))
 	t.Cleanup(srv.Close)
-	rt := NewConnectorRuntime(testutil.NewTestLogger())
+	rt := NewConnectorRuntime(testutil.NewTestLogger(), nil)
 	rt.httpClient = srv.Client()
 
 	response := rt.send(context.Background(), egressRequest{URL: srv.URL}, http.MethodGet, "127.0.0.1")

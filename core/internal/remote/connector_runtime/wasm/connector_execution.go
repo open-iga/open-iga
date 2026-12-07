@@ -16,8 +16,8 @@ import (
 
 var _ contract.ConnectorRuntime = (*ConnectorRuntime)(nil)
 
-func NewConnectorRuntime(logger *slog.Logger) *ConnectorRuntime {
-	return &ConnectorRuntime{logger: logger, httpClient: newSecureClient(), verifiedWasmBytes: common.SyncMap[string, []byte]{}}
+func NewConnectorRuntime(logger *slog.Logger, emailSender contract.EmailSender) *ConnectorRuntime {
+	return &ConnectorRuntime{logger: logger, httpClient: newSecureClient(), verifiedWasmBytes: common.SyncMap[string, []byte]{}, emailSender: emailSender}
 }
 
 // ConnectorDispatchEnvelope is the JSON sent as the wasm `dispatch` input: an invocation plus the
@@ -144,6 +144,7 @@ func (c *ConnectorRuntime) Execute(ctx context.Context, connectorURL string, has
 
 	// Scope egress to this operation's endpoints: the fetch host function reads them off the ctx.
 	ctx = withAllowedEndpoints(ctx, entry.endpoints[key])
+	ctx = withEmailRecipient(ctx, invocation.EmailRecipient)
 
 	// TODO: do not pass the request context; pass a new context with a timeout. A client
 	// disconnect would otherwise cancel a mutating action mid-flight and leave the target system
