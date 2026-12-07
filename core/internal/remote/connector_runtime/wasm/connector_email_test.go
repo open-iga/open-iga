@@ -68,6 +68,19 @@ func TestConnectorRuntime_SendsConnectorEmail(t *testing.T) {
 		assert.Empty(t, executeEmailingConnector(t, ""))
 	})
 
+	t.Run("sends the credentials from the connector SDK payload", func(t *testing.T) {
+		sender := &recordingEmailSender{}
+		rt := NewConnectorRuntime(testutil.NewTestLogger(), sender)
+		payload := `{"template":"credentials","reason":"onboarded","system":"AWS","loginUrl":"https://123.signin.aws.amazon.com/console",` +
+			`"username":"ada","password":"S3cret!pw","passwordChangeRequired":true}`
+
+		require.NoError(t, rt.sendEmail(withEmailRecipient(context.Background(), "ada@example.com"), []byte(payload)))
+
+		require.Len(t, sender.sent, 1)
+		assert.Contains(t, sender.sent[0].Body, "Sign-in URL: https://123.signin.aws.amazon.com/console\nUsername: ada\nPassword: S3cret!pw")
+		assert.Contains(t, sender.sent[0].Body, "You must set a new password")
+	})
+
 	t.Run("sends nothing when the payload is not JSON", func(t *testing.T) {
 		sender := &recordingEmailSender{}
 		rt := NewConnectorRuntime(testutil.NewTestLogger(), sender)

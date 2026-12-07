@@ -73,9 +73,8 @@ func (s *SmtpEmailSender) deliver(ctx context.Context, from string, to string, m
 		return err
 	}
 
-	if err := client.Quit(); err != nil {
-		return fmt.Errorf("send email: quit: %w", err)
-	}
+	// The server accepted the email when the data closed, so a QUIT failure does not mean it was not sent.
+	_ = client.Quit()
 
 	return nil
 }

@@ -137,10 +137,23 @@ var (
 	SmtpPort                = Var[any]("SMTP_PORT").WithDefault("587").WithDescription("SMTP server port (STARTTLS)").WithValidationRules(is.Port)
 	SmtpUsername            = Var[any]("SMTP_USERNAME").WithDefault("").WithDescription("SMTP username; empty skips authentication")
 	SmtpPassword            = Var[any]("SMTP_PASSWORD").WithDefault("").WithDescription("SMTP password")
-	SmtpFrom                = Var[any]("SMTP_FROM").WithDefault("").WithDescription("Sender address of connector emails; required when SMTP_HOST is set").WithValidationRules(is.Email)
+	SmtpFrom                = Var[any]("SMTP_FROM").WithDefault("").WithDescription("Sender address of connector emails; required when SMTP_HOST is set").WithValidationRules(is.Email, validation.By(requireWhenSmtpHostSet))
 
 	configFromEnv = ConfigFromEnv{AdminUserEmail, Port, HostUrl, GoogleOauthClientId, GoogleOauthClientSecret, DatabaseUrl, OtelTracesEndpoint, OtelMetricsEndpoint, OtelLogsEndpoint, SmtpHost, SmtpPort, SmtpUsername, SmtpPassword, SmtpFrom}
 )
+
+// requireWhenSmtpHostSet rejects an empty value when SMTP_HOST is set. An empty SMTP_HOST disables sending.
+func requireWhenSmtpHostSet(value any) error {
+	if os.Getenv("SMTP_HOST") == "" {
+		return nil
+	}
+
+	if err := validation.Validate(value, validation.Required); err != nil {
+		return fmt.Errorf("required when SMTP_HOST is set: %w", err)
+	}
+
+	return nil
+}
 
 // IsAppEnvKey reports whether name is an env var owned by the application itself. Connector
 // config must not use these names, or the connector would be handed the app's secrets.
