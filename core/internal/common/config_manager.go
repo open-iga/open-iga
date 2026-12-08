@@ -9,7 +9,6 @@ import (
 
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/go-ozzo/ozzo-validation/is"
-	"github.com/joho/godotenv"
 )
 
 type (
@@ -218,7 +217,6 @@ func validateEnv() (*ConfigFromEnv, error) {
 }
 
 func NewAppConfig() *AppConfig {
-	_ = godotenv.Load(".env")
 	validatedEnv, err := validateEnv()
 	if err != nil {
 		panic(err)

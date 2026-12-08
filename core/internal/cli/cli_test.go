@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -36,6 +38,29 @@ func TestCLI(t *testing.T) {
 		_, _, err := executeCommand(t, buildRootCommand(func() { served = true }), "serve")
 
 		require.NoError(t, err)
+		assert.True(t, served)
+	})
+
+	t.Run("serve reads the env file given with --env-file", func(t *testing.T) {
+		envFile := filepath.Join(t.TempDir(), "core.env")
+		require.NoError(t, os.WriteFile(envFile, []byte("OPEN_IGA_TEST_ENV_FILE=from-file\n"), 0o600))
+		t.Cleanup(func() { _ = os.Unsetenv("OPEN_IGA_TEST_ENV_FILE") })
+		valueSeenByServer := ""
+
+		_, _, err := executeCommand(t, buildRootCommand(func() { valueSeenByServer = os.Getenv("OPEN_IGA_TEST_ENV_FILE") }), "serve", "--env-file", envFile)
+
+		require.NoError(t, err)
+		assert.Equal(t, "from-file", valueSeenByServer)
+	})
+
+	t.Run("serve skips the --env-file file silently when it does not exist", func(t *testing.T) {
+		missingEnvFile := filepath.Join(t.TempDir(), "missing.env")
+		served := false
+
+		_, stderr, err := executeCommand(t, buildRootCommand(func() { served = true }), "serve", "--env-file", missingEnvFile)
+
+		require.NoError(t, err)
+		assert.Empty(t, stderr)
 		assert.True(t, served)
 	})
 
