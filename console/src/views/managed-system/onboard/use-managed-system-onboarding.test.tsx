@@ -10,12 +10,14 @@ vi.mock('@/utils/openapi/client.ts');
 const mockedToastError = vi.mocked(toast.error);
 
 const spec = {
+    type: 'sink' as const,
     name: 'slack',
     description: 'Slack connector',
     config: [],
     allowedDomains: ['slack.com'],
     actions: {},
     entitlements: {},
+    identities: {},
 };
 
 const body = { connectorUrl: 'https://example.com/x.wasm', connectorSha: 'sha' };

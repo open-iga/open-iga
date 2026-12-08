@@ -4,6 +4,9 @@ x-go-type-import:
     path: github.com/open-iga/core/internal/domain
 type: object
 properties:
+    type:
+        type: string
+        enum: [source, sink]
     name:
         type: string
     description:
@@ -63,4 +66,10 @@ properties:
                 grant: *operation
                 revoke: *operation
                 read: *operation
-required: [name, description, config, allowedDomains, actions, entitlements]
+    identities:
+        type: object
+        additionalProperties:
+            type: object
+            properties:
+                list: *operation
+required: [type, name, description, config, allowedDomains, actions, entitlements, identities]

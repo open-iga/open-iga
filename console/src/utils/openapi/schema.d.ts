@@ -294,6 +294,8 @@ export interface components {
          */
         role: "admin" | "member";
         "connector-spec": {
+            /** @enum {string} */
+            type: "source" | "sink";
             name: string;
             description: string;
             config: {
@@ -413,6 +415,23 @@ export interface components {
                         }[];
                     };
                     read?: {
+                        endpoints: {
+                            method: string;
+                            url: string;
+                            description: string;
+                        }[];
+                        description: string;
+                        config: {
+                            name: string;
+                            description: string;
+                            required: boolean;
+                        }[];
+                    };
+                };
+            };
+            identities: {
+                [key: string]: {
+                    list?: {
                         endpoints: {
                             method: string;
                             url: string;
