@@ -59,7 +59,7 @@ type (
 		Database  Database
 		Redirect  Redirect
 		Smtp      Smtp
-		Telemetry
+		Telemetry Telemetry
 	}
 )
 

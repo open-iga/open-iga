@@ -33,7 +33,7 @@ func NewRepository(appConfig *common.AppConfig, logger *slog.Logger) (*contract.
 
 	// Trace DB queries when the traces signal is enabled; otelpgx uses the global
 	// tracer provider so spans nest under the active HTTP request span.
-	if appConfig.TracesEndpoint != "" {
+	if appConfig.Telemetry.TracesEndpoint != "" {
 		config.ConnConfig.Tracer = otelpgx.NewTracer()
 	}
 
