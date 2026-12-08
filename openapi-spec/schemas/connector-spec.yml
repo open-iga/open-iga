@@ -72,4 +72,5 @@ properties:
             type: object
             properties:
                 list: *operation
-required: [type, name, description, config, allowedDomains, actions, entitlements, identities]
+# A source has only identities and a sink only actions and entitlements; the other sections are left out.
+required: [type, name, description, config, allowedDomains]

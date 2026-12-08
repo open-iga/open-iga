@@ -5,4 +5,4 @@ type ValidationDetails =
 
 // The connector spec and its operations are derived from the generated OpenAPI schema so they never drift from the API.
 export type ConnectorSpec = NonNullable<ValidationDetails['connectorSpec']>;
-export type Operation = NonNullable<ConnectorSpec['actions'][string]['create']>;
+export type Operation = NonNullable<NonNullable<ConnectorSpec['actions']>[string]['create']>;

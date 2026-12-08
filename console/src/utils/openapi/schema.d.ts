@@ -304,7 +304,7 @@ export interface components {
                 required: boolean;
             }[];
             allowedDomains: string[];
-            actions: {
+            actions?: {
                 [key: string]: {
                     create?: {
                         endpoints: {
@@ -373,7 +373,7 @@ export interface components {
                     };
                 };
             };
-            entitlements: {
+            entitlements?: {
                 [key: string]: {
                     discover?: {
                         endpoints: {
@@ -429,7 +429,7 @@ export interface components {
                     };
                 };
             };
-            identities: {
+            identities?: {
                 [key: string]: {
                     list?: {
                         endpoints: {

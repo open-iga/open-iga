@@ -13,9 +13,6 @@ const baseSpec = {
     description: 'connector',
     config: [{ name: 'CLIENT_ID', description: 'client id', required: true }],
     allowedDomains: ['example.com'],
-    actions: {},
-    entitlements: {},
-    identities: {},
 };
 
 describe('useCapabilityReview', () => {

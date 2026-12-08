@@ -13,13 +13,14 @@ export const getDefinedOperations = (group: OperationGroup): [string, Operation]
     Object.entries(group).filter((entry): entry is [string, Operation] => Boolean(entry[1]));
 
 // A source connector only reads identities; a sink connector only provisions accounts and entitlements.
+// The core leaves out the sections of the other type.
 const getOperationSections = (spec: ConnectorSpec): OperationSection[] =>
     match(spec.type)
         .returnType<OperationSection[]>()
-        .with('source', () => [{ id: 'identities', groups: spec.identities }])
+        .with('source', () => [{ id: 'identities', groups: spec.identities ?? {} }])
         .with('sink', () => [
-            { id: 'accountActions', groups: spec.actions },
-            { id: 'entitlements', groups: spec.entitlements },
+            { id: 'accountActions', groups: spec.actions ?? {} },
+            { id: 'entitlements', groups: spec.entitlements ?? {} },
         ])
         .exhaustive();
 

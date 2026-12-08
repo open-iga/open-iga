@@ -3,6 +3,7 @@ package domain
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -128,21 +129,21 @@ const (
 	SinkConnector   ConnectorType = "sink"
 )
 
-// ConnectorSpec is the manifest the connector SDK builds. The SDK makes sure a source declares only
-// identities and a sink only actions and entitlements.
+// ConnectorSpec is the manifest the connector SDK builds. A source declares only identities and a sink
+// only actions and entitlements.
 type ConnectorSpec struct {
 	Type           ConnectorType                 `json:"type"`
 	Name           string                        `json:"name"`
 	Description    string                        `json:"description"`
 	Config         []Config                      `json:"config"`
 	AllowedDomains []string                      `json:"allowedDomains"`
-	Actions        map[string]AccountActions     `json:"actions"`
-	Entitlements   map[string]UserEntitlements   `json:"entitlements"`
-	Identities     map[string]IdentityOperations `json:"identities"`
+	Actions        map[string]AccountActions     `json:"actions,omitempty"`
+	Entitlements   map[string]UserEntitlements   `json:"entitlements,omitempty"`
+	Identities     map[string]IdentityOperations `json:"identities,omitempty"`
 }
 
 func (c *ConnectorSpec) Validate() error {
-	return validation.ValidateStruct(
+	structErr := validation.ValidateStruct(
 		c,
 		validation.Field(&c.Type, validation.Required, validation.In(SourceConnector, SinkConnector)),
 		validation.Field(&c.Name, validation.Required),
@@ -153,6 +154,35 @@ func (c *ConnectorSpec) Validate() error {
 		validation.Field(&c.Entitlements, validation.Each()),
 		validation.Field(&c.Identities, validation.Each()),
 	)
+
+	return errors.Join(structErr, c.validateOperationSections())
+}
+
+// validateOperationSections checks that a connector declares the operations of its type and no others.
+// The sections of the other type may be absent or empty.
+func (c *ConnectorSpec) validateOperationSections() error {
+	switch c.Type {
+	case SourceConnector:
+		return errors.Join(
+			errorIf(len(c.Identities) == 0, "a source connector must declare identities"),
+			errorIf(len(c.Actions) > 0 || len(c.Entitlements) > 0, "a source connector cannot declare account actions or entitlements"),
+		)
+	case SinkConnector:
+		return errors.Join(
+			errorIf(len(c.Actions) == 0 || len(c.Entitlements) == 0, "a sink connector must declare account actions and entitlements"),
+			errorIf(len(c.Identities) > 0, "a sink connector cannot declare identities"),
+		)
+	}
+
+	return nil
+}
+
+func errorIf(failed bool, message string) error {
+	if failed {
+		return errors.New(message)
+	}
+
+	return nil
 }
 
 // SupportsResource is true when the connector has operations of the kind on the resource.

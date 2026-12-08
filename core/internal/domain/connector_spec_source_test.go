@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"log/slog"
 	"strings"
 	"testing"
@@ -49,5 +50,50 @@ func TestNewConnectorSpec_RejectsUnknownType(t *testing.T) {
 
 		_, err := NewConnectorSpec([]byte(manifest))
 		assert.Error(t, err, "type %s", connectorType)
+	}
+}
+
+func TestNewConnectorSpec_AcceptsSourceConnectorWithoutSinkSections(t *testing.T) {
+	manifest := strings.Replace(sourceManifest, `"actions": {},
+	"entitlements": {},`, ``, 1)
+
+	spec, err := NewConnectorSpec([]byte(manifest))
+	require.NoError(t, err)
+	assert.Nil(t, spec.Actions)
+	assert.Nil(t, spec.Entitlements)
+
+	// The API leaves out the sink sections instead of sending null.
+	body, err := json.Marshal(spec)
+	require.NoError(t, err)
+	assert.NotContains(t, string(body), `"actions"`)
+	assert.NotContains(t, string(body), `"entitlements"`)
+}
+
+func TestNewConnectorSpec_ChecksSectionsAgainstTheType(t *testing.T) {
+	sinkManifest := strings.Replace(sourceManifest, `"type": "source"`, `"type": "sink"`, 1)
+	tests := []struct {
+		name     string
+		manifest string
+		expected string
+	}{
+		{
+			"source with account actions",
+			strings.Replace(sourceManifest, `"actions": {}`, `"actions": {"user": {}}`, 1),
+			"a source connector cannot declare account actions or entitlements",
+		},
+		{
+			"source without identities",
+			strings.Replace(sourceManifest, `"identities": {`, `"unused": {`, 1),
+			"a source connector must declare identities",
+		},
+		{"sink with identities", sinkManifest, "a sink connector cannot declare identities"},
+		{"sink without account actions", sinkManifest, "a sink connector must declare account actions and entitlements"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := NewConnectorSpec([]byte(test.manifest))
+			assert.ErrorContains(t, err, test.expected)
+		})
 	}
 }
