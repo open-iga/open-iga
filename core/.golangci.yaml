@@ -51,6 +51,7 @@ linters:
                 - github.com/extism/go-sdk.PluginConfig
                 - github.com/extism/go-sdk.PluginInstanceConfig
                 - github.com/open-iga/core/internal/common.SyncMap
+                - github.com/spf13/cobra.Command
     exclusions:
         rules:
             - path: (.*_test\.go|.*internal/testutil/.*)
