@@ -83,6 +83,7 @@
                 "requiredConfig": "Required configuration",
                 "accountActions": "Account actions",
                 "entitlementOps": "Entitlement operations",
+                "identityOps": "Identity operations",
                 "egress": {
                     "title": "Allowed network egress",
                     "hint": "The connector may only reach these domains."
@@ -95,7 +96,8 @@
                 },
                 "kind": {
                     "account": "account",
-                    "entitlement": "entitlement"
+                    "entitlement": "entitlement",
+                    "identity": "identity"
                 }
             }
         },

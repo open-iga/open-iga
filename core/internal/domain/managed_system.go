@@ -81,7 +81,7 @@ type OperationRef struct {
 	TenantId      uuid.UUID
 	IdentityId    uuid.UUID
 	EntitlementId uuid.UUID
-	// Cursor is the page to read; empty means the first page. Only discover uses it.
+	// Cursor is the page to read; empty means the first page. Only discover and identity list use it.
 	Cursor string
 }
 
@@ -92,6 +92,8 @@ func needsExistingAccount(kind ConnectorKind, action string) bool {
 		return action != "create" && action != "list"
 	case EntitlementKind:
 		return action != "discover"
+	case IdentityKind:
+		return false
 	}
 	return true
 }

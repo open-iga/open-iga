@@ -2,13 +2,15 @@ package domain
 
 import "encoding/json"
 
-// ConnectorKind distinguishes the two operation families a connector exposes. `read` exists in
-// both, so kind is what disambiguates them at dispatch.
+// ConnectorKind distinguishes the operation families a connector exposes. `read` exists in
+// more than one, so kind is what disambiguates them at dispatch.
 type ConnectorKind string
 
 const (
 	AccountActionKind ConnectorKind = "account-action"
 	EntitlementKind   ConnectorKind = "entitlement"
+	// IdentityKind operations are exposed by source connectors only.
+	IdentityKind ConnectorKind = "identity"
 )
 
 // ConnectorInvocation is a caller's request to run one operation on a connector: which managed

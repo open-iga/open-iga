@@ -1,0 +1,99 @@
+package domain
+
+import (
+	"encoding/json"
+	"log/slog"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// sourceManifest is a source manifest as the connector SDK builds it: empty actions and entitlements.
+const sourceManifest = `{
+	"type": "source",
+	"name": "Personio",
+	"description": "Personio source connector",
+	"config": [{"name": "PERSONIO_CLIENT_ID", "description": "Client id", "required": true}],
+	"allowedDomains": ["api.personio.de"],
+	"actions": {},
+	"entitlements": {},
+	"identities": {
+		"employee": {
+			"list": {
+				"description": "Lists employees",
+				"endpoints": [{"method": "GET", "url": "https://api.personio.de/v2/persons", "description": "List persons"}],
+				"config": []
+			}
+		}
+	}
+}`
+
+func TestNewConnectorSpec_AcceptsSourceConnector(t *testing.T) {
+	t.Setenv("PERSONIO_CLIENT_ID", "client-1")
+
+	spec, err := NewConnectorSpec([]byte(sourceManifest))
+	require.NoError(t, err)
+
+	assert.Equal(t, SourceConnector, spec.Type)
+	assert.True(t, spec.SupportsAction(IdentityKind, "employee", "list"))
+
+	listKey := OperationKey(IdentityKind, "employee", "list")
+	assert.Equal(t, []ResolvedEndpoint{{Method: "GET", URL: "https://api.personio.de/v2/persons"}}, spec.ResolveEndpoints(slog.Default())[listKey])
+	assert.Equal(t, map[string]string{"PERSONIO_CLIENT_ID": "client-1"}, spec.ScopedConfigs()[listKey])
+}
+
+func TestNewConnectorSpec_RejectsUnknownType(t *testing.T) {
+	for _, connectorType := range []string{`""`, `"pipe"`} {
+		manifest := strings.Replace(sourceManifest, `"type": "source"`, `"type": `+connectorType, 1)
+
+		_, err := NewConnectorSpec([]byte(manifest))
+		assert.Error(t, err, "type %s", connectorType)
+	}
+}
+
+func TestNewConnectorSpec_AcceptsSourceConnectorWithoutSinkSections(t *testing.T) {
+	manifest := strings.Replace(sourceManifest, `"actions": {},
+	"entitlements": {},`, ``, 1)
+
+	spec, err := NewConnectorSpec([]byte(manifest))
+	require.NoError(t, err)
+	assert.Nil(t, spec.Actions)
+	assert.Nil(t, spec.Entitlements)
+
+	// The API leaves out the sink sections instead of sending null.
+	body, err := json.Marshal(spec)
+	require.NoError(t, err)
+	assert.NotContains(t, string(body), `"actions"`)
+	assert.NotContains(t, string(body), `"entitlements"`)
+}
+
+func TestNewConnectorSpec_ChecksSectionsAgainstTheType(t *testing.T) {
+	sinkManifest := strings.Replace(sourceManifest, `"type": "source"`, `"type": "sink"`, 1)
+	tests := []struct {
+		name     string
+		manifest string
+		expected string
+	}{
+		{
+			"source with account actions",
+			strings.Replace(sourceManifest, `"actions": {}`, `"actions": {"user": {}}`, 1),
+			"a source connector cannot declare account actions or entitlements",
+		},
+		{
+			"source without identities",
+			strings.Replace(sourceManifest, `"identities": {`, `"unused": {`, 1),
+			"a source connector must declare identities",
+		},
+		{"sink with identities", sinkManifest, "a sink connector cannot declare identities"},
+		{"sink without account actions", sinkManifest, "a sink connector must declare account actions and entitlements"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := NewConnectorSpec([]byte(test.manifest))
+			assert.ErrorContains(t, err, test.expected)
+		})
+	}
+}

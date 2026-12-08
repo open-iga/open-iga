@@ -6,4 +6,4 @@ For plugins, refer to https://github.com/open-iga/plugins
 
 ## License
 
-Refer to [here](./LICENSING.md) for more details
+Refer [here](./LICENSING.md) for more details
