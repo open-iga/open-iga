@@ -29,6 +29,15 @@ func TestConnectorOperationsDecodeSdkOutputs(t *testing.T) {
 			`{"entitlements":[{"entitlementId":"g1","name":"G1"}]}`,
 			EntitlementDiscoverOutput{Entitlements: []DiscoveredEntitlement{{EntitlementID: "g1", Name: "G1"}}},
 		},
+		{
+			"identity list returns a new hire without an email",
+			IdentityListInput{},
+			`{"identities":[{"identityId":"p1","status":"pending","firstname":"Ada","lastname":"L","managerId":"p0"}],"nextCursor":"p2"}`,
+			IdentityListOutput{
+				Identities: []SourceIdentity{{IdentityID: "p1", Status: SourceIdentityPending, Firstname: "Ada", Lastname: "L", ManagerID: "p0"}},
+				NextCursor: "p2",
+			},
+		},
 	}
 
 	for _, test := range tests {
@@ -82,6 +91,15 @@ func TestNewConnectorOperation_DiscoverReadsPageByCursor(t *testing.T) {
 	nextPage, err := NewConnectorOperation(EntitlementKind, "discover", OperationData{Tenant: tenant, Cursor: nextCursor})
 	require.NoError(t, err)
 	assert.Equal(t, EntitlementDiscoverInput{Tenant: ConnectorTenant{ID: "acct-1"}, Cursor: &nextCursor}, nextPage)
+}
+
+func TestNewConnectorOperation_IdentityListReadsPageByCursor(t *testing.T) {
+	tenant := &ManagedSystemTenant{ExternalId: "company-1"}
+
+	nextCursor := "p2"
+	nextPage, err := NewConnectorOperation(IdentityKind, "list", OperationData{Tenant: tenant, Cursor: nextCursor})
+	require.NoError(t, err)
+	assert.Equal(t, IdentityListInput{Tenant: ConnectorTenant{ID: "company-1"}, Cursor: &nextCursor}, nextPage)
 }
 
 func TestNewConnectorOperation_NeedsProvisionedAccount(t *testing.T) {

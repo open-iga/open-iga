@@ -96,6 +96,11 @@ var operationBuilders = map[ConnectorKind]map[string]func(OperationData) (Connec
 		}),
 		"read": buildAccountIDInput(func(input AccountIDInput) ConnectorOperation { return EntitlementReadInput(input) }),
 	},
+	IdentityKind: {
+		"list": func(data OperationData) (ConnectorOperation, error) {
+			return IdentityListInput{Tenant: data.connectorTenant(), Cursor: data.toCursorPointer()}, nil
+		},
+	},
 }
 
 func buildAccountIDInput(wrap func(AccountIDInput) ConnectorOperation) func(OperationData) (ConnectorOperation, error) {

@@ -110,24 +110,48 @@ func (e UserEntitlements) Validate() error {
 	)
 }
 
+// IdentityOperations are the operations of a source connector on one resource.
+type IdentityOperations struct {
+	List *Operation `json:"list"`
+}
+
+func (i IdentityOperations) Validate() error {
+	return validation.ValidateStruct(&i, validation.Field(&i.List, validation.Required))
+}
+
+// ConnectorType is the role of a connector: a source is a system of record the core reads identities
+// from, a sink is a system the core provisions accounts and entitlements into.
+type ConnectorType string
+
+const (
+	SourceConnector ConnectorType = "source"
+	SinkConnector   ConnectorType = "sink"
+)
+
+// ConnectorSpec is the manifest the connector SDK builds. The SDK makes sure a source declares only
+// identities and a sink only actions and entitlements.
 type ConnectorSpec struct {
-	Name           string                      `json:"name"`
-	Description    string                      `json:"description"`
-	Config         []Config                    `json:"config"`
-	AllowedDomains []string                    `json:"allowedDomains"`
-	Actions        map[string]AccountActions   `json:"actions"`
-	Entitlements   map[string]UserEntitlements `json:"entitlements"`
+	Type           ConnectorType                 `json:"type"`
+	Name           string                        `json:"name"`
+	Description    string                        `json:"description"`
+	Config         []Config                      `json:"config"`
+	AllowedDomains []string                      `json:"allowedDomains"`
+	Actions        map[string]AccountActions     `json:"actions"`
+	Entitlements   map[string]UserEntitlements   `json:"entitlements"`
+	Identities     map[string]IdentityOperations `json:"identities"`
 }
 
 func (c *ConnectorSpec) Validate() error {
 	return validation.ValidateStruct(
 		c,
+		validation.Field(&c.Type, validation.Required, validation.In(SourceConnector, SinkConnector)),
 		validation.Field(&c.Name, validation.Required),
 		validation.Field(&c.Description, validation.Required),
 		validation.Field(&c.Config, validation.Required, validation.Each()),
 		validation.Field(&c.AllowedDomains, validation.Required, validation.Each(validation.Required)),
-		validation.Field(&c.Actions, validation.Required, validation.Each()),
-		validation.Field(&c.Entitlements, validation.Required, validation.Each()),
+		validation.Field(&c.Actions, validation.Each()),
+		validation.Field(&c.Entitlements, validation.Each()),
+		validation.Field(&c.Identities, validation.Each()),
 	)
 }
 
@@ -140,6 +164,10 @@ func (c *ConnectorSpec) SupportsResource(kind ConnectorKind, resource string) bo
 		return ok
 	case EntitlementKind:
 		_, ok := c.Entitlements[resource]
+
+		return ok
+	case IdentityKind:
+		_, ok := c.Identities[resource]
 
 		return ok
 	}
@@ -245,25 +273,29 @@ func (c *ConnectorSpec) ScopedConfigs() map[string]map[string]string {
 	return scoped
 }
 
-// forEachOperation visits every declared operation across actions and entitlements.
+// forEachOperation visits every declared operation across actions, entitlements and identities.
 func (c *ConnectorSpec) forEachOperation(visit func(kind ConnectorKind, resource, operation string, op *Operation)) {
 	for resource, actions := range c.Actions {
-		for name, op := range map[string]*Operation{
+		visitDeclared(AccountActionKind, resource, map[string]*Operation{
 			"create": actions.Create, "enable": actions.Enable, "disable": actions.Disable,
 			"delete": actions.Delete, "read": actions.Read, "list": actions.List,
-		} {
-			if op != nil {
-				visit(AccountActionKind, resource, name, op)
-			}
-		}
+		}, visit)
 	}
 	for resource, ents := range c.Entitlements {
-		for name, op := range map[string]*Operation{
+		visitDeclared(EntitlementKind, resource, map[string]*Operation{
 			"discover": ents.Discover, "grant": ents.Grant, "revoke": ents.Revoke, "read": ents.Read,
-		} {
-			if op != nil {
-				visit(EntitlementKind, resource, name, op)
-			}
+		}, visit)
+	}
+	for resource, identities := range c.Identities {
+		visitDeclared(IdentityKind, resource, map[string]*Operation{"list": identities.List}, visit)
+	}
+}
+
+// visitDeclared visits the operations of one resource; nil means the connector does not declare it.
+func visitDeclared(kind ConnectorKind, resource string, operations map[string]*Operation, visit func(kind ConnectorKind, resource, operation string, op *Operation)) {
+	for name, op := range operations {
+		if op != nil {
+			visit(kind, resource, name, op)
 		}
 	}
 }
