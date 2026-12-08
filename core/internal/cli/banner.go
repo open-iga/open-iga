@@ -14,12 +14,12 @@ const banner = "\n" +
 	" ╚═════╝ ╚═╝     ╚══════╝╚═╝  ╚═══╝    ╚═╝ ╚═════╝ ╚═╝  ╚═╝\n" +
 	"                                                           \n"
 
-// printBannerOnTerminal prints the banner only when stdout is a terminal, so pipes, scripts and LLM agents get clean output.
+// printBannerOnTerminal prints the banner to stderr only when stderr is a terminal, so stdout stays clean for data such as JSON.
 func printBannerOnTerminal() {
-	stdoutInfo, err := os.Stdout.Stat()
-	if err != nil || stdoutInfo.Mode()&os.ModeCharDevice == 0 {
+	stderrInfo, err := os.Stderr.Stat()
+	if err != nil || stderrInfo.Mode()&os.ModeCharDevice == 0 {
 		return
 	}
 
-	fmt.Print(banner)
+	fmt.Fprint(os.Stderr, banner)
 }
