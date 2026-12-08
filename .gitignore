@@ -6,6 +6,7 @@
 .env.*
 !.env.example
 **/dist
+**/bin
 **/coverage.out
 **/.DS_Store
 node_modules
