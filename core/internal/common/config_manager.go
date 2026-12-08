@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
+	"strings"
 
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/go-ozzo/ozzo-validation/is"
@@ -70,7 +72,16 @@ type (
 		value        T
 		// This description will be used to inform the users on why this is required and other details
 		description string
+		required    bool
 		rules       []validation.Rule
+	}
+
+	// EnvVar describes one env var that core reads, for the `open-iga env` command.
+	EnvVar struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+		Required    bool   `json:"required"`
+		Default     string `json:"default,omitempty"`
 	}
 
 	ConfigFromEnv struct {
@@ -81,6 +92,7 @@ type (
 )
 
 func (e *EnvField[T]) IsRequired() *EnvField[T] {
+	e.required = true
 	e.rules = append(e.rules, validation.Required)
 	return e
 }
@@ -164,6 +176,28 @@ func IsAppEnvKey(name string) bool {
 		}
 	}
 	return false
+}
+
+// ListEnvVars returns the env vars core reads, sorted by name.
+func ListEnvVars() []EnvVar {
+	envFields := StructToMap(configFromEnv)
+	envVars := make([]EnvVar, 0, len(envFields))
+	for _, value := range envFields {
+		envVars = append(envVars, value.(*EnvField[any]).toEnvVar())
+	}
+
+	slices.SortFunc(envVars, func(left, right EnvVar) int { return strings.Compare(left.Name, right.Name) })
+
+	return envVars
+}
+
+func (e *EnvField[T]) toEnvVar() EnvVar {
+	defaultValue := ""
+	if any(e.defaultValue) != nil {
+		defaultValue = fmt.Sprint(e.defaultValue)
+	}
+
+	return EnvVar{Name: e.envKey, Description: e.description, Required: e.required, Default: defaultValue}
 }
 
 func validateEnv() (*ConfigFromEnv, error) {

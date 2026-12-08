@@ -1,6 +1,8 @@
 package common
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -87,5 +89,17 @@ func TestConfigManager(t *testing.T) {
 			},
 			Smtp: Smtp{Port: "587"},
 		}, config)
+	})
+}
+
+func TestListEnvVars(t *testing.T) {
+	t.Run("lists every env var with its required flag and default, sorted by name", func(t *testing.T) {
+		envVars := ListEnvVars()
+
+		require.Len(t, envVars, len(StructToMap(configFromEnv)))
+		assert.True(t, slices.IsSortedFunc(envVars, func(left, right EnvVar) int { return strings.Compare(left.Name, right.Name) }))
+		assert.Contains(t, envVars, EnvVar{Name: "DATABASE_URL", Description: "PostgreSQL connection string", Required: true})
+		assert.Contains(t, envVars, EnvVar{Name: "PORT", Description: "Port to listen on", Required: true, Default: "8080"})
+		assert.Contains(t, envVars, EnvVar{Name: "SMTP_HOST", Description: "SMTP server host for connector emails; empty disables sending", Required: false})
 	})
 }
