@@ -67,7 +67,8 @@ func (o Operation) Validate() error {
 		&o,
 		validation.Field(&o.Endpoints, validation.Required, validation.Each()),
 		validation.Field(&o.Description, validation.Required),
-		validation.Field(&o.Config, validation.Required, validation.Each()),
+		// An operation without its own config has an empty list.
+		validation.Field(&o.Config, validation.NotNil, validation.Each()),
 	)
 }
 
