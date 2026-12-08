@@ -4,16 +4,16 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "lint": "pnpm oxlint",
-    "pretty": "pnpm oxfmt"
+    "pretty": "bun fmt"
   },
   "license": "refer to license file",
   "type": "module",
+  "packageManager": "bun@1.4.5",
   "devDependencies": {
     "@testing-library/react": "catalog:ui-testing",
     "@types/bun": "catalog:common",
     "@vitejs/plugin-react": "catalog:ui",
     "jsdom": "catalog:ui-testing",
-    "oxfmt": "0.48.0",
     "oxlint": "1.63.0",
     "oxlint-tsgolint": "0.22.1",
     "typescript": "catalog:common",
@@ -66,8 +66,7 @@
         "vitest": "5.0.5"
       },
       "common": {
-        "@types/bun": "1.4.4",
-        "oxfmt": "0.48.0",
+        "@types/bun": "1.4.5",
         "oxlint": "1.63.0",
         "oxlint-tsgolint": "0.22.1",
         "typescript": "7.0.2",
