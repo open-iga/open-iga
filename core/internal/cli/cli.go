@@ -26,8 +26,8 @@ func Run(args []string, serve func()) int {
 func buildRootCommand(serve func()) *cobra.Command {
 	rootCommand := &cobra.Command{
 		Use:          "open-iga",
-		Short:        "open-iga runs the open-iga core service",
-		Long:         "open-iga runs the open-iga core service. Data goes to stdout. Use --json for JSON where a command supports it. Errors go to stderr. Exit codes: 0 success, 1 error.",
+		Short:        "open-iga runs the core as CLI",
+		Long:         "open-iga runs the core as CLI. Data goes to stdout; Errors go to stderr. Use --json for JSON output where a command supports it. Exit codes: 0 success, 1 error.",
 		SilenceUsage: true,
 	}
 	rootCommand.AddCommand(buildServeCommand(serve), buildEnvCommand())
