@@ -19,7 +19,7 @@ func buildEnvCommand() *cobra.Command {
 		Use:   "env",
 		Short: "Print the env vars that core reads",
 		Long: "Print the env vars that core reads, as a table.\n" +
-			"With --json, print a JSON array instead. Each item has name, description, required (bool) and default (absent when there is none).",
+			"With --json, print a JSON array instead. Each item has name, description, required (bool) and default (absent when there is none or it is empty).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if asJSON {
