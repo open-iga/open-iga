@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Globe, KeyRound, Layers, UserCog } from 'lucide-react';
+import { AlertTriangle, Globe, KeyRound, Layers, UserCog, Users } from 'lucide-react';
 import { cn } from '@/design-system/lib/utils.ts';
 import type { ConnectorSpec, Operation } from './types.ts';
+import { getDefinedOperations, type OperationSection, useCapabilityReview } from './use-capability-review.ts';
 
 type Config = ConnectorSpec['config'][number];
 import type { ReactNode } from 'react';
@@ -24,21 +25,6 @@ const MethodBadge = ({ method }: { method: string }) => (
         {method.toUpperCase()}
     </span>
 );
-
-// Operations live under optional keys (create/enable/.../grant); drop the absent ones.
-const definedOps = (group: Record<string, Operation | undefined>): [string, Operation][] =>
-    Object.entries(group).filter((entry): entry is [string, Operation] => Boolean(entry[1]));
-
-const countOps = (spec: ConnectorSpec) => {
-    const groups = [...Object.values(spec.actions), ...Object.values(spec.entitlements)];
-    const ops = groups.flatMap((group) => definedOps(group).map(([, op]) => op));
-    const configNames = new Set([...spec.config, ...ops.flatMap((op) => op.config)].map((config) => config.name));
-    return {
-        operations: ops.length,
-        endpoints: ops.reduce((n, op) => n + op.endpoints.length, 0),
-        configs: configNames.size,
-    };
-};
 
 const ConfigRow = ({ config, missing }: { config: Config; missing: Set<string> }) => {
     const { t } = useTranslation();
@@ -105,7 +91,7 @@ const OperationGroup = ({
     missing: Set<string>;
 }) => {
     const { t } = useTranslation();
-    const ops = definedOps(group);
+    const ops = getDefinedOperations(group);
     return (
         <div className="overflow-hidden rounded-lg border">
             <div className="flex items-center justify-between border-b bg-muted/40 px-3 py-2">
@@ -126,9 +112,14 @@ const OperationGroup = ({
     );
 };
 
-const CapabilitySummary = ({ spec }: { spec: ConnectorSpec }) => {
+const CapabilitySummary = ({
+    spec,
+    counts: { operations, endpoints, configs },
+}: {
+    spec: ConnectorSpec;
+    counts: { operations: number; endpoints: number; configs: number };
+}) => {
     const { t } = useTranslation();
-    const { operations, endpoints, configs } = countOps(spec);
     const stats = [
         {
             id: 'domains',
@@ -176,9 +167,27 @@ export const CapabilityReview = ({ spec, missingEnvVars }: { spec: ConnectorSpec
     const { t } = useTranslation();
     const iconCls = 'size-4 text-muted-foreground';
     const missing = new Set(missingEnvVars);
+    const { sections, counts } = useCapabilityReview(spec);
+    const sectionDisplay: Record<OperationSection['id'], { icon: ReactNode; title: string; kind: string }> = {
+        accountActions: {
+            icon: <UserCog className={iconCls} aria-hidden />,
+            title: t('managedSystems.onboard.capability.accountActions'),
+            kind: t('managedSystems.onboard.capability.kind.account'),
+        },
+        entitlements: {
+            icon: <Layers className={iconCls} aria-hidden />,
+            title: t('managedSystems.onboard.capability.entitlementOps'),
+            kind: t('managedSystems.onboard.capability.kind.entitlement'),
+        },
+        identities: {
+            icon: <Users className={iconCls} aria-hidden />,
+            title: t('managedSystems.onboard.capability.identityOps'),
+            kind: t('managedSystems.onboard.capability.kind.identity'),
+        },
+    };
     return (
         <div className="flex flex-col gap-6">
-            <CapabilitySummary spec={spec} />
+            <CapabilitySummary spec={spec} counts={counts} />
 
             <Section
                 icon={<Globe className={iconCls} aria-hidden />}
@@ -205,35 +214,19 @@ export const CapabilityReview = ({ spec, missingEnvVars }: { spec: ConnectorSpec
                 </ul>
             </Section>
 
-            <Section
-                icon={<UserCog className={iconCls} aria-hidden />}
-                title={t('managedSystems.onboard.capability.accountActions')}
-            >
-                {Object.entries(spec.actions).map(([resource, group]) => (
-                    <OperationGroup
-                        key={resource}
-                        title={resource}
-                        kind={t('managedSystems.onboard.capability.kind.account')}
-                        group={group}
-                        missing={missing}
-                    />
-                ))}
-            </Section>
-
-            <Section
-                icon={<Layers className={iconCls} aria-hidden />}
-                title={t('managedSystems.onboard.capability.entitlementOps')}
-            >
-                {Object.entries(spec.entitlements).map(([resource, group]) => (
-                    <OperationGroup
-                        key={resource}
-                        title={resource}
-                        kind={t('managedSystems.onboard.capability.kind.entitlement')}
-                        group={group}
-                        missing={missing}
-                    />
-                ))}
-            </Section>
+            {sections.map(({ id, groups }) => (
+                <Section key={id} icon={sectionDisplay[id].icon} title={sectionDisplay[id].title}>
+                    {Object.entries(groups).map(([resource, group]) => (
+                        <OperationGroup
+                            key={resource}
+                            title={resource}
+                            kind={sectionDisplay[id].kind}
+                            group={group}
+                            missing={missing}
+                        />
+                    ))}
+                </Section>
+            ))}
         </div>
     );
 };
