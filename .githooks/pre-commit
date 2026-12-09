@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+set -eu
+
+# Regenerates docs/database.md from the local database when a migration is staged.
+migrations="core/internal/repository/sql/migration/"
+
+if git diff --cached --quiet -- "$migrations"; then
+	exit 0
+fi
+
+echo "pre-commit: a migration changed, generating docs/database.md"
+# PGPASSWORD is only for the local development DB
+PGPASSWORD=postgres bunx pg-mermaid@0.2.1 -d open_iga -U postgres --output-path docs/database.md
+git add docs/database.md
