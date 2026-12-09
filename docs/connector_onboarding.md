@@ -1,0 +1,73 @@
+---
+id: connector-onboarding
+title: Connector onboarding
+summary: An admin gives the URL and sha256 of a connector WASM module built with the open-iga connector SDK, open-iga validates its manifest, and the admin onboards it as a managed system with its tenants.
+---
+
+## Purpose
+
+A connector connects open-iga to a system, for example AWS or Personio. Connector onboarding loads a connector into open-iga and creates a managed system for it.
+
+Use the open-iga connector SDK (`@open-iga/connector-sdk`) to build connectors. open-iga can run a WASM module from any language. But the module must have the manifest custom section and follow the host contract, and the SDK does these low-level parts for you. Support for other languages will come later, based on adoption.
+
+## Terms
+
+- **Connector**: a WASM module that runs the operations on a system.
+- **Manifest**: the connector spec in JSON. The SDK writes it into the `openiga:manifest` custom section of the WASM module.
+- **Sink connector**: open-iga provisions accounts and entitlements into the system.
+- **Source connector**: open-iga reads people (identities) from the system.
+- **Managed system**: a system that open-iga manages through one connector.
+- **Tenant**: one instance of the managed system, for example an AWS account. A managed system has one or more tenants.
+- **Onboarding id**: the id of one validation request.
+
+## How it works
+
+1. Build the connector with the SDK: `bun run compile` (`open-iga-sdk compile`). Publish the `.wasm` file at a public HTTPS URL and get its sha256.
+2. The admin calls `onboardConnector` with `connectorUrl` and `connectorSha`. open-iga returns an `onboardingId` and validates in the background.
+3. open-iga downloads the module, checks the sha256, reads the manifest and validates it. open-iga does not run the module in this step. It only reads the manifest custom section.
+4. The admin calls `getConnectorOnboardingRequestDetails` until `status` is `success` or `failed`. On `success`, the response has the `connectorSpec` and the `missingEnvVars`. The admin reviews the `connectorSpec` before approval.
+5. The admin sets each missing environment variable on the open-iga server and restarts it. open-iga reads the variables from its process environment. After a restart the onboarding id is gone, so the admin calls `onboardConnector` again.
+6. The admin approves: the admin calls `onboardManagedSystem` with the `connectorOnboardingId` and the tenants. open-iga saves the approved manifest, creates the managed system with the name from the manifest and compiles the connector.
+7. On each start, open-iga loads all onboarded connectors.
+
+## Rules and limits
+
+- Use the open-iga connector SDK. A module from another toolchain must write the manifest custom section and follow the host contract itself.
+- open-iga runs the connector only after the admin approves it. Before approval, open-iga only reads the manifest custom section.
+- At runtime, the connector can use only what the admin approved in the manifest: its operations, endpoints, `allowedDomains` and `config`.
+- The connector URL must use HTTPS and resolve to a public IP address. Private, loopback and link-local addresses are blocked, also after a redirect. An internal registry does not work.
+- The module can be at most 32 MiB. Validation stops after 2 minutes.
+- The sha256 of the downloaded module must match `connectorSha`.
+- A sink connector must declare account actions (`create`, `enable`, `disable`, `delete`, `read`; `list` is optional) and entitlements (`discover`, `grant`, `revoke`, `read`). It cannot declare identities.
+- A source connector must declare identities (`list`). It cannot declare account actions or entitlements.
+- The connector gets its config only from environment variables of the open-iga server. A config name cannot be one of the variables of open-iga itself, for example `DATABASE_URL`.
+- A connector gets only the environment variables that its manifest declares in `config`. It cannot read other variables.
+- A variable in the top-level `config` goes to all operations of the connector. A variable in the `config` of an operation goes only to that operation.
+- A connector cannot send every request. open-iga allows only requests to the `allowedDomains` and the `endpoints` that the manifest declares for the operation. See `egress.md` for details.
+- An endpoint URL can contain `{{VAR}}`. open-iga replaces it with the value of the environment variable `VAR`.
+- open-iga cannot onboard a connector while a required environment variable is missing. open-iga does not start while an onboarded connector has a missing required environment variable.
+- The managed system name comes from the manifest and must be unique.
+- open-iga keeps onboarding ids in memory. After a restart, they are gone; call `onboardConnector` again.
+- Every connector operation must be idempotent. open-iga can run an operation more than one time.
+
+## Interfaces
+
+- API: `onboardConnector`, `getConnectorOnboardingRequestDetails`, `onboardManagedSystem`. All need the role `admin`, except `getConnectorOnboardingRequestDetails`, which also allows `member`.
+- CLI (plugins repo): `open-iga-sdk compile`.
+- Config: the environment variables that the manifest declares in `config`.
+
+## Errors
+
+| Error | Cause | What to do |
+| ----- | ----- | ---------- |
+| `failed`: `connector url must use https` | The URL is not HTTPS. | Publish the module at an HTTPS URL. |
+| `failed`: `failed to fetch connector` | The host is not public, or the network failed. | Use a public URL. Check that the URL works. |
+| `failed`: `connector hash mismatch` | The sha256 does not match the module. | Compute the sha256 of the published file again. |
+| `failed`: `connector exceeds max size` | The module is larger than 32 MiB. | Make the module smaller. |
+| `failed`: `failed to find custom section` | The module has no `openiga:manifest` section. | Build the connector with the SDK, or write the section with your toolchain. |
+| `failed`: `connector spec validation failed` | The manifest is not valid. | Fix the connector definition and build again. |
+| `404` on `getConnectorOnboardingRequestDetails` | The onboarding id does not exist, or open-iga restarted. | Call `onboardConnector` again. |
+| `404` on `onboardManagedSystem` | The onboarding id does not exist, validation did not succeed, or an environment variable is missing. | Read the message. Fix the cause, then try again. |
+| `409` on `onboardManagedSystem` | A managed system with the same name exists. | Change the name in the manifest. |
+| `400` on `onboardManagedSystem` | The tenants are not valid. | Give at least one tenant with `externalId` and `name`. |
+| Start fails: `missing required env vars` | An onboarded connector needs an environment variable that is not set. | Set the variable, then start again. |

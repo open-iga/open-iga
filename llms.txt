@@ -1,0 +1,25 @@
+# open-iga
+
+> Open-source identity governance and administration (IGA). The core is a Go service that runs connectors as WASM modules and workflows on DBOS. The console is a TypeScript web app. Connectors are built with the TypeScript connector SDK in https://github.com/open-iga/plugins.
+
+Each feature doc has a `summary` in its front matter. Read the summary to decide if you must read the doc. The docs state the current behavior of the code.
+
+## Docs
+
+- [Setup and configuration](docs/setup.md): run `open-iga serve`, the required environment variables, PostgreSQL, the Google OAuth2 client, SMTP and OpenTelemetry.
+- [Authentication and authorization](docs/auth.md): Google sign-in, sessions, and the roles admin and member.
+- [Connector onboarding](docs/connector_onboarding.md): validate a connector WASM module, approve its manifest and onboard it as a managed system with tenants.
+- [Connector egress](docs/egress.md): which HTTPS requests a connector can send.
+- [Discovery workflow](docs/workflow_discovery.md): read the entitlements of all managed systems into the entitlement catalog.
+- [Onboarding workflow](docs/workflow_onboarding.md): create accounts and grant entitlements for one identity, with step dependencies and gates.
+
+## Reference
+
+- [API contract](openapi-spec/openapi.yml): the OpenAPI spec. Operation ids in the docs refer to it.
+- [Database schema](docs/database.md): the tables as a Mermaid diagram.
+- [Doc template](docs/_template.md): the structure that every feature doc follows.
+
+## Optional
+
+- [Hypothesis](HYPOTHESIS.md): why open-iga is built around a CLI and LLMs.
+- [Connector SDK and reference connectors](https://github.com/open-iga/plugins)

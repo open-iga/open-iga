@@ -15,6 +15,7 @@ Open-source identity governance and administration (IGA). A serious, long-lived 
 - Review findings (CodeRabbit, code review): check the finding against the code first, and say whether it is valid and what it costs before changing anything.
 - I review all the work, so do not commit or push unless I ask.
 - Commits: `feat:`, `fix:`, `refactor:` or `chore:` prefix, one line with a precise summary. Leave PR descriptions empty; CodeRabbit fills them in.
+- When a change affects a feature's behavior, rules, interfaces or errors, update its file in `docs/` in the same PR. When you add or remove a doc, update `llms.txt`.
 - Never create huge PRs. Use stacked PRs when a change has more than 1000 lines (not counting generated code) or more than 25 files.
 
 ## Code style
