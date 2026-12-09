@@ -242,18 +242,18 @@ func (m *MockManagedSystemRepository) EXPECT() *MockManagedSystemRepositoryMockR
 }
 
 // CreateManagedSystem mocks base method.
-func (m *MockManagedSystemRepository) CreateManagedSystem(ctx context.Context, name, connectorUrl, connectorHash string, spec *domain.ConnectorSpec) (*domain.ManagedSystem, error) {
+func (m *MockManagedSystemRepository) CreateManagedSystem(ctx context.Context, name, connectorUrl, connectorHash string, spec *domain.ConnectorSpec, tenants []domain.NewTenant) (*domain.ManagedSystem, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateManagedSystem", ctx, name, connectorUrl, connectorHash, spec)
+	ret := m.ctrl.Call(m, "CreateManagedSystem", ctx, name, connectorUrl, connectorHash, spec, tenants)
 	ret0, _ := ret[0].(*domain.ManagedSystem)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CreateManagedSystem indicates an expected call of CreateManagedSystem.
-func (mr *MockManagedSystemRepositoryMockRecorder) CreateManagedSystem(ctx, name, connectorUrl, connectorHash, spec any) *gomock.Call {
+func (mr *MockManagedSystemRepositoryMockRecorder) CreateManagedSystem(ctx, name, connectorUrl, connectorHash, spec, tenants any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateManagedSystem", reflect.TypeOf((*MockManagedSystemRepository)(nil).CreateManagedSystem), ctx, name, connectorUrl, connectorHash, spec)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateManagedSystem", reflect.TypeOf((*MockManagedSystemRepository)(nil).CreateManagedSystem), ctx, name, connectorUrl, connectorHash, spec, tenants)
 }
 
 // CreateManagedSystemTenant mocks base method.
@@ -372,33 +372,33 @@ func (m *MockAccountRepository) EXPECT() *MockAccountRepositoryMockRecorder {
 }
 
 // GetAccount mocks base method.
-func (m *MockAccountRepository) GetAccount(ctx context.Context, managedSystemId string, tenantId, identityId uuid.UUID) (*domain.Account, error) {
+func (m *MockAccountRepository) GetAccount(ctx context.Context, tenantId, identityId uuid.UUID) (*domain.Account, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAccount", ctx, managedSystemId, tenantId, identityId)
+	ret := m.ctrl.Call(m, "GetAccount", ctx, tenantId, identityId)
 	ret0, _ := ret[0].(*domain.Account)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetAccount indicates an expected call of GetAccount.
-func (mr *MockAccountRepositoryMockRecorder) GetAccount(ctx, managedSystemId, tenantId, identityId any) *gomock.Call {
+func (mr *MockAccountRepositoryMockRecorder) GetAccount(ctx, tenantId, identityId any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAccount", reflect.TypeOf((*MockAccountRepository)(nil).GetAccount), ctx, managedSystemId, tenantId, identityId)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAccount", reflect.TypeOf((*MockAccountRepository)(nil).GetAccount), ctx, tenantId, identityId)
 }
 
 // UpsertAccount mocks base method.
-func (m *MockAccountRepository) UpsertAccount(ctx context.Context, managedSystemId string, tenantId, identityId uuid.UUID, externalId string) (*domain.Account, error) {
+func (m *MockAccountRepository) UpsertAccount(ctx context.Context, tenantId, identityId uuid.UUID, externalId string) (*domain.Account, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpsertAccount", ctx, managedSystemId, tenantId, identityId, externalId)
+	ret := m.ctrl.Call(m, "UpsertAccount", ctx, tenantId, identityId, externalId)
 	ret0, _ := ret[0].(*domain.Account)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // UpsertAccount indicates an expected call of UpsertAccount.
-func (mr *MockAccountRepositoryMockRecorder) UpsertAccount(ctx, managedSystemId, tenantId, identityId, externalId any) *gomock.Call {
+func (mr *MockAccountRepositoryMockRecorder) UpsertAccount(ctx, tenantId, identityId, externalId any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertAccount", reflect.TypeOf((*MockAccountRepository)(nil).UpsertAccount), ctx, managedSystemId, tenantId, identityId, externalId)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertAccount", reflect.TypeOf((*MockAccountRepository)(nil).UpsertAccount), ctx, tenantId, identityId, externalId)
 }
 
 // MockWorkflowRepository is a mock of WorkflowRepository interface.
@@ -510,16 +510,16 @@ func (mr *MockEntitlementCatalogRepositoryMockRecorder) SearchEntitlementCatalog
 }
 
 // UpsertEntitlementCatalog mocks base method.
-func (m *MockEntitlementCatalogRepository) UpsertEntitlementCatalog(ctx context.Context, managedSystemId string, tenantId uuid.UUID, resource string, discovered domain.DiscoveredEntitlement) (*domain.EntitlementCatalog, error) {
+func (m *MockEntitlementCatalogRepository) UpsertEntitlementCatalog(ctx context.Context, tenantId uuid.UUID, resource string, discovered domain.DiscoveredEntitlement) (*domain.EntitlementCatalog, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpsertEntitlementCatalog", ctx, managedSystemId, tenantId, resource, discovered)
+	ret := m.ctrl.Call(m, "UpsertEntitlementCatalog", ctx, tenantId, resource, discovered)
 	ret0, _ := ret[0].(*domain.EntitlementCatalog)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // UpsertEntitlementCatalog indicates an expected call of UpsertEntitlementCatalog.
-func (mr *MockEntitlementCatalogRepositoryMockRecorder) UpsertEntitlementCatalog(ctx, managedSystemId, tenantId, resource, discovered any) *gomock.Call {
+func (mr *MockEntitlementCatalogRepositoryMockRecorder) UpsertEntitlementCatalog(ctx, tenantId, resource, discovered any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertEntitlementCatalog", reflect.TypeOf((*MockEntitlementCatalogRepository)(nil).UpsertEntitlementCatalog), ctx, managedSystemId, tenantId, resource, discovered)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertEntitlementCatalog", reflect.TypeOf((*MockEntitlementCatalogRepository)(nil).UpsertEntitlementCatalog), ctx, tenantId, resource, discovered)
 }
