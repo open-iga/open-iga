@@ -6,3 +6,7 @@ reviews:
         If this change affects a feature's behavior, rules, interfaces or errors,
         check that the PR also updates the matching file in docs/.
         If it does not, flag it. Refactors, tests and chores do not need doc changes.
+    - path: "docs/**"
+      instructions: >-
+        If this PR adds, removes or renames a doc, check that llms.txt lists the docs that exist.
+        If it does not, flag it.
