@@ -15,7 +15,7 @@ var errCursorRepeated = errors.New("connector returned a cursor it already retur
 // ExecuteConnectorOperation is the runner the workflow engine launches with: it runs the step's connector operation on the run's identity.
 // It calls the connector again with the cursor it returns, until it returns none.
 func (w *WorkflowService) ExecuteConnectorOperation(ctx context.Context, step domain.WorkflowStep, identityId uuid.UUID) error {
-	managedSystem, ref, err := w.resolveOperation(ctx, step.Operation)
+	_, ref, err := w.resolveOperation(ctx, step.Operation)
 	if err != nil {
 		return fmt.Errorf("run step %q: %w", step.Name, err)
 	}
@@ -30,7 +30,7 @@ func (w *WorkflowService) ExecuteConnectorOperation(ctx context.Context, step do
 			return fmt.Errorf("run step %q: %w", step.Name, err)
 		}
 
-		nextCursor, err := w.saveResult(ctx, managedSystem, ref, operation, output)
+		nextCursor, err := w.saveResult(ctx, ref, operation, output)
 		if err != nil {
 			return fmt.Errorf("run step %q: %w", step.Name, err)
 		}
@@ -50,25 +50,25 @@ func (w *WorkflowService) ExecuteConnectorOperation(ctx context.Context, step do
 
 // saveResult saves what the operation returned and gives the next cursor, empty when there is none.
 // TODO: save the results of the other operations too, once a workflow needs them.
-func (w *WorkflowService) saveResult(ctx context.Context, managedSystem *domain.ManagedSystem, ref domain.OperationRef, operation domain.WorkflowOperation, output domain.ConnectorOutput) (string, error) {
+func (w *WorkflowService) saveResult(ctx context.Context, ref domain.OperationRef, operation domain.WorkflowOperation, output domain.ConnectorOutput) (string, error) {
 	switch {
 	case operation.Kind == domain.AccountActionKind && operation.Action == "create":
-		return "", w.saveCreatedAccount(ctx, managedSystem, ref, output)
+		return "", w.saveCreatedAccount(ctx, ref, output)
 	case operation.Kind == domain.EntitlementKind && operation.Action == "discover":
-		return w.saveDiscoveredEntitlements(ctx, managedSystem, ref, operation, output)
+		return w.saveDiscoveredEntitlements(ctx, ref, operation, output)
 	default:
 		return "", nil
 	}
 }
 
 // saveCreatedAccount saves the account: later steps load it from the DB.
-func (w *WorkflowService) saveCreatedAccount(ctx context.Context, managedSystem *domain.ManagedSystem, ref domain.OperationRef, output domain.ConnectorOutput) error {
+func (w *WorkflowService) saveCreatedAccount(ctx context.Context, ref domain.OperationRef, output domain.ConnectorOutput) error {
 	created, ok := output.(domain.AccountCreateOutput)
 	if !ok {
 		return fmt.Errorf("unexpected output %T", output)
 	}
 
-	if _, err := w.accountRepository.UpsertAccount(ctx, managedSystem.Id, ref.TenantId, ref.IdentityId, created.AccountID); err != nil {
+	if _, err := w.accountRepository.UpsertAccount(ctx, ref.TenantId, ref.IdentityId, created.AccountID); err != nil {
 		return fmt.Errorf("save account: %w", err)
 	}
 
@@ -76,14 +76,14 @@ func (w *WorkflowService) saveCreatedAccount(ctx context.Context, managedSystem 
 }
 
 // saveDiscoveredEntitlements saves one page into the catalog. Saving a page again only updates its rows, so a replay is safe.
-func (w *WorkflowService) saveDiscoveredEntitlements(ctx context.Context, managedSystem *domain.ManagedSystem, ref domain.OperationRef, operation domain.WorkflowOperation, output domain.ConnectorOutput) (string, error) {
+func (w *WorkflowService) saveDiscoveredEntitlements(ctx context.Context, ref domain.OperationRef, operation domain.WorkflowOperation, output domain.ConnectorOutput) (string, error) {
 	page, ok := output.(domain.EntitlementDiscoverOutput)
 	if !ok {
 		return "", fmt.Errorf("unexpected output %T", output)
 	}
 
 	for _, discovered := range page.Entitlements {
-		if _, err := w.entitlementCatalogRepository.UpsertEntitlementCatalog(ctx, managedSystem.Id, ref.TenantId, operation.Resource, discovered); err != nil {
+		if _, err := w.entitlementCatalogRepository.UpsertEntitlementCatalog(ctx, ref.TenantId, operation.Resource, discovered); err != nil {
 			return "", fmt.Errorf("save entitlement: %w", err)
 		}
 	}
@@ -121,30 +121,12 @@ func (w *WorkflowService) resolveOperation(ctx context.Context, operation domain
 	return managedSystem, domain.OperationRef{TenantId: tenantId, IdentityId: uuid.Nil, EntitlementId: operation.Entitlement, Cursor: ""}, nil
 }
 
-// pickTenant is the tenant of the system that fits what the operation names (its tenant, the tenant of its entitlement)
+// pickTenant is the tenant of the system that fits what the operation names (its tenant, the tenant of its entitlement).
 // A system with a single tenant needs neither.
 func (w *WorkflowService) pickTenant(ctx context.Context, managedSystem *domain.ManagedSystem, operation domain.WorkflowOperation, entitlement *domain.EntitlementCatalog) (uuid.UUID, error) {
 	tenants, err := w.managedSystemRepository.ListManagedSystemTenants(ctx, managedSystem.Id)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("tenants of system %q: %w", operation.System, err)
-	}
-
-	// A system without tenant rows is single-tenant.
-	isSingleTenantSystem := len(tenants) == 0
-	// The operation or its entitlement can name the tenant to use.
-	entitlementNamesTenant := entitlement != nil && entitlement.TenantId != ""
-	tenantIsNamed := operation.Tenant != "" || entitlementNamesTenant
-	// An entitlement saved while the system had no tenants names none.
-	entitlementIsTenantless := entitlement != nil && entitlement.TenantId == ""
-
-	// A single-tenant system needs no tenant, and uuid.Nil stands for it.
-	if isSingleTenantSystem && !tenantIsNamed {
-		return uuid.Nil, nil
-	}
-
-	// A tenantless entitlement fits none of the tenants of a system that has some.
-	if !isSingleTenantSystem && entitlementIsTenantless {
-		return uuid.Nil, fmt.Errorf("%w: entitlement %s belongs to no tenant, but system %q has tenants", domain.ErrEntitlementNotFound, entitlement.Id, operation.System)
 	}
 
 	return selectTenant(tenants, operation, entitlement)

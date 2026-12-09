@@ -104,7 +104,7 @@ func TestWorkflowService_CreateWorkflow(t *testing.T) {
 	t.Run("sets the action of every step from the workflow and the kind", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		mocks.managedSystem.EXPECT().GetManagedSystemByName(ctx, "aws").Return(buildAwsSystem(), nil)
-		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return(nil, nil)
+		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return([]*domain.ManagedSystemTenant{buildTenant(tenantId, "main")}, nil)
 		step := buildCreateStep("create-aws")
 		step.Operation.Action = ""
 		mocks.workflowRepo.EXPECT().CreateWorkflow(ctx, domain.WorkflowDefinition{Name: "onboarding", Type: domain.WorkflowTypeOnboarding, Steps: []domain.WorkflowStep{buildCreateStep("create-aws")}}).Return(nil)
@@ -112,22 +112,12 @@ func TestWorkflowService_CreateWorkflow(t *testing.T) {
 		require.NoError(t, svc.CreateWorkflow(ctx, domain.WorkflowDefinition{Name: "onboarding", Type: domain.WorkflowTypeOnboarding, Steps: []domain.WorkflowStep{step}}))
 	})
 
-	t.Run("saves a workflow on a system without tenants and adds no tenant", func(t *testing.T) {
+	t.Run("rejects a tenant name the system does not have", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		mocks.managedSystem.EXPECT().GetManagedSystemByName(ctx, "aws").Return(buildAwsSystem(), nil)
-		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return(nil, nil)
-		single := domain.WorkflowDefinition{Name: "onboarding", Type: domain.WorkflowTypeOnboarding, Steps: []domain.WorkflowStep{buildCreateStep("create-aws")}}
-		mocks.workflowRepo.EXPECT().CreateWorkflow(ctx, single).Return(nil)
-
-		require.NoError(t, svc.CreateWorkflow(ctx, single))
-	})
-
-	t.Run("rejects a named tenant on a system without tenants", func(t *testing.T) {
-		svc, mocks := setupWorkflowService(t)
-		mocks.managedSystem.EXPECT().GetManagedSystemByName(ctx, "aws").Return(buildAwsSystem(), nil)
-		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return(nil, nil)
+		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return([]*domain.ManagedSystemTenant{buildTenant(tenantId, "main")}, nil)
 		step := buildCreateStep("create-aws")
-		step.Operation.Tenant = "main"
+		step.Operation.Tenant = "other"
 
 		err := svc.CreateWorkflow(ctx, domain.WorkflowDefinition{Name: "onboarding", Type: domain.WorkflowTypeOnboarding, Steps: []domain.WorkflowStep{step}})
 		assert.ErrorIs(t, err, domain.ErrTenantNotFound)
@@ -136,7 +126,7 @@ func TestWorkflowService_CreateWorkflow(t *testing.T) {
 	t.Run("refuses a name that is taken", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		mocks.managedSystem.EXPECT().GetManagedSystemByName(ctx, "aws").Return(buildAwsSystem(), nil)
-		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return(nil, nil)
+		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return([]*domain.ManagedSystemTenant{buildTenant(tenantId, "main")}, nil)
 		single := domain.WorkflowDefinition{Name: "onboarding", Type: domain.WorkflowTypeOnboarding, Steps: []domain.WorkflowStep{buildCreateStep("create-aws")}}
 		mocks.workflowRepo.EXPECT().CreateWorkflow(ctx, single).Return(domain.ErrWorkflowAlreadyExists)
 
@@ -155,7 +145,7 @@ func TestWorkflowService_CreateWorkflow(t *testing.T) {
 	t.Run("rejects two create steps on the same system and tenant", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		mocks.managedSystem.EXPECT().GetManagedSystemByName(ctx, "aws").Return(buildAwsSystem(), nil).Times(2)
-		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return(nil, nil).Times(2)
+		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return([]*domain.ManagedSystemTenant{buildTenant(tenantId, "main")}, nil).Times(2)
 
 		twice := domain.WorkflowDefinition{Name: "onboarding", Type: domain.WorkflowTypeOnboarding, Steps: []domain.WorkflowStep{buildCreateStep("create-one"), buildCreateStep("create-two")}}
 		assert.ErrorIs(t, svc.CreateWorkflow(ctx, twice), domain.ErrInvalidWorkflow)
@@ -187,17 +177,6 @@ func TestWorkflowService_CreateWorkflow(t *testing.T) {
 
 		err := svc.CreateWorkflow(ctx, domain.WorkflowDefinition{Name: "onboarding", Type: domain.WorkflowTypeOnboarding, Steps: []domain.WorkflowStep{buildGrantStep("grant", entitlementId)}})
 		assert.ErrorIs(t, err, domain.ErrTenantNotFound)
-	})
-
-	t.Run("rejects an entitlement that names no tenant on a system that has tenants", func(t *testing.T) {
-		svc, mocks := setupWorkflowService(t)
-		mocks.managedSystem.EXPECT().GetManagedSystemByName(ctx, "aws").Return(buildAwsSystem(), nil)
-		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return([]*domain.ManagedSystemTenant{buildTenant(tenantId, "main")}, nil)
-		mocks.entitlement.EXPECT().GetEntitlementCatalog(ctx, entitlementId, "system-1", "iam-user").Return(&domain.EntitlementCatalog{Id: entitlementId.String(), TenantId: "", Resource: "iam-user"}, nil)
-
-		err := svc.CreateWorkflow(ctx, domain.WorkflowDefinition{Name: "onboarding", Type: domain.WorkflowTypeOnboarding, Steps: []domain.WorkflowStep{buildGrantStep("grant", entitlementId)}})
-		assert.ErrorIs(t, err, domain.ErrEntitlementNotFound)
-		assert.ErrorContains(t, err, "belongs to no tenant")
 	})
 
 	t.Run("rejects an entitlement that is not in the catalog for the step's resource", func(t *testing.T) {
@@ -255,18 +234,18 @@ func TestWorkflowService_StartWorkflow(t *testing.T) {
 
 func TestWorkflowService_StartDiscovery(t *testing.T) {
 	ctx := context.Background()
-	tenantId := uuid.New()
+	tenantId, awsTenantId := uuid.New(), uuid.New()
 
 	t.Run("starts one discovery step per target", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		mocks.discovery.EXPECT().ListDiscoveryTargets(ctx).Return([]domain.DiscoveryTarget{
 			{SystemId: "system-1", SystemName: "keycloak", TenantId: tenantId, TenantName: "realm-a", Resource: "role"},
-			{SystemId: "system-2", SystemName: "aws", TenantId: uuid.Nil, Resource: "iam-user"},
+			{SystemId: "system-2", SystemName: "aws", TenantId: awsTenantId, TenantName: "production", Resource: "iam-user"},
 		}, nil)
 		mocks.engine.EXPECT().Start(ctx, gomock.Any(), domain.WorkflowRun{
 			Definition: domain.WorkflowDefinition{Name: "discovery", Type: domain.WorkflowTypeDiscovery, Steps: []domain.WorkflowStep{
 				{Name: "system-1-" + tenantId.String() + "-role", Operation: domain.WorkflowOperation{System: "keycloak", Resource: "role", Kind: domain.EntitlementKind, Action: "discover", Tenant: "realm-a"}},
-				{Name: "system-2-" + uuid.Nil.String() + "-iam-user", Operation: domain.WorkflowOperation{System: "aws", Resource: "iam-user", Kind: domain.EntitlementKind, Action: "discover"}},
+				{Name: "system-2-" + awsTenantId.String() + "-iam-user", Operation: domain.WorkflowOperation{System: "aws", Resource: "iam-user", Kind: domain.EntitlementKind, Action: "discover", Tenant: "production"}},
 			}},
 			IdentityId: uuid.Nil,
 		}).Return(nil)

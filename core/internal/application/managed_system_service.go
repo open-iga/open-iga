@@ -21,7 +21,11 @@ func NewManagedSystemService(logger *slog.Logger, connectorService *ConnectorSer
 	return &ManagedSystemService{logger: logger, connectorService: connectorService, managedSystemRepository: managedSystemRepository}
 }
 
-func (m *ManagedSystemService) Onboard(ctx context.Context, connectorOnboardId string) (*domain.ManagedSystem, error) {
+func (m *ManagedSystemService) Onboard(ctx context.Context, connectorOnboardId string, tenants []domain.NewTenant) (*domain.ManagedSystem, error) {
+	if err := domain.ValidateNewTenants(tenants); err != nil {
+		return nil, fmt.Errorf("onboard connector '%s': %w", connectorOnboardId, err)
+	}
+
 	connectorDetails, ok := m.connectorService.GetOnboardedConnectorDetails(ctx, connectorOnboardId)
 	if !ok {
 		return nil, fmt.Errorf("connector '%s': %w", connectorOnboardId, domain.ErrConnectorNotFound)
@@ -34,7 +38,7 @@ func (m *ManagedSystemService) Onboard(ctx context.Context, connectorOnboardId s
 	if missing := connectorDetails.ConnectorSpec.MissingRequiredEnvVars(); len(missing) > 0 {
 		return nil, fmt.Errorf("connector '%s' missing env vars %v: %w", connectorOnboardId, missing, domain.ErrMissingRequiredEnvVars)
 	}
-	managedSystem, err := m.managedSystemRepository.CreateManagedSystem(ctx, connectorDetails.ConnectorSpec.Name, connectorDetails.ConnectorUrl, connectorDetails.ConnectorHash, connectorDetails.ConnectorSpec)
+	managedSystem, err := m.managedSystemRepository.CreateManagedSystem(ctx, connectorDetails.ConnectorSpec.Name, connectorDetails.ConnectorUrl, connectorDetails.ConnectorHash, connectorDetails.ConnectorSpec, tenants)
 	if err != nil {
 		m.logger.Warn("failed to create managed system", "connector", connectorDetails.ConnectorSpec.Name)
 		return nil, fmt.Errorf("failed to create managed system: %w", err)

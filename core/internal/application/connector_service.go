@@ -185,7 +185,7 @@ func (c *ConnectorService) loadOperationData(ctx context.Context, managedSystem 
 	}
 
 	if ref.NeedsAccount(kind, action) {
-		if data.Account, err = c.accountRepository.GetAccount(ctx, managedSystem.Id, ref.TenantId, ref.IdentityId); err != nil {
+		if data.Account, err = c.accountRepository.GetAccount(ctx, ref.TenantId, ref.IdentityId); err != nil {
 			return nil, fmt.Errorf("load account: %w", err)
 		}
 	}
@@ -204,12 +204,7 @@ func (c *ConnectorService) loadOperationData(ctx context.Context, managedSystem 
 }
 
 // loadTenant loads the tenant and checks it belongs to the managed system.
-// No tenant id means a single-tenant system: the connector gets an empty tenant.
 func (c *ConnectorService) loadTenant(ctx context.Context, managedSystem *domain.ManagedSystem, tenantId uuid.UUID) (*domain.ManagedSystemTenant, error) {
-	if tenantId == uuid.Nil {
-		return new(domain.ManagedSystemTenant), nil
-	}
-
 	tenant, err := c.managedSystemRepository.GetManagedSystemTenant(ctx, tenantId)
 	if err != nil {
 		return nil, fmt.Errorf("load tenant: %w", err)

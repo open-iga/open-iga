@@ -167,7 +167,7 @@ func TestConnectorService_Execute_EnableSendsEmailToIdentityFromDB(t *testing.T)
 	systems.EXPECT().GetManagedSystemByName(gomock.Any(), "aws").Return(&domain.ManagedSystem{Id: "ms1", ConnectorUrl: "u", ConnectorHash: "h"}, nil)
 	systems.EXPECT().GetManagedSystemTenant(gomock.Any(), tenantID).Return(&domain.ManagedSystemTenant{Id: tenantID.String(), ManagedSystemId: "ms1", ExternalId: "acct-1"}, nil)
 	identities.EXPECT().GetIdentityById(gomock.Any(), identityID).Return(&domain.Identity{Email: "ada@example.com"}, nil)
-	accounts.EXPECT().GetAccount(gomock.Any(), gomock.Any(), tenantID, identityID).Return(&domain.Account{ExternalId: "arn:user"}, nil)
+	accounts.EXPECT().GetAccount(gomock.Any(), tenantID, identityID).Return(&domain.Account{ExternalId: "arn:user"}, nil)
 	runtime.EXPECT().Execute(gomock.Any(), "u", "h", domain.ConnectorInvocation{
 		Kind: domain.AccountActionKind, ManagedResource: "iam-user", Type: "enable",
 		Input:          json.RawMessage(`{"tenant":{"id":"acct-1"},"accountId":"arn:user"}`),
@@ -192,23 +192,6 @@ func TestConnectorService_Execute_RejectsTenantOfAnotherSystem(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrTenantNotFound)
 }
 
-func TestConnectorService_Execute_SendsEmptyTenantWhenNoneGiven(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	runtime := testutil.NewMockConnectorRuntime(ctrl)
-	systems := testutil.NewMockManagedSystemRepository(ctrl)
-	service := NewConnectorService(runtime, systems, nil, nil, nil, testutil.NewTestLogger())
-
-	systems.EXPECT().GetManagedSystemByName(gomock.Any(), "aws").Return(&domain.ManagedSystem{Id: "ms1", ConnectorUrl: "u", ConnectorHash: "h"}, nil)
-	runtime.EXPECT().Execute(gomock.Any(), "u", "h", domain.ConnectorInvocation{
-		Kind: domain.AccountActionKind, ManagedResource: "iam-user", Type: "list",
-		Input: json.RawMessage(`{"tenant":{"id":""}}`),
-	}).Return([]byte(`{"accounts":[]}`), nil)
-
-	_, err := service.Execute(context.Background(), "aws", "iam-user", domain.AccountActionKind, "list", domain.OperationRef{})
-
-	assert.NoError(t, err)
-}
-
 func TestConnectorService_Execute_GrantUsesAccountAndEntitlementFromDB(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	runtime := testutil.NewMockConnectorRuntime(ctrl)
@@ -222,7 +205,7 @@ func TestConnectorService_Execute_GrantUsesAccountAndEntitlementFromDB(t *testin
 	systems.EXPECT().GetManagedSystemByName(gomock.Any(), "aws").Return(&domain.ManagedSystem{Id: "ms1", ConnectorUrl: "u", ConnectorHash: "h"}, nil)
 	systems.EXPECT().GetManagedSystemTenant(gomock.Any(), tenantID).Return(&domain.ManagedSystemTenant{Id: tenantID.String(), ManagedSystemId: "ms1", ExternalId: "acct-1"}, nil)
 	identities.EXPECT().GetIdentityById(gomock.Any(), identityID).Return(&domain.Identity{}, nil)
-	accounts.EXPECT().GetAccount(gomock.Any(), gomock.Any(), tenantID, identityID).Return(&domain.Account{ExternalId: "arn:user"}, nil)
+	accounts.EXPECT().GetAccount(gomock.Any(), tenantID, identityID).Return(&domain.Account{ExternalId: "arn:user"}, nil)
 	entitlements.EXPECT().GetEntitlementCatalog(gomock.Any(), entitlementID, gomock.Any(), gomock.Any()).Return(&domain.EntitlementCatalog{TenantId: tenantID.String(), ExternalId: "group-1"}, nil)
 	runtime.EXPECT().Execute(gomock.Any(), "u", "h", domain.ConnectorInvocation{
 		Kind: domain.EntitlementKind, ManagedResource: "iam-user-groups", Type: "grant",
@@ -248,7 +231,7 @@ func TestConnectorService_Execute_RejectsEntitlementOfAnotherTenant(t *testing.T
 	systems.EXPECT().GetManagedSystemByName(gomock.Any(), "aws").Return(&domain.ManagedSystem{Id: "ms1"}, nil)
 	systems.EXPECT().GetManagedSystemTenant(gomock.Any(), tenantID).Return(&domain.ManagedSystemTenant{Id: tenantID.String(), ManagedSystemId: "ms1"}, nil)
 	identities.EXPECT().GetIdentityById(gomock.Any(), identityID).Return(&domain.Identity{}, nil)
-	accounts.EXPECT().GetAccount(gomock.Any(), gomock.Any(), tenantID, identityID).Return(&domain.Account{ExternalId: "arn:user"}, nil)
+	accounts.EXPECT().GetAccount(gomock.Any(), tenantID, identityID).Return(&domain.Account{ExternalId: "arn:user"}, nil)
 	entitlements.EXPECT().GetEntitlementCatalog(gomock.Any(), entitlementID, gomock.Any(), gomock.Any()).Return(&domain.EntitlementCatalog{TenantId: uuid.NewString()}, nil)
 
 	_, err := service.Execute(context.Background(), "aws", "iam-user-groups", domain.EntitlementKind, "grant",
@@ -260,14 +243,16 @@ func TestConnectorService_Execute_RejectsEntitlementOfAnotherTenant(t *testing.T
 func TestConnectorService_Execute_CompilesAgainWhenTheConnectorIsNotCached(t *testing.T) {
 	service, runtime, systems := setupConnectorServiceWithMocks(t)
 	spec := &domain.ConnectorSpec{Name: "aws"}
+	tenantID := uuid.New()
 	systems.EXPECT().GetManagedSystemByName(gomock.Any(), "aws").Return(&domain.ManagedSystem{Id: "ms1", ConnectorUrl: "u", ConnectorHash: "h", ConnectorSpec: spec}, nil)
+	systems.EXPECT().GetManagedSystemTenant(gomock.Any(), tenantID).Return(&domain.ManagedSystemTenant{Id: tenantID.String(), ManagedSystemId: "ms1"}, nil)
 
 	gomock.InOrder(
 		runtime.EXPECT().CompileConnector(gomock.Any(), "u", "h", spec),
 		runtime.EXPECT().Execute(gomock.Any(), "u", "h", gomock.Any()).Return([]byte(`{"accounts":[]}`), nil),
 	)
 
-	_, err := service.Execute(context.Background(), "aws", "iam-user", domain.AccountActionKind, "list", domain.OperationRef{})
+	_, err := service.Execute(context.Background(), "aws", "iam-user", domain.AccountActionKind, "list", domain.OperationRef{TenantId: tenantID})
 
 	assert.NoError(t, err)
 }

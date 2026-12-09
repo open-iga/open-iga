@@ -25,7 +25,7 @@ func (d *DiscoveryService) SearchEntitlements(ctx context.Context, search domain
 	return entitlements, total, nil
 }
 
-// discoveryTenant is a tenant of a system as discovery needs it; the zero value stands for the one tenant of a single-tenant system.
+// discoveryTenant is a tenant of a system as discovery needs it.
 type discoveryTenant struct {
 	id   uuid.UUID
 	name string
@@ -38,7 +38,6 @@ func NewDiscoveryService(managedSystemRepository contract.ManagedSystemRepositor
 }
 
 // ListDiscoveryTargets lists every entitlement resource of every managed system, once per tenant.
-// A system without tenant rows is single-tenant and gives one target per resource.
 func (d *DiscoveryService) ListDiscoveryTargets(ctx context.Context) ([]domain.DiscoveryTarget, error) {
 	managedSystems, err := d.managedSystemRepository.ListManagedSystems(ctx)
 	if err != nil {
@@ -71,10 +70,6 @@ func (d *DiscoveryService) listDiscoveryTenants(ctx context.Context, managedSyst
 	tenants, err := d.managedSystemRepository.ListManagedSystemTenants(ctx, managedSystemId)
 	if err != nil {
 		return nil, fmt.Errorf("tenants of system %s: %w", managedSystemId, err)
-	}
-
-	if len(tenants) == 0 {
-		return []discoveryTenant{{id: uuid.Nil, name: ""}}, nil
 	}
 
 	discoveryTenants := make([]discoveryTenant, 0, len(tenants))
