@@ -33,11 +33,10 @@ Auth controls who can use open-iga and what they can do. Users sign in with Goog
 - An identity has at most one active session.
 - A session expires 10 hours after it is created. It is not extended on use.
 - The `authState` cookie is valid for 20 seconds. The user must finish the Google sign-in in that time.
-- All requests need a session, except `/api/health` and the auth operations.
+- All requests need a session, except `/api/health`, `authDetails` and `authCallback`. `logout` needs a session.
 - Each API operation has a list of allowed roles. An operation that is not in the list is denied for all users.
 - If open-iga cannot read the roles of an identity, it uses `member`.
-- A user with a valid session who calls `authDetails` or `authCallback` gets a redirect to the home page.
-
+- A user with a valid session who calls `authDetails` or `authCallback` gets `200` with a JSON body `{"redirect": "/"}`. This is not an HTTP redirect. The client must read `redirect` and go to that page.
 ## Interfaces
 
 - API: `authDetails`, `authCallback`, `logout`.

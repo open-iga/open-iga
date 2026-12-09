@@ -21,7 +21,7 @@ Discovery fills the entitlement catalog. The catalog is the list of entitlements
 2. open-iga lists the targets: each entitlement resource of each managed system, once per tenant.
 3. open-iga makes one step per target. All steps start at the same time.
 4. Each step calls the `discover` operation of the connector. open-iga saves each page into the catalog and calls `discover` again with the cursor, until the connector returns no cursor.
-5. The admin reads the result with `getWorkflowRun`, and the catalog with `searchEntitlements`.
+5. For a run started with `startWorkflow`, the admin reads the result with `getWorkflowRun` and the returned run id. The admin reads the catalog with `searchEntitlements`.
 
 ## Rules and limits
 
@@ -31,6 +31,7 @@ Discovery fills the entitlement catalog. The catalog is the list of entitlements
 - An admin can change or disable the schedule. open-iga sets the default only when there is no schedule, so it does not overwrite a change.
 - Only one discovery run runs at a time. Other runs wait in a queue.
 - A discovery step has no gate.
+- open-iga does not return the run id of a scheduled run, and the API cannot list runs. So the admin cannot follow a scheduled run. To follow a run, start it with `startWorkflow`.
 - If no managed system has an entitlement resource, open-iga does not start a run.
 - open-iga adds and updates entitlements in the catalog. It does not remove an entitlement that is gone from the system.
 - A connector that returns the same cursor two times fails the step.

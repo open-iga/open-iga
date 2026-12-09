@@ -28,12 +28,14 @@ A connector runs in a WASM sandbox and has no direct network access. It sends ea
 - Only HTTPS is allowed.
 - A connector can only use the endpoints of the operation that runs now. For example, `grant` cannot call an endpoint that only `revoke` declares.
 - The host must match exactly, and the method must match. If the request has no method, open-iga uses `GET`.
+- open-iga does not check the port. An endpoint `https://example.com/path` also allows `https://example.com:8443/path`.
 - The path must have the same number of segments as the declared path. Each segment must match exactly, or match a `{name}` path parameter.
 - A path parameter value can contain only letters, digits and `. _ ~ @ : -`. It cannot be `.` or `..`.
+- open-iga checks the decoded path, but sends the URL as the connector wrote it. So `/v1%2Fusers` matches a declared `/v1/users`, and the upstream server can read it as a different path.
 - open-iga does not check the query string, the headers or the body.
 - An endpoint URL can contain `{{VAR}}`. open-iga replaces it with the value of the environment variable `VAR` when it loads the connector.
 - open-iga does not follow redirects. The connector gets the `3xx` response and must call the new URL through `fetch`, where open-iga checks it again.
-- open-iga blocks requests to private, loopback and link-local IP addresses.
+- open-iga blocks requests to private, loopback, link-local, multicast and unspecified IP addresses. It does not block shared address space (`100.64.0.0/10`).
 - open-iga reads at most 16 MiB of a response body and drops the rest.
 - An operation with no declared endpoints cannot send any request.
 

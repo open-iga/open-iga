@@ -35,16 +35,17 @@ Use the open-iga connector SDK (`@open-iga/connector-sdk`) to build connectors. 
 - Use the open-iga connector SDK. A module from another toolchain must write the manifest custom section and follow the host contract itself.
 - open-iga runs the connector only after the admin approves it. Before approval, open-iga only reads the manifest custom section.
 - At runtime, the connector can use only what the admin approved in the manifest: its operations, endpoints, `allowedDomains` and `config`.
-- The connector URL must use HTTPS and resolve to a public IP address. Private, loopback and link-local addresses are blocked, also after a redirect. An internal registry does not work.
+- The connector URL must use HTTPS. open-iga blocks private (RFC 1918 and IPv6 unique local), loopback, link-local, multicast and unspecified addresses, also after a redirect. It does not block shared address space (`100.64.0.0/10`). An internal registry on a blocked address does not work.
 - The module can be at most 32 MiB. Validation stops after 2 minutes.
-- The sha256 of the downloaded module must match `connectorSha`.
+- The sha256 of the downloaded module must match `connectorSha`. Send `connectorSha` as bare lowercase hex, without a `sha256:` prefix. Only the console removes that prefix for you.
 - A sink connector must declare account actions (`create`, `enable`, `disable`, `delete`, `read`; `list` is optional) and entitlements (`discover`, `grant`, `revoke`, `read`). It cannot declare identities.
 - A source connector must declare identities (`list`). It cannot declare account actions or entitlements.
 - The connector gets its config only from environment variables of the open-iga server. A config name cannot be one of the variables of open-iga itself, for example `DATABASE_URL`.
-- A connector gets only the environment variables that its manifest declares in `config`. It cannot read other variables.
+- A connector gets only the environment variables that its manifest declares in `config`.
 - A variable in the top-level `config` goes to all operations of the connector. A variable in the `config` of an operation goes only to that operation.
 - A connector cannot send every request. open-iga allows only requests to the `allowedDomains` and the `endpoints` that the manifest declares for the operation. See `egress.md` for details.
 - An endpoint URL can contain `{{VAR}}`. open-iga replaces it with the value of the environment variable `VAR`.
+- open-iga does not check that `VAR` in `{{VAR}}` is declared in `config`. It can be any variable of the server, also one of open-iga itself. The connector does not get the value, but it can guess it: it sends requests and sees which paths are allowed. Before approval, check that each `{{VAR}}` in the endpoints is a variable that the connector must use.
 - open-iga cannot onboard a connector while a required environment variable is missing. open-iga does not start while an onboarded connector has a missing required environment variable.
 - The managed system name comes from the manifest and must be unique.
 - open-iga keeps onboarding ids in memory. After a restart, they are gone; call `onboardConnector` again.

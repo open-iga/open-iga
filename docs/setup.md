@@ -37,7 +37,7 @@ This doc tells how to start open-iga and which configuration it needs.
 - core does not serve the console yet. Run the console with `bun run dev` in `console/`.
 - `open-iga serve` reads the env file given with `--env-file` (default `.env`). A variable that is already set in the environment wins over the file. If open-iga cannot read the file, it skips it.
 - Connector variables, for example `AWS_REGION`, go in the same environment. See `connector-onboarding`.
-- SMTP is optional. Without `SMTP_HOST`, open-iga does not send emails, so connectors cannot send credentials. If `SMTP_HOST` is set, `SMTP_FROM` is required. open-iga uses STARTTLS on `SMTP_PORT` (default `587`).
+- SMTP is optional. Without `SMTP_HOST`, open-iga does not send emails, so connectors cannot send credentials. If `SMTP_HOST` is set, `SMTP_FROM` is required. open-iga uses STARTTLS on `SMTP_PORT` (default `587`). If the server does not support STARTTLS, open-iga does not send. The exception is an SMTP server on `localhost`, `127.0.0.1` or `::1`: open-iga then sends without TLS.
 - OpenTelemetry is optional. Set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` to export each signal. An empty value disables that signal. `docker compose up -d` in the repo starts a local Grafana stack on port `3001`.
 - The workflow engine uses the same database, in the schema `dbos`. If it cannot start, open-iga tries again every 10 seconds. The workflow API fails until it starts.
 - On stop (`SIGINT` or `SIGTERM`), open-iga gives requests and workflow steps 10 seconds each to finish. Unfinished steps continue on the next start.
@@ -48,6 +48,7 @@ This doc tells how to start open-iga and which configuration it needs.
   - `open-iga serve [--env-file <path>]`: start core.
   - `open-iga env [--json]`: list the environment variables with name, required, default and description.
 - Exit codes: `0` success, `1` error. Data goes to stdout, errors to stderr.
+- Exception: `open-iga serve` exits with `2` when a variable is not valid, the database or a migration fails, or the HTTP server cannot start. These failures cause a Go panic.
 
 ## Errors
 
