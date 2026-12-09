@@ -9,8 +9,11 @@ import (
 )
 
 func (h *Handler) OnboardManagedSystem(ctx context.Context, request generated.OnboardManagedSystemRequestObject) (generated.OnboardManagedSystemResponseObject, error) {
-	managedSystem, err := h.application.ManagedSystemService.Onboard(ctx, request.Body.ConnectorOnboardingId)
+	managedSystem, err := h.application.ManagedSystemService.Onboard(ctx, request.Body.ConnectorOnboardingId, toNewTenants(request.Body.Tenants))
 	if err != nil {
+		if errors.Is(err, domain.ErrInvalidTenants) {
+			return generated.OnboardManagedSystem400JSONResponse{Message: err.Error()}, nil
+		}
 
 		if errors.Is(err, domain.ErrConnectorNotFound) || errors.Is(err, domain.ErrConnectorNotOnboardable) || errors.Is(err, domain.ErrMissingRequiredEnvVars) {
 			return generated.OnboardManagedSystem404JSONResponse{
@@ -26,6 +29,19 @@ func (h *Handler) OnboardManagedSystem(ctx context.Context, request generated.On
 	}
 
 	return generated.OnboardManagedSystem200JSONResponse{Id: managedSystem.Id}, nil
+}
+
+func toNewTenants(tenants []struct {
+	ExternalId string `json:"externalId"`
+	Name       string `json:"name"`
+},
+) []domain.NewTenant {
+	newTenants := make([]domain.NewTenant, 0, len(tenants))
+	for _, tenant := range tenants {
+		newTenants = append(newTenants, domain.NewTenant{ExternalId: tenant.ExternalId, Name: tenant.Name})
+	}
+
+	return newTenants
 }
 
 func (h *Handler) OnboardManagedSystemTenant(ctx context.Context, request generated.OnboardManagedSystemTenantRequestObject) (generated.OnboardManagedSystemTenantResponseObject, error) {
