@@ -55,7 +55,7 @@ func NewRepository(appConfig *common.AppConfig, logger *slog.Logger) (*contract.
 		EntitlementCatalogRepository: NewEntitlementCatalogRepository(queries),
 		IdentityRepository:           NewIdentityRepository(pool, queries, logger),
 		SessionRepository:            NewSessionRepository(queries, logger),
-		ManagedSystemRepository:      NewManagedSystemRepository(queries, logger),
+		ManagedSystemRepository:      NewManagedSystemRepository(pool, queries, logger),
 		WorkflowRepository:           NewWorkflowRepository(queries),
 	}, pool, nil
 }

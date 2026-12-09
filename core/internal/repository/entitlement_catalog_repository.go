@@ -39,15 +39,10 @@ func (e *EntitlementCatalogRepository) GetEntitlementCatalog(ctx context.Context
 		return nil, fmt.Errorf("failed to get entitlement: %w", err)
 	}
 
-	return toEntitlementCatalog(row)
+	return toEntitlementCatalog(row.EntitlementCatalog, row.ManagedSystemID)
 }
 
-func (e *EntitlementCatalogRepository) UpsertEntitlementCatalog(ctx context.Context, managedSystemId string, tenantId uuid.UUID, resource string, discovered domain.DiscoveredEntitlement) (*domain.EntitlementCatalog, error) {
-	systemId, err := parseManagedSystemId(managedSystemId)
-	if err != nil {
-		return nil, err
-	}
-
+func (e *EntitlementCatalogRepository) UpsertEntitlementCatalog(ctx context.Context, tenantId uuid.UUID, resource string, discovered domain.DiscoveredEntitlement) (*domain.EntitlementCatalog, error) {
 	metadata, err := json.Marshal(discovered.Metadata)
 	if err != nil {
 		return nil, fmt.Errorf("marshal entitlement metadata: %w", err)
@@ -63,19 +58,29 @@ func (e *EntitlementCatalogRepository) UpsertEntitlementCatalog(ctx context.Cont
 	}
 
 	row, err := e.queries.UpsertEntitlementCatalog(ctx, db.UpsertEntitlementCatalogParams{
-		ManagedSystemID: systemId,
-		TenantID:        toNullableTenantId(tenantId),
-		Resource:        resource,
-		ExternalID:      discovered.EntitlementID,
-		DisplayName:     discovered.Name,
-		Description:     pgtype.Text{String: description, Valid: discovered.Description != nil},
-		Metadata:        metadata,
+		TenantID:    tenantId,
+		Resource:    resource,
+		ExternalID:  discovered.EntitlementID,
+		DisplayName: discovered.Name,
+		Description: pgtype.Text{String: description, Valid: discovered.Description != nil},
+		Metadata:    metadata,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to save entitlement: %w", err)
 	}
 
-	return toEntitlementCatalog(row)
+	return toEntitlementCatalog(db.EntitlementCatalog{
+		ID:          row.ID,
+		TenantID:    row.TenantID,
+		Resource:    row.Resource,
+		ExternalID:  row.ExternalID,
+		DisplayName: row.DisplayName,
+		Description: row.Description,
+		Metadata:    row.Metadata,
+		LastSeenAt:  row.LastSeenAt,
+		CreatedAt:   row.CreatedAt,
+		UpdatedAt:   row.UpdatedAt,
+	}, row.ManagedSystemID)
 }
 
 // SearchEntitlementCatalog matches the query as text, not as a pattern: % and _ in it stand for themselves.
@@ -97,7 +102,7 @@ func (e *EntitlementCatalogRepository) SearchEntitlementCatalog(ctx context.Cont
 	var total int64
 	entitlements := make([]*domain.EntitlementCatalog, 0, len(rows))
 	for _, row := range rows {
-		entitlement, err := toEntitlementCatalog(row.EntitlementCatalog)
+		entitlement, err := toEntitlementCatalog(row.EntitlementCatalog, row.ManagedSystemID)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -109,6 +114,15 @@ func (e *EntitlementCatalogRepository) SearchEntitlementCatalog(ctx context.Cont
 	return entitlements, total, nil
 }
 
+func parseManagedSystemId(managedSystemId string) (uuid.UUID, error) {
+	id, err := uuid.Parse(managedSystemId)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("%w: %s", domain.ErrManagedSystemNotFound, managedSystemId)
+	}
+
+	return id, nil
+}
+
 // toNullableUuid stores uuid.Nil, which here means "any", as NULL.
 func toNullableUuid(id uuid.UUID) pgtype.UUID {
 	return pgtype.UUID{Bytes: id, Valid: id != uuid.Nil}
@@ -118,7 +132,7 @@ func toNullableText(text string) pgtype.Text {
 	return pgtype.Text{String: text, Valid: text != ""}
 }
 
-func toEntitlementCatalog(row db.EntitlementCatalog) (*domain.EntitlementCatalog, error) {
+func toEntitlementCatalog(row db.EntitlementCatalog, managedSystemId uuid.UUID) (*domain.EntitlementCatalog, error) {
 	var metadata domain.Metadata
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
 		return nil, fmt.Errorf("unmarshal entitlement metadata: %w", err)
@@ -126,8 +140,8 @@ func toEntitlementCatalog(row db.EntitlementCatalog) (*domain.EntitlementCatalog
 
 	return &domain.EntitlementCatalog{
 		Id:              row.ID.String(),
-		ManagedSystemId: row.ManagedSystemID.String(),
-		TenantId:        db.FormatNullableUUID(row.TenantID),
+		ManagedSystemId: managedSystemId.String(),
+		TenantId:        row.TenantID.String(),
 		Resource:        row.Resource,
 		ExternalId:      row.ExternalID,
 		DisplayName:     row.DisplayName,

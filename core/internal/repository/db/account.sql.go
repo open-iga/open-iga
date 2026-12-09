@@ -13,24 +13,21 @@ import (
 )
 
 const getAccount = `-- name: GetAccount :one
-SELECT id, managed_system_id, tenant_id, identity_id, external_id, enabled, metadata, created_at, updated_at FROM account
-WHERE managed_system_id = $1
-  AND tenant_id IS NOT DISTINCT FROM $2
-  AND identity_id = $3
+SELECT id, tenant_id, identity_id, external_id, enabled, metadata, created_at, updated_at FROM account
+WHERE tenant_id = $1
+  AND identity_id = $2
 `
 
 type GetAccountParams struct {
-	ManagedSystemID uuid.UUID
-	TenantID        pgtype.UUID
-	IdentityID      uuid.UUID
+	TenantID   uuid.UUID
+	IdentityID uuid.UUID
 }
 
 func (q *Queries) GetAccount(ctx context.Context, arg GetAccountParams) (Account, error) {
-	row := q.db.QueryRow(ctx, getAccount, arg.ManagedSystemID, arg.TenantID, arg.IdentityID)
+	row := q.db.QueryRow(ctx, getAccount, arg.TenantID, arg.IdentityID)
 	var i Account
 	err := row.Scan(
 		&i.ID,
-		&i.ManagedSystemID,
 		&i.TenantID,
 		&i.IdentityID,
 		&i.ExternalID,
@@ -43,32 +40,25 @@ func (q *Queries) GetAccount(ctx context.Context, arg GetAccountParams) (Account
 }
 
 const upsertAccount = `-- name: UpsertAccount :one
-INSERT INTO account (managed_system_id, tenant_id, identity_id, external_id)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (managed_system_id, tenant_id, identity_id) DO UPDATE
+INSERT INTO account (tenant_id, identity_id, external_id)
+VALUES ($1, $2, $3)
+ON CONFLICT (tenant_id, identity_id) DO UPDATE
 SET updated_at = CURRENT_TIMESTAMP
 WHERE account.external_id = EXCLUDED.external_id
-RETURNING id, managed_system_id, tenant_id, identity_id, external_id, enabled, metadata, created_at, updated_at
+RETURNING id, tenant_id, identity_id, external_id, enabled, metadata, created_at, updated_at
 `
 
 type UpsertAccountParams struct {
-	ManagedSystemID uuid.UUID
-	TenantID        pgtype.UUID
-	IdentityID      uuid.UUID
-	ExternalID      pgtype.Text
+	TenantID   uuid.UUID
+	IdentityID uuid.UUID
+	ExternalID pgtype.Text
 }
 
 func (q *Queries) UpsertAccount(ctx context.Context, arg UpsertAccountParams) (Account, error) {
-	row := q.db.QueryRow(ctx, upsertAccount,
-		arg.ManagedSystemID,
-		arg.TenantID,
-		arg.IdentityID,
-		arg.ExternalID,
-	)
+	row := q.db.QueryRow(ctx, upsertAccount, arg.TenantID, arg.IdentityID, arg.ExternalID)
 	var i Account
 	err := row.Scan(
 		&i.ID,
-		&i.ManagedSystemID,
 		&i.TenantID,
 		&i.IdentityID,
 		&i.ExternalID,

@@ -10,75 +10,55 @@ import (
 )
 
 func TestEntitlementRepository_UpsertEntitlement(t *testing.T) {
-	managedSystem, err := repository.ManagedSystemRepository.CreateManagedSystem(t.Context(), "entitlement-test-system", "https://example.com/c.wasm", "hash", &domain.ConnectorSpec{})
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		deleteRows(t, "DELETE FROM entitlement_catalog WHERE managed_system_id = $1", managedSystem.Id)
-		deleteRows(t, "DELETE FROM managed_system_tenant WHERE managed_system_id = $1", managedSystem.Id)
-		deleteRows(t, "DELETE FROM managed_system WHERE id = $1", managedSystem.Id)
-	})
-	tenant, _, err := repository.ManagedSystemRepository.CreateManagedSystemTenant(t.Context(), managedSystem.Id, "tenant-1", "Tenant 1")
-	require.NoError(t, err)
-	tenantId := uuid.MustParse(tenant.Id)
+	managedSystemId, tenantId := createSystemWithTenant(t, "entitlement-test-system")
+	t.Cleanup(func() { deleteRows(t, "DELETE FROM entitlement_catalog WHERE tenant_id = $1", tenantId) })
 
 	description := "can do everything"
-	first, err := repository.EntitlementCatalogRepository.UpsertEntitlementCatalog(t.Context(), managedSystem.Id, tenantId, "iam-user", domain.DiscoveredEntitlement{
+	first, err := repository.EntitlementCatalogRepository.UpsertEntitlementCatalog(t.Context(), tenantId, "iam-user", domain.DiscoveredEntitlement{
 		EntitlementID: "role-admin", Name: "Admin", Description: &description, Metadata: domain.Metadata{"risk": "high"},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "role-admin", first.ExternalId)
+	assert.Equal(t, managedSystemId, first.ManagedSystemId)
 	assert.Equal(t, "Admin", first.DisplayName)
 	assert.Equal(t, description, first.Description)
 	assert.Equal(t, domain.Metadata{"risk": "high"}, first.Metadata)
 
-	second, err := repository.EntitlementCatalogRepository.UpsertEntitlementCatalog(t.Context(), managedSystem.Id, tenantId, "iam-user", domain.DiscoveredEntitlement{EntitlementID: "role-admin", Name: "Administrator"})
+	second, err := repository.EntitlementCatalogRepository.UpsertEntitlementCatalog(t.Context(), tenantId, "iam-user", domain.DiscoveredEntitlement{EntitlementID: "role-admin", Name: "Administrator"})
 	require.NoError(t, err)
 	assert.Equal(t, first.Id, second.Id, "discovery finding it again keeps one row")
 	assert.Equal(t, "Administrator", second.DisplayName)
 
-	other, err := repository.EntitlementCatalogRepository.UpsertEntitlementCatalog(t.Context(), managedSystem.Id, tenantId, "iam-group", domain.DiscoveredEntitlement{EntitlementID: "role-admin", Name: "Admin group"})
+	other, err := repository.EntitlementCatalogRepository.UpsertEntitlementCatalog(t.Context(), tenantId, "iam-group", domain.DiscoveredEntitlement{EntitlementID: "role-admin", Name: "Admin group"})
 	require.NoError(t, err)
 	assert.NotEqual(t, first.Id, other.Id, "the same external id under another resource is another entitlement")
 
-	loaded, err := repository.EntitlementCatalogRepository.GetEntitlementCatalog(t.Context(), uuid.MustParse(first.Id), managedSystem.Id, "iam-user")
+	loaded, err := repository.EntitlementCatalogRepository.GetEntitlementCatalog(t.Context(), uuid.MustParse(first.Id), managedSystemId, "iam-user")
 	require.NoError(t, err)
 	assert.Equal(t, "iam-user", loaded.Resource)
 
-	_, err = repository.EntitlementCatalogRepository.GetEntitlementCatalog(t.Context(), uuid.MustParse(first.Id), managedSystem.Id, "iam-group")
+	_, err = repository.EntitlementCatalogRepository.GetEntitlementCatalog(t.Context(), uuid.MustParse(first.Id), managedSystemId, "iam-group")
 	assert.ErrorIs(t, err, domain.ErrEntitlementNotFound, "the same entitlement under another resource is not found")
 
 	_, err = repository.EntitlementCatalogRepository.GetEntitlementCatalog(t.Context(), uuid.MustParse(first.Id), uuid.NewString(), "iam-user")
 	assert.ErrorIs(t, err, domain.ErrEntitlementNotFound, "the same entitlement under another system is not found")
-
-	// A single-tenant system has no tenant: the entitlement hangs on the system alone.
-	single, err := repository.EntitlementCatalogRepository.UpsertEntitlementCatalog(t.Context(), managedSystem.Id, uuid.Nil, "iam-user", domain.DiscoveredEntitlement{EntitlementID: "role-admin", Name: "Admin"})
-	require.NoError(t, err)
-	assert.Empty(t, single.TenantId)
-	again, err := repository.EntitlementCatalogRepository.UpsertEntitlementCatalog(t.Context(), managedSystem.Id, uuid.Nil, "iam-user", domain.DiscoveredEntitlement{EntitlementID: "role-admin", Name: "Administrator"})
-	require.NoError(t, err)
-	assert.Equal(t, single.Id, again.Id, "discovery finding it again keeps one row, even without a tenant")
 }
 
 func TestEntitlementRepository_SearchEntitlement(t *testing.T) {
 	ctx := t.Context()
-	system, err := repository.ManagedSystemRepository.CreateManagedSystem(ctx, "entitlement-search-system", "https://example.com/c.wasm", "hash", &domain.ConnectorSpec{})
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		deleteRows(t, "DELETE FROM entitlement_catalog WHERE managed_system_id = $1", system.Id)
-		deleteRows(t, "DELETE FROM managed_system WHERE id = $1", system.Id)
-	})
+	systemId, tenantId := createSystemWithTenant(t, "entitlement-search-system")
+	t.Cleanup(func() { deleteRows(t, "DELETE FROM entitlement_catalog WHERE tenant_id = $1", tenantId) })
 	for resource, entitlements := range map[string][]domain.DiscoveredEntitlement{
 		"role":  {{EntitlementID: "role-admin", Name: "Administrator"}, {EntitlementID: "role-reader", Name: "Reader"}, {EntitlementID: "role-100%", Name: "Full access"}},
 		"group": {{EntitlementID: "grp-1", Name: "Admins"}, {EntitlementID: "grp-2", Name: "Super reader"}},
 	} {
 		for _, entitlement := range entitlements {
-			_, err := repository.EntitlementCatalogRepository.UpsertEntitlementCatalog(ctx, system.Id, uuid.Nil, resource, entitlement)
+			_, err := repository.EntitlementCatalogRepository.UpsertEntitlementCatalog(ctx, tenantId, resource, entitlement)
 			require.NoError(t, err)
 		}
 	}
-	systemId := uuid.MustParse(system.Id)
 	search := func(search domain.EntitlementSearch) ([]string, int64) {
-		search.ManagedSystemId = systemId
+		search.ManagedSystemId = uuid.MustParse(systemId)
 		if search.Limit == 0 {
 			search.Limit = 10
 		}

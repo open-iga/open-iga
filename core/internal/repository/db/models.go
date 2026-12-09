@@ -54,15 +54,14 @@ func (ns NullIdentityType) Value() (driver.Value, error) {
 }
 
 type Account struct {
-	ID              uuid.UUID
-	ManagedSystemID uuid.UUID
-	TenantID        pgtype.UUID
-	IdentityID      uuid.UUID
-	ExternalID      pgtype.Text
-	Enabled         bool
-	Metadata        []byte
-	CreatedAt       pgtype.Timestamptz
-	UpdatedAt       pgtype.Timestamptz
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	IdentityID uuid.UUID
+	ExternalID pgtype.Text
+	Enabled    bool
+	Metadata   []byte
+	CreatedAt  pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
 }
 
 type AccountEntitlement struct {
@@ -76,17 +75,16 @@ type AccountEntitlement struct {
 }
 
 type EntitlementCatalog struct {
-	ID              uuid.UUID
-	ManagedSystemID uuid.UUID
-	TenantID        pgtype.UUID
-	Resource        string
-	ExternalID      string
-	DisplayName     string
-	Description     pgtype.Text
-	Metadata        []byte
-	LastSeenAt      pgtype.Timestamptz
-	CreatedAt       pgtype.Timestamptz
-	UpdatedAt       pgtype.Timestamptz
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Resource    string
+	ExternalID  string
+	DisplayName string
+	Description pgtype.Text
+	Metadata    []byte
+	LastSeenAt  pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
 }
 
 type Identity struct {
