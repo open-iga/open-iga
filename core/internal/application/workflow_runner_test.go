@@ -22,7 +22,7 @@ func TestWorkflowService_ExecuteConnectorOperation(t *testing.T) {
 		mocks.connectorService.EXPECT().
 			Execute(ctx, "aws", "iam-user", domain.AccountActionKind, "create", domain.OperationRef{TenantId: tenantId, IdentityId: identityId, EntitlementId: uuid.Nil}).
 			Return(domain.AccountCreateOutput{AccountID: "arn-1", Created: true, Metadata: nil}, nil)
-		mocks.account.EXPECT().UpsertAccount(ctx, "system-1", tenantId, identityId, "arn-1").Return(&domain.Account{}, nil)
+		mocks.account.EXPECT().UpsertAccount(ctx, tenantId, identityId, "arn-1").Return(&domain.Account{}, nil)
 
 		require.NoError(t, svc.ExecuteConnectorOperation(ctx, buildCreateStep("create-aws"), identityId))
 	})
@@ -39,8 +39,8 @@ func TestWorkflowService_ExecuteConnectorOperation(t *testing.T) {
 		mocks.connectorService.EXPECT().
 			Execute(ctx, "aws", "iam-user", domain.EntitlementKind, "discover", domain.OperationRef{TenantId: tenantId, Cursor: "p2"}).
 			Return(domain.EntitlementDiscoverOutput{Entitlements: []domain.DiscoveredEntitlement{reader}}, nil)
-		mocks.entitlement.EXPECT().UpsertEntitlementCatalog(ctx, "system-1", tenantId, "iam-user", admin).Return(&domain.EntitlementCatalog{}, nil)
-		mocks.entitlement.EXPECT().UpsertEntitlementCatalog(ctx, "system-1", tenantId, "iam-user", reader).Return(&domain.EntitlementCatalog{}, nil)
+		mocks.entitlement.EXPECT().UpsertEntitlementCatalog(ctx, tenantId, "iam-user", admin).Return(&domain.EntitlementCatalog{}, nil)
+		mocks.entitlement.EXPECT().UpsertEntitlementCatalog(ctx, tenantId, "iam-user", reader).Return(&domain.EntitlementCatalog{}, nil)
 
 		require.NoError(t, svc.ExecuteConnectorOperation(ctx, buildDiscoverStep("discover-aws"), uuid.Nil))
 	})
@@ -55,22 +55,10 @@ func TestWorkflowService_ExecuteConnectorOperation(t *testing.T) {
 		require.ErrorIs(t, svc.ExecuteConnectorOperation(ctx, buildDiscoverStep("discover-aws"), uuid.Nil), errCursorRepeated)
 	})
 
-	t.Run("a single-tenant system runs without a tenant and saves the account on the system", func(t *testing.T) {
-		svc, mocks := setupWorkflowService(t)
-		mocks.managedSystem.EXPECT().GetManagedSystemByName(ctx, "aws").Return(buildAwsSystem(), nil)
-		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return(nil, nil)
-		mocks.connectorService.EXPECT().
-			Execute(ctx, "aws", "iam-user", domain.AccountActionKind, "create", domain.OperationRef{TenantId: uuid.Nil, IdentityId: identityId, EntitlementId: uuid.Nil}).
-			Return(domain.AccountCreateOutput{AccountID: "arn-1", Created: true, Metadata: nil}, nil)
-		mocks.account.EXPECT().UpsertAccount(ctx, "system-1", uuid.Nil, identityId, "arn-1").Return(&domain.Account{}, nil)
-
-		require.NoError(t, svc.ExecuteConnectorOperation(ctx, buildCreateStep("create-aws"), identityId))
-	})
-
 	t.Run("a failed connector saves no account", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		mocks.managedSystem.EXPECT().GetManagedSystemByName(ctx, "aws").Return(buildAwsSystem(), nil)
-		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return(nil, nil)
+		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return([]*domain.ManagedSystemTenant{buildTenant(tenantId, "main")}, nil)
 		mocks.connectorService.EXPECT().Execute(ctx, "aws", "iam-user", domain.AccountActionKind, "create", gomock.Any()).Return(nil, errors.New("boom"))
 
 		require.Error(t, svc.ExecuteConnectorOperation(ctx, buildCreateStep("create-aws"), identityId))
@@ -101,7 +89,7 @@ func TestWorkflowService_ExecuteConnectorOperation(t *testing.T) {
 		mocks.connectorService.EXPECT().
 			Execute(ctx, "aws", "iam-user", domain.AccountActionKind, "create", domain.OperationRef{TenantId: tenantId, IdentityId: identityId, EntitlementId: uuid.Nil}).
 			Return(domain.AccountCreateOutput{AccountID: "arn-1", Created: true, Metadata: nil}, nil)
-		mocks.account.EXPECT().UpsertAccount(ctx, "system-1", tenantId, identityId, "arn-1").Return(&domain.Account{}, nil)
+		mocks.account.EXPECT().UpsertAccount(ctx, tenantId, identityId, "arn-1").Return(&domain.Account{}, nil)
 
 		require.NoError(t, svc.ExecuteConnectorOperation(ctx, step, identityId))
 	})

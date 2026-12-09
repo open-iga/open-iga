@@ -13,10 +13,12 @@ import (
 )
 
 const getEntitlementCatalog = `-- name: GetEntitlementCatalog :one
-SELECT id, managed_system_id, tenant_id, resource, external_id, display_name, description, metadata, last_seen_at, created_at, updated_at FROM entitlement_catalog
-WHERE id = $1
-  AND managed_system_id = $2
-  AND resource = $3
+SELECT entitlement_catalog.id, entitlement_catalog.tenant_id, entitlement_catalog.resource, entitlement_catalog.external_id, entitlement_catalog.display_name, entitlement_catalog.description, entitlement_catalog.metadata, entitlement_catalog.last_seen_at, entitlement_catalog.created_at, entitlement_catalog.updated_at, managed_system_tenant.managed_system_id
+FROM entitlement_catalog
+JOIN managed_system_tenant ON managed_system_tenant.id = entitlement_catalog.tenant_id
+WHERE entitlement_catalog.id = $1
+  AND managed_system_tenant.managed_system_id = $2
+  AND entitlement_catalog.resource = $3
 `
 
 type GetEntitlementCatalogParams struct {
@@ -25,36 +27,42 @@ type GetEntitlementCatalogParams struct {
 	Resource        string
 }
 
-func (q *Queries) GetEntitlementCatalog(ctx context.Context, arg GetEntitlementCatalogParams) (EntitlementCatalog, error) {
+type GetEntitlementCatalogRow struct {
+	EntitlementCatalog EntitlementCatalog
+	ManagedSystemID    uuid.UUID
+}
+
+func (q *Queries) GetEntitlementCatalog(ctx context.Context, arg GetEntitlementCatalogParams) (GetEntitlementCatalogRow, error) {
 	row := q.db.QueryRow(ctx, getEntitlementCatalog, arg.ID, arg.ManagedSystemID, arg.Resource)
-	var i EntitlementCatalog
+	var i GetEntitlementCatalogRow
 	err := row.Scan(
-		&i.ID,
+		&i.EntitlementCatalog.ID,
+		&i.EntitlementCatalog.TenantID,
+		&i.EntitlementCatalog.Resource,
+		&i.EntitlementCatalog.ExternalID,
+		&i.EntitlementCatalog.DisplayName,
+		&i.EntitlementCatalog.Description,
+		&i.EntitlementCatalog.Metadata,
+		&i.EntitlementCatalog.LastSeenAt,
+		&i.EntitlementCatalog.CreatedAt,
+		&i.EntitlementCatalog.UpdatedAt,
 		&i.ManagedSystemID,
-		&i.TenantID,
-		&i.Resource,
-		&i.ExternalID,
-		&i.DisplayName,
-		&i.Description,
-		&i.Metadata,
-		&i.LastSeenAt,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const searchEntitlementCatalog = `-- name: SearchEntitlementCatalog :many
-SELECT entitlement_catalog.id, entitlement_catalog.managed_system_id, entitlement_catalog.tenant_id, entitlement_catalog.resource, entitlement_catalog.external_id, entitlement_catalog.display_name, entitlement_catalog.description, entitlement_catalog.metadata, entitlement_catalog.last_seen_at, entitlement_catalog.created_at, entitlement_catalog.updated_at, COUNT(*) OVER () AS total
+SELECT entitlement_catalog.id, entitlement_catalog.tenant_id, entitlement_catalog.resource, entitlement_catalog.external_id, entitlement_catalog.display_name, entitlement_catalog.description, entitlement_catalog.metadata, entitlement_catalog.last_seen_at, entitlement_catalog.created_at, entitlement_catalog.updated_at, managed_system_tenant.managed_system_id, COUNT(*) OVER () AS total
 FROM entitlement_catalog
-WHERE ($1::uuid IS NULL OR managed_system_id = $1)
-  AND ($2::uuid IS NULL OR tenant_id = $2)
-  AND ($3::text IS NULL OR resource = $3)
-  AND ($4::text IS NULL OR display_name ILIKE '%' || $4::text || '%' OR external_id ILIKE '%' || $4::text || '%')
+JOIN managed_system_tenant ON managed_system_tenant.id = entitlement_catalog.tenant_id
+WHERE ($1::uuid IS NULL OR managed_system_tenant.managed_system_id = $1)
+  AND ($2::uuid IS NULL OR entitlement_catalog.tenant_id = $2)
+  AND ($3::text IS NULL OR entitlement_catalog.resource = $3)
+  AND ($4::text IS NULL OR entitlement_catalog.display_name ILIKE '%' || $4::text || '%' OR entitlement_catalog.external_id ILIKE '%' || $4::text || '%')
 ORDER BY
-  (display_name ILIKE $4::text || '%' OR external_id ILIKE $4::text || '%') DESC,
-  GREATEST(word_similarity($5::text, display_name), word_similarity($5::text, external_id)) DESC,
-  display_name, id
+  (entitlement_catalog.display_name ILIKE $4::text || '%' OR entitlement_catalog.external_id ILIKE $4::text || '%') DESC,
+  GREATEST(word_similarity($5::text, entitlement_catalog.display_name), word_similarity($5::text, entitlement_catalog.external_id)) DESC,
+  entitlement_catalog.display_name, entitlement_catalog.id
 LIMIT $7 OFFSET $6
 `
 
@@ -70,6 +78,7 @@ type SearchEntitlementCatalogParams struct {
 
 type SearchEntitlementCatalogRow struct {
 	EntitlementCatalog EntitlementCatalog
+	ManagedSystemID    uuid.UUID
 	Total              int64
 }
 
@@ -93,7 +102,6 @@ func (q *Queries) SearchEntitlementCatalog(ctx context.Context, arg SearchEntitl
 		var i SearchEntitlementCatalogRow
 		if err := rows.Scan(
 			&i.EntitlementCatalog.ID,
-			&i.EntitlementCatalog.ManagedSystemID,
 			&i.EntitlementCatalog.TenantID,
 			&i.EntitlementCatalog.Resource,
 			&i.EntitlementCatalog.ExternalID,
@@ -103,6 +111,7 @@ func (q *Queries) SearchEntitlementCatalog(ctx context.Context, arg SearchEntitl
 			&i.EntitlementCatalog.LastSeenAt,
 			&i.EntitlementCatalog.CreatedAt,
 			&i.EntitlementCatalog.UpdatedAt,
+			&i.ManagedSystemID,
 			&i.Total,
 		); err != nil {
 			return nil, err
@@ -116,26 +125,38 @@ func (q *Queries) SearchEntitlementCatalog(ctx context.Context, arg SearchEntitl
 }
 
 const upsertEntitlementCatalog = `-- name: UpsertEntitlementCatalog :one
-INSERT INTO entitlement_catalog (managed_system_id, tenant_id, resource, external_id, display_name, description, metadata)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-ON CONFLICT (managed_system_id, tenant_id, resource, external_id) DO UPDATE
+INSERT INTO entitlement_catalog (tenant_id, resource, external_id, display_name, description, metadata)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (tenant_id, resource, external_id) DO UPDATE
 SET display_name = EXCLUDED.display_name, description = EXCLUDED.description, metadata = EXCLUDED.metadata, last_seen_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-RETURNING id, managed_system_id, tenant_id, resource, external_id, display_name, description, metadata, last_seen_at, created_at, updated_at
+RETURNING id, tenant_id, resource, external_id, display_name, description, metadata, last_seen_at, created_at, updated_at, (SELECT managed_system_id FROM managed_system_tenant WHERE managed_system_tenant.id = entitlement_catalog.tenant_id)::uuid AS managed_system_id
 `
 
 type UpsertEntitlementCatalogParams struct {
-	ManagedSystemID uuid.UUID
-	TenantID        pgtype.UUID
+	TenantID    uuid.UUID
+	Resource    string
+	ExternalID  string
+	DisplayName string
+	Description pgtype.Text
+	Metadata    []byte
+}
+
+type UpsertEntitlementCatalogRow struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
 	Resource        string
 	ExternalID      string
 	DisplayName     string
 	Description     pgtype.Text
 	Metadata        []byte
+	LastSeenAt      pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	ManagedSystemID uuid.UUID
 }
 
-func (q *Queries) UpsertEntitlementCatalog(ctx context.Context, arg UpsertEntitlementCatalogParams) (EntitlementCatalog, error) {
+func (q *Queries) UpsertEntitlementCatalog(ctx context.Context, arg UpsertEntitlementCatalogParams) (UpsertEntitlementCatalogRow, error) {
 	row := q.db.QueryRow(ctx, upsertEntitlementCatalog,
-		arg.ManagedSystemID,
 		arg.TenantID,
 		arg.Resource,
 		arg.ExternalID,
@@ -143,10 +164,9 @@ func (q *Queries) UpsertEntitlementCatalog(ctx context.Context, arg UpsertEntitl
 		arg.Description,
 		arg.Metadata,
 	)
-	var i EntitlementCatalog
+	var i UpsertEntitlementCatalogRow
 	err := row.Scan(
 		&i.ID,
-		&i.ManagedSystemID,
 		&i.TenantID,
 		&i.Resource,
 		&i.ExternalID,
@@ -156,6 +176,7 @@ func (q *Queries) UpsertEntitlementCatalog(ctx context.Context, arg UpsertEntitl
 		&i.LastSeenAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ManagedSystemID,
 	)
 	return i, err
 }

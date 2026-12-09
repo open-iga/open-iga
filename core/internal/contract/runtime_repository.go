@@ -24,7 +24,8 @@ type SessionRepository interface {
 }
 
 type ManagedSystemRepository interface {
-	CreateManagedSystem(ctx context.Context, name string, connectorUrl string, connectorHash string, spec *domain.ConnectorSpec) (*domain.ManagedSystem, error)
+	// CreateManagedSystem saves the system together with its tenants; either all are saved or none.
+	CreateManagedSystem(ctx context.Context, name string, connectorUrl string, connectorHash string, spec *domain.ConnectorSpec, tenants []domain.NewTenant) (*domain.ManagedSystem, error)
 	GetManagedSystem(ctx context.Context, managedSystemID string) (*domain.ManagedSystem, error)
 	GetManagedSystemByName(ctx context.Context, name string) (*domain.ManagedSystem, error)
 	ListManagedSystems(ctx context.Context) ([]*domain.ManagedSystem, error)
@@ -34,11 +35,11 @@ type ManagedSystemRepository interface {
 }
 
 type AccountRepository interface {
-	// GetAccount finds the account of an identity on a system; tenantId is uuid.Nil for a single-tenant system.
-	GetAccount(ctx context.Context, managedSystemId string, tenantId uuid.UUID, identityId uuid.UUID) (*domain.Account, error)
-	// UpsertAccount saves the account an identity has on a system (and tenant, if it has one) with its id in the target system.
-	// An identity has one account per system and tenant: saving the same id again is fine, a different id returns domain.ErrAccountConflict.
-	UpsertAccount(ctx context.Context, managedSystemId string, tenantId uuid.UUID, identityId uuid.UUID, externalId string) (*domain.Account, error)
+	// GetAccount finds the account of an identity on a tenant.
+	GetAccount(ctx context.Context, tenantId uuid.UUID, identityId uuid.UUID) (*domain.Account, error)
+	// UpsertAccount saves the account an identity has on a tenant with its id in the target system.
+	// An identity has one account per tenant: saving the same id again is fine, a different id returns domain.ErrAccountConflict.
+	UpsertAccount(ctx context.Context, tenantId uuid.UUID, identityId uuid.UUID, externalId string) (*domain.Account, error)
 }
 
 // WorkflowRepository keeps the workflow definitions admins save, by name.
@@ -55,7 +56,7 @@ type EntitlementCatalogRepository interface {
 	// SearchEntitlementCatalog returns one page, sorted by display name, and the number of entitlements that match in all.
 	SearchEntitlementCatalog(ctx context.Context, search domain.EntitlementSearch) (entitlements []*domain.EntitlementCatalog, total int64, err error)
 	// UpsertEntitlementCatalog saves what discovery found for a resource of a tenant; repeating it updates the row.
-	UpsertEntitlementCatalog(ctx context.Context, managedSystemId string, tenantId uuid.UUID, resource string, discovered domain.DiscoveredEntitlement) (*domain.EntitlementCatalog, error)
+	UpsertEntitlementCatalog(ctx context.Context, tenantId uuid.UUID, resource string, discovered domain.DiscoveredEntitlement) (*domain.EntitlementCatalog, error)
 }
 
 type Repository struct {

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/open-iga/core/internal/domain"
 	"github.com/open-iga/core/internal/repository/db"
 )
@@ -21,35 +22,78 @@ const (
 )
 
 type ManagedSystemRepository struct {
+	pool    *pgxpool.Pool
 	queries *db.Queries
 	logger  *slog.Logger
 }
 
-func NewManagedSystemRepository(queries *db.Queries, logger *slog.Logger) *ManagedSystemRepository {
-	return &ManagedSystemRepository{queries: queries, logger: logger}
+func NewManagedSystemRepository(pool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger) *ManagedSystemRepository {
+	return &ManagedSystemRepository{pool: pool, queries: queries, logger: logger}
 }
 
-func (m *ManagedSystemRepository) CreateManagedSystem(ctx context.Context, name string, connectorUrl string, connectorHash string, spec *domain.ConnectorSpec) (*domain.ManagedSystem, error) {
+// CreateManagedSystem saves the system and its tenants in one transaction, so a system never exists without a tenant.
+func (m *ManagedSystemRepository) CreateManagedSystem(ctx context.Context, name string, connectorUrl string, connectorHash string, spec *domain.ConnectorSpec, tenants []domain.NewTenant) (*domain.ManagedSystem, error) {
 	specJSON, err := json.Marshal(spec)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal connector spec: %w", err)
 	}
 
-	managedSystem, err := m.queries.CreateManagedSystem(ctx, db.CreateManagedSystemParams{
+	tx, err := m.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin managed system transaction: %w", err)
+	}
+	defer m.rollback(ctx, tx)
+
+	queries := m.queries.WithTx(tx)
+	managedSystem, err := queries.CreateManagedSystem(ctx, db.CreateManagedSystemParams{
 		Name:          name,
 		ConnectorUrl:  connectorUrl,
 		ConnectorHash: connectorHash,
 		ConnectorSpec: specJSON,
 	})
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation {
-			return nil, fmt.Errorf("%w: %s", domain.ErrManagedSystemNameExists, name)
-		}
-		return nil, fmt.Errorf("failed to create managed system: %w", err)
+		return nil, toCreateManagedSystemError(err, name)
+	}
+
+	if err := createTenants(ctx, queries, managedSystem.ID, tenants); err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit managed system: %w", err)
 	}
 
 	return managedSystem.ToDomain(m.logger), nil
+}
+
+func toCreateManagedSystemError(err error, name string) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation {
+		return fmt.Errorf("%w: %s", domain.ErrManagedSystemNameExists, name)
+	}
+
+	return fmt.Errorf("failed to create managed system: %w", err)
+}
+
+func createTenants(ctx context.Context, queries *db.Queries, managedSystemId uuid.UUID, tenants []domain.NewTenant) error {
+	for _, tenant := range tenants {
+		_, err := queries.CreateManagedSystemTenant(ctx, db.CreateManagedSystemTenantParams{
+			ManagedSystemID: managedSystemId,
+			ExternalID:      tenant.ExternalId,
+			Name:            tenant.Name,
+		})
+		if err != nil {
+			return fmt.Errorf("create tenant %q: %w", tenant.Name, err)
+		}
+	}
+
+	return nil
+}
+
+func (m *ManagedSystemRepository) rollback(ctx context.Context, tx pgx.Tx) {
+	if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+		m.logger.Error("failed to roll back managed system transaction", "error", err)
+	}
 }
 
 // CreateManagedSystemTenant is idempotent: if a tenant with the same external id

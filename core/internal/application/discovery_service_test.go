@@ -27,7 +27,7 @@ func setupDiscoveryService(t *testing.T) (*DiscoveryService, discoveryMocks) {
 
 func TestDiscoveryService_ListDiscoveryTargets(t *testing.T) {
 	ctx := context.Background()
-	firstTenantId, secondTenantId := uuid.New(), uuid.New()
+	firstTenantId, secondTenantId, awsTenantId := uuid.New(), uuid.New(), uuid.New()
 
 	t.Run("a multi-tenant system gives one target per tenant and resource, a single-tenant system one per resource", func(t *testing.T) {
 		svc, mocks := setupDiscoveryService(t)
@@ -39,7 +39,7 @@ func TestDiscoveryService_ListDiscoveryTargets(t *testing.T) {
 		}}
 		mocks.managedSystem.EXPECT().ListManagedSystems(ctx).Return([]*domain.ManagedSystem{multiTenant, singleTenant}, nil)
 		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return([]*domain.ManagedSystemTenant{buildTenant(firstTenantId, "realm-a"), buildTenant(secondTenantId, "realm-b")}, nil)
-		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-2").Return(nil, nil)
+		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-2").Return([]*domain.ManagedSystemTenant{buildTenant(awsTenantId, "production")}, nil)
 
 		targets, err := svc.ListDiscoveryTargets(ctx)
 
@@ -49,7 +49,7 @@ func TestDiscoveryService_ListDiscoveryTargets(t *testing.T) {
 			{SystemId: "system-1", SystemName: "keycloak", TenantId: secondTenantId, TenantName: "realm-b", Resource: "group"},
 			{SystemId: "system-1", SystemName: "keycloak", TenantId: firstTenantId, TenantName: "realm-a", Resource: "role"},
 			{SystemId: "system-1", SystemName: "keycloak", TenantId: secondTenantId, TenantName: "realm-b", Resource: "role"},
-			{SystemId: "system-2", SystemName: "aws", TenantId: uuid.Nil, Resource: "iam-user"},
+			{SystemId: "system-2", SystemName: "aws", TenantId: awsTenantId, TenantName: "production", Resource: "iam-user"},
 		}, targets)
 	})
 

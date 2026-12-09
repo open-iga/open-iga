@@ -282,18 +282,18 @@ func (mr *MockManagedSystemServiceMockRecorder) ListTenants(ctx, managedSystemId
 }
 
 // Onboard mocks base method.
-func (m *MockManagedSystemService) Onboard(ctx context.Context, connectorOnboardId string) (*domain.ManagedSystem, error) {
+func (m *MockManagedSystemService) Onboard(ctx context.Context, connectorOnboardId string, tenants []domain.NewTenant) (*domain.ManagedSystem, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Onboard", ctx, connectorOnboardId)
+	ret := m.ctrl.Call(m, "Onboard", ctx, connectorOnboardId, tenants)
 	ret0, _ := ret[0].(*domain.ManagedSystem)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Onboard indicates an expected call of Onboard.
-func (mr *MockManagedSystemServiceMockRecorder) Onboard(ctx, connectorOnboardId any) *gomock.Call {
+func (mr *MockManagedSystemServiceMockRecorder) Onboard(ctx, connectorOnboardId, tenants any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Onboard", reflect.TypeOf((*MockManagedSystemService)(nil).Onboard), ctx, connectorOnboardId)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Onboard", reflect.TypeOf((*MockManagedSystemService)(nil).Onboard), ctx, connectorOnboardId, tenants)
 }
 
 // OnboardTenant mocks base method.

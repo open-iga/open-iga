@@ -24,7 +24,7 @@ type ConnectorService interface {
 }
 
 type ManagedSystemService interface {
-	Onboard(ctx context.Context, connectorOnboardId string) (*domain.ManagedSystem, error)
+	Onboard(ctx context.Context, connectorOnboardId string, tenants []domain.NewTenant) (*domain.ManagedSystem, error)
 	GetManagedSystem(ctx context.Context, managedSystemId string) (*domain.ManagedSystem, error)
 	ListManagedSystems(ctx context.Context) ([]*domain.ManagedSystem, error)
 	OnboardTenant(ctx context.Context, managedSystemId string, externalId string, name string) (tenant *domain.ManagedSystemTenant, created bool, err error)

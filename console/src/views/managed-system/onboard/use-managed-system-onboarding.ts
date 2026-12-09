@@ -62,25 +62,17 @@ export const useManagedSystemOnboarding = () => {
         onError: (error) => toast.error(t('managedSystems.onboard.validationError'), { description: error.message }),
     });
 
-    // Step 2: onboard the managed system using the validated onboarding id, then
-    // create each tenant under the returned system id (one request per tenant).
+    // Step 2: onboard the managed system with its tenants; the core saves them together.
     const onboarding = useMutation({
         mutationFn: async (tenants: TenantInput[]) => {
             if (!result) {
                 throw new Error(t('managedSystems.onboard.onboardingError'));
             }
             const created = await fetchClient.POST('/api/v1/managed-systems', {
-                body: { connectorOnboardingId: result.onboardingId },
+                body: { connectorOnboardingId: result.onboardingId, tenants },
             });
-            const managedSystemId = created.data?.id;
-            if (!managedSystemId) {
-                throw new Error(t('managedSystems.onboard.onboardingError'));
-            }
-            for (const tenant of tenants) {
-                await fetchClient.POST('/api/v1/managed-systems/{id}/tenant', {
-                    params: { path: { id: managedSystemId } },
-                    body: { externalId: tenant.externalId, name: tenant.name },
-                });
+            if (!created.data) {
+                throw new Error(created.error?.message ?? t('managedSystems.onboard.onboardingError'));
             }
             return created.data;
         },

@@ -33,10 +33,22 @@ func seedConnector(cs *ConnectorService, id string, result domain.ConnectorValid
 }
 
 func TestManagedSystemService_Onboard(t *testing.T) {
+	tenants := []domain.NewTenant{{ExternalId: "123456789012", Name: "Production"}}
+
+	t.Run("refuses a system without tenants or with a tenant given twice", func(t *testing.T) {
+		svc, _, _, _ := setupManagedSystemServiceWithMocks(t)
+
+		_, err := svc.Onboard(context.TODO(), "ok-id", nil)
+		assert.ErrorIs(t, err, domain.ErrInvalidTenants)
+
+		_, err = svc.Onboard(context.TODO(), "ok-id", append(tenants, domain.NewTenant{ExternalId: "123456789012", Name: "Staging"}))
+		assert.ErrorIs(t, err, domain.ErrInvalidTenants)
+	})
+
 	t.Run("returns ErrConnectorNotFound for an unknown connector", func(t *testing.T) {
 		svc, _, _, _ := setupManagedSystemServiceWithMocks(t)
 
-		ms, err := svc.Onboard(context.TODO(), "unknown")
+		ms, err := svc.Onboard(context.TODO(), "unknown", tenants)
 
 		assert.Nil(t, ms)
 		assert.ErrorIs(t, err, domain.ErrConnectorNotFound)
@@ -46,7 +58,7 @@ func TestManagedSystemService_Onboard(t *testing.T) {
 		svc, cs, _, _ := setupManagedSystemServiceWithMocks(t)
 		seedConnector(cs, "pending-id", domain.ConnectorValidationResult{Status: domain.ConnectorValidationPending})
 
-		ms, err := svc.Onboard(context.TODO(), "pending-id")
+		ms, err := svc.Onboard(context.TODO(), "pending-id", tenants)
 
 		assert.Nil(t, ms)
 		assert.ErrorIs(t, err, domain.ErrConnectorNotOnboardable)
@@ -65,7 +77,7 @@ func TestManagedSystemService_Onboard(t *testing.T) {
 			},
 		})
 
-		ms, err := svc.Onboard(context.TODO(), "missing-env-id")
+		ms, err := svc.Onboard(context.TODO(), "missing-env-id", tenants)
 
 		assert.Nil(t, ms)
 		assert.ErrorIs(t, err, domain.ErrMissingRequiredEnvVars)
@@ -86,10 +98,10 @@ func TestManagedSystemService_Onboard(t *testing.T) {
 			ConnectorSpec: spec,
 		})
 		want := &domain.ManagedSystem{Id: "ms-2", Name: "aws"}
-		repo.EXPECT().CreateManagedSystem(gomock.Any(), "aws", "https://conn", "hash", spec).Return(want, nil)
+		repo.EXPECT().CreateManagedSystem(gomock.Any(), "aws", "https://conn", "hash", spec, tenants).Return(want, nil)
 		rt.EXPECT().CompileConnector(gomock.Any(), "https://conn", "hash", spec)
 
-		ms, err := svc.Onboard(context.TODO(), "set-env-id")
+		ms, err := svc.Onboard(context.TODO(), "set-env-id", tenants)
 
 		assert.NoError(t, err)
 		assert.Equal(t, want, ms)
@@ -104,10 +116,10 @@ func TestManagedSystemService_Onboard(t *testing.T) {
 			ConnectorSpec: &domain.ConnectorSpec{Name: "aws"},
 		})
 		want := &domain.ManagedSystem{Id: "ms-1", Name: "aws"}
-		repo.EXPECT().CreateManagedSystem(gomock.Any(), "aws", "https://conn", "hash", &domain.ConnectorSpec{Name: "aws"}).Return(want, nil)
+		repo.EXPECT().CreateManagedSystem(gomock.Any(), "aws", "https://conn", "hash", &domain.ConnectorSpec{Name: "aws"}, tenants).Return(want, nil)
 		rt.EXPECT().CompileConnector(gomock.Any(), "https://conn", "hash", gomock.Any())
 
-		ms, err := svc.Onboard(context.TODO(), "ok-id")
+		ms, err := svc.Onboard(context.TODO(), "ok-id", tenants)
 
 		assert.NoError(t, err)
 		assert.Equal(t, want, ms)
@@ -121,9 +133,9 @@ func TestManagedSystemService_Onboard(t *testing.T) {
 			ConnectorHash: "hash",
 			ConnectorSpec: &domain.ConnectorSpec{Name: "aws"},
 		})
-		repo.EXPECT().CreateManagedSystem(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, errors.New("db down"))
+		repo.EXPECT().CreateManagedSystem(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, errors.New("db down"))
 
-		ms, err := svc.Onboard(context.TODO(), "ok-id")
+		ms, err := svc.Onboard(context.TODO(), "ok-id", tenants)
 
 		assert.Nil(t, ms)
 		assert.ErrorContains(t, err, "db down")

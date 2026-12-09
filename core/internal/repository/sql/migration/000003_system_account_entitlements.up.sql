@@ -10,7 +10,7 @@ CREATE TABLE managed_system (
 );
 
 -- A tenant/scope within a managed system: a Keycloak realm, etc.
--- Single-tenant systems (e.g. one AWS account) have exactly one row here.
+-- Every system has one or more; a single-tenant system (e.g. one AWS account) has exactly one.
 CREATE TABLE managed_system_tenant (
     id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     managed_system_id uuid REFERENCES managed_system(id) NOT NULL,
@@ -23,12 +23,10 @@ CREATE TABLE managed_system_tenant (
 CREATE UNIQUE INDEX idx_unique_managed_system_tenant ON managed_system_tenant(managed_system_id, external_id);
 CREATE UNIQUE INDEX idx_unique_managed_system_tenant_name ON managed_system_tenant(managed_system_id, name);
 
--- The entitlement catalog: what each connector resource of a system (or of one of its tenants) can grant, as found by discovery
+-- The entitlement catalog: what each connector resource of a system tenant can grant, as found by discovery
 CREATE TABLE entitlement_catalog (
     id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    managed_system_id uuid REFERENCES managed_system(id) NOT NULL,
-    -- empty for a single-tenant system, which has no tenant rows
-    tenant_id         uuid REFERENCES managed_system_tenant(id),
+    tenant_id         uuid REFERENCES managed_system_tenant(id) NOT NULL,
     -- connector resource that offers it
     resource     VARCHAR(255)     NOT NULL,
     -- entitlement id in the target system, sent by grant and revoke
@@ -41,18 +39,16 @@ CREATE TABLE entitlement_catalog (
     created_at   TIMESTAMPTZ(6)   DEFAULT CURRENT_TIMESTAMP,
     updated_at   TIMESTAMPTZ(6)   DEFAULT CURRENT_TIMESTAMP
 );
-CREATE UNIQUE INDEX idx_unique_entitlement_catalog ON entitlement_catalog(managed_system_id, tenant_id, resource, external_id) NULLS NOT DISTINCT;
+CREATE UNIQUE INDEX idx_unique_entitlement_catalog ON entitlement_catalog(tenant_id, resource, external_id);
 -- Trigram indexes make the substring search (ILIKE '%text%') on name and external id use an index
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX idx_entitlement_catalog_display_name_trgm ON entitlement_catalog USING GIN (display_name gin_trgm_ops);
 CREATE INDEX idx_entitlement_catalog_external_id_trgm ON entitlement_catalog USING GIN (external_id gin_trgm_ops);
 
--- An identity's managed account on a system, or on one of its tenants. Created before any entitlement is assigned.
+-- An identity's managed account on a system tenant. Created before any entitlement is assigned.
 CREATE TABLE account (
     id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    managed_system_id uuid REFERENCES managed_system(id) NOT NULL,
-    -- empty for a single-tenant system, which has no tenant rows
-    tenant_id         uuid REFERENCES managed_system_tenant(id),
+    tenant_id         uuid REFERENCES managed_system_tenant(id) NOT NULL,
     identity_id uuid REFERENCES identity(id) NOT NULL,
     -- account id in the target system, set once provisioned
     external_id VARCHAR(255),
@@ -61,7 +57,7 @@ CREATE TABLE account (
     created_at  TIMESTAMPTZ(6)   DEFAULT CURRENT_TIMESTAMP,
     updated_at  TIMESTAMPTZ(6)   DEFAULT CURRENT_TIMESTAMP
 );
-CREATE UNIQUE INDEX idx_unique_account ON account(managed_system_id, tenant_id, identity_id) NULLS NOT DISTINCT;
+CREATE UNIQUE INDEX idx_unique_account ON account(tenant_id, identity_id);
 
 -- An entitlement assigned to an account
 CREATE TABLE account_entitlement (
