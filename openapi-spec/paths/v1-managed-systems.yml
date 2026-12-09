@@ -39,7 +39,23 @@ post:
                         connectorOnboardingId:
                             type: string
                             description: Connector onboarding ID tat passed validation
-                    required: [connectorOnboardingId]
+                        tenants:
+                            type: array
+                            minItems: 1
+                            description: The tenants of the system; a single-tenant system has one. Saved with the system in one transaction.
+                            items:
+                                type: object
+                                properties:
+                                    externalId:
+                                        type: string
+                                        minLength: 1
+                                        description: Tenant id in the target system (realm name, account id, ...)
+                                    name:
+                                        type: string
+                                        minLength: 1
+                                        description: Human readable tenant name
+                                required: [externalId, name]
+                    required: [connectorOnboardingId, tenants]
     responses:
         200:
             content:
@@ -50,6 +66,8 @@ post:
                                 type: string
                                 description: Id of the onboarded managed system
                         required: [id]
+        400:
+            $ref: '../components/responses/bad-request-error.yml'
         401:
             $ref: '../components/responses/unauthenticated-error.yml'
         404:
