@@ -80,7 +80,10 @@ describe('useManagedSystemOnboarding', () => {
                 HttpResponse.json({ onboardingId: 'onboard-id' }, { status: 201 }),
             ),
             mockHttpHandlers.get('/api/v1/connectors/onboarding-requests/{onboarding-id}', () =>
-                HttpResponse.json({ status: 'failed', error: 'validation failed', missingEnvVars: [] }, { status: 200 }),
+                HttpResponse.json(
+                    { status: 'failed', error: 'validation failed', missingEnvVars: [] },
+                    { status: 200 },
+                ),
             ),
         );
 
@@ -159,8 +162,8 @@ describe('useManagedSystemOnboarding', () => {
         expect(mockedToastError).toHaveBeenCalledWith('managedSystems.onboard.onboardingError', expect.anything());
     });
 
-    it('should onboard the managed system and create each tenant under it', async () => {
-        const tenantRequests: Array<{ id: string; body: unknown }> = [];
+    it('should onboard the managed system with its tenants in one request', async () => {
+        const onboardRequests: unknown[] = [];
         mockServer.use(
             mockHttpHandlers.post('/api/v1/connectors/onboarding-requests', () =>
                 HttpResponse.json({ onboardingId: 'onboard-id' }, { status: 201 }),
@@ -168,12 +171,9 @@ describe('useManagedSystemOnboarding', () => {
             mockHttpHandlers.get('/api/v1/connectors/onboarding-requests/{onboarding-id}', () =>
                 HttpResponse.json({ status: 'success', connectorSpec: spec, missingEnvVars: [] }, { status: 200 }),
             ),
-            mockHttpHandlers.post('/api/v1/managed-systems', () =>
-                HttpResponse.json({ id: 'system-id' }, { status: 200 }),
-            ),
-            mockHttpHandlers.post('/api/v1/managed-systems/{id}/tenant', async ({ request, params }) => {
-                tenantRequests.push({ id: params.id as string, body: await request.json() });
-                return HttpResponse.json({ id: `tenant-${tenantRequests.length}` }, { status: 200 });
+            mockHttpHandlers.post('/api/v1/managed-systems', async ({ request }) => {
+                onboardRequests.push(await request.json());
+                return HttpResponse.json({ id: 'system-id' }, { status: 200 });
             }),
         );
 
@@ -189,9 +189,14 @@ describe('useManagedSystemOnboarding', () => {
             ]);
         });
 
-        expect(tenantRequests).toEqual([
-            { id: 'system-id', body: { externalId: 'realm-a', name: 'Realm A' } },
-            { id: 'system-id', body: { externalId: 'realm-b', name: 'Realm B' } },
+        expect(onboardRequests).toEqual([
+            {
+                connectorOnboardingId: 'onboard-id',
+                tenants: [
+                    { externalId: 'realm-a', name: 'Realm A' },
+                    { externalId: 'realm-b', name: 'Realm B' },
+                ],
+            },
         ]);
     });
 

@@ -231,7 +231,7 @@ export const OnboardingSheet = () => {
                                     <Button variant="outline" disabled={busy} onClick={() => setTenantStep(false)}>
                                         {t('managedSystems.onboard.back')}
                                     </Button>
-                                    <Button disabled={busy} onClick={handleOnboard}>
+                                    <Button disabled={busy || tenants.length === 0} onClick={handleOnboard}>
                                         {phase === 'onboarding' && <Spinner />}
                                         {t('managedSystems.onboard.approveAndOnboard')}
                                     </Button>

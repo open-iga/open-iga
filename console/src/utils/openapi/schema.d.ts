@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/api/health": {
+    '/api/health': {
         parameters: {
             query?: never;
             header?: never;
@@ -12,7 +12,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description health status of the service */
-        get: operations["health"];
+        get: operations['health'];
         put?: never;
         post?: never;
         delete?: never;
@@ -21,7 +21,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/{provider}": {
+    '/api/v1/auth/{provider}': {
         parameters: {
             query?: never;
             header?: never;
@@ -29,7 +29,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description To initiate the authentication process with the specified OAuth provider. Provides the URL for the consent page and sets a state cookie for CSRF protection */
-        get: operations["authDetails"];
+        get: operations['authDetails'];
         put?: never;
         post?: never;
         delete?: never;
@@ -38,7 +38,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/{provider}/callback": {
+    '/api/v1/auth/{provider}/callback': {
         parameters: {
             query?: never;
             header?: never;
@@ -48,14 +48,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** @description Callback endpoint for handling OAuth provider responses after user authentication. Creates a session and sets the session id cookie with redirect path */
-        post: operations["authCallback"];
+        post: operations['authCallback'];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/logout": {
+    '/api/v1/auth/logout': {
         parameters: {
             query?: never;
             header?: never;
@@ -65,14 +65,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** @description To logout from user account */
-        post: operations["logout"];
+        post: operations['logout'];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users": {
+    '/api/v1/users': {
         parameters: {
             query?: never;
             header?: never;
@@ -80,7 +80,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description Get session id user details */
-        get: operations["getUserDetails"];
+        get: operations['getUserDetails'];
         put?: never;
         post?: never;
         delete?: never;
@@ -89,7 +89,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/connectors/onboarding-requests": {
+    '/api/v1/connectors/onboarding-requests': {
         parameters: {
             query?: never;
             header?: never;
@@ -99,14 +99,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** @description To onboard managed-systems along with connectors */
-        post: operations["onboardConnector"];
+        post: operations['onboardConnector'];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/connectors/onboarding-requests/{onboarding-id}": {
+    '/api/v1/connectors/onboarding-requests/{onboarding-id}': {
         parameters: {
             query?: never;
             header?: never;
@@ -114,7 +114,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description Get the connector spec for an onboarding request by its id */
-        get: operations["getConnectorOnboardingRequestDetails"];
+        get: operations['getConnectorOnboardingRequestDetails'];
         put?: never;
         post?: never;
         delete?: never;
@@ -123,7 +123,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/managed-systems": {
+    '/api/v1/managed-systems': {
         parameters: {
             query?: never;
             header?: never;
@@ -131,17 +131,17 @@ export interface paths {
             cookie?: never;
         };
         /** @description List the onboarded managed systems */
-        get: operations["listManagedSystems"];
+        get: operations['listManagedSystems'];
         put?: never;
         /** @description Onboard managed systems after connector validation */
-        post: operations["onboardManagedSystem"];
+        post: operations['onboardManagedSystem'];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/managed-systems/{id}": {
+    '/api/v1/managed-systems/{id}': {
         parameters: {
             query?: never;
             header?: never;
@@ -149,7 +149,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description Get an onboarded managed system with its connector spec */
-        get: operations["getManagedSystem"];
+        get: operations['getManagedSystem'];
         put?: never;
         post?: never;
         delete?: never;
@@ -158,7 +158,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/managed-systems/{id}/tenant": {
+    '/api/v1/managed-systems/{id}/tenant': {
         parameters: {
             query?: never;
             header?: never;
@@ -166,17 +166,17 @@ export interface paths {
             cookie?: never;
         };
         /** @description List the tenants onboarded under a managed system */
-        get: operations["listManagedSystemTenants"];
+        get: operations['listManagedSystemTenants'];
         put?: never;
         /** @description Onboard a tenant under a managed system. Call once per tenant. */
-        post: operations["onboardManagedSystemTenant"];
+        post: operations['onboardManagedSystemTenant'];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/entitlements": {
+    '/api/v1/entitlements': {
         parameters: {
             query?: never;
             header?: never;
@@ -184,7 +184,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description Search the entitlement catalog by name or external id. Matches that start with the query come first. Without a query, the result is sorted by name. */
-        get: operations["searchEntitlements"];
+        get: operations['searchEntitlements'];
         put?: never;
         post?: never;
         delete?: never;
@@ -193,7 +193,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/workflows": {
+    '/api/v1/workflows': {
         parameters: {
             query?: never;
             header?: never;
@@ -202,16 +202,16 @@ export interface paths {
         };
         get?: never;
         /** @description Save the schedule of a workflow, replacing the one it has. Only the discovery workflow has a schedule so far. A change applies within seconds. */
-        put: operations["setWorkflowSchedule"];
+        put: operations['setWorkflowSchedule'];
         /** @description Create a workflow. The systems, resources, tenants and entitlements its steps name must exist; otherwise nothing is saved. A workflow with the same name is not replaced. */
-        post: operations["createWorkflow"];
+        post: operations['createWorkflow'];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/workflows/{name}": {
+    '/api/v1/workflows/{name}': {
         parameters: {
             query?: never;
             header?: never;
@@ -219,7 +219,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description Get a saved workflow. The discovery workflow is built in and has no steps, as they are built from the managed systems at each run. */
-        get: operations["getWorkflow"];
+        get: operations['getWorkflow'];
         put?: never;
         post?: never;
         delete?: never;
@@ -228,7 +228,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/workflows/{name}/runs": {
+    '/api/v1/workflows/{name}/runs': {
         parameters: {
             query?: never;
             header?: never;
@@ -238,14 +238,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** @description Start a run of a saved workflow, or of the built-in discovery workflow. The run goes on in the background; follow it with the run id. */
-        post: operations["startWorkflow"];
+        post: operations['startWorkflow'];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/workflows/{name}/runs/{id}": {
+    '/api/v1/workflows/{name}/runs/{id}': {
         parameters: {
             query?: never;
             header?: never;
@@ -253,7 +253,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description Get where a run stands, step by step in workflow order */
-        get: operations["getWorkflowRun"];
+        get: operations['getWorkflowRun'];
         put?: never;
         post?: never;
         delete?: never;
@@ -262,7 +262,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/workflows/{name}/runs/{id}/steps/{step}/continue": {
+    '/api/v1/workflows/{name}/runs/{id}/steps/{step}/continue': {
         parameters: {
             query?: never;
             header?: never;
@@ -272,7 +272,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** @description Continue a step that is waiting at its gate */
-        post: operations["continueWorkflowStep"];
+        post: operations['continueWorkflowStep'];
         delete?: never;
         options?: never;
         head?: never;
@@ -287,15 +287,15 @@ export interface components {
          * @description Supported Oauth Providers
          * @enum {string}
          */
-        "oauth-providers": "google";
+        'oauth-providers': 'google';
         /**
          * @description Role assigned to an identity
          * @enum {string}
          */
-        role: "admin" | "member";
-        "connector-spec": {
+        role: 'admin' | 'member';
+        'connector-spec': {
             /** @enum {string} */
-            type: "source" | "sink";
+            type: 'source' | 'sink';
             name: string;
             description: string;
             config: {
@@ -448,7 +448,7 @@ export interface components {
             };
         };
         /** @description When a workflow starts on its own. */
-        "workflow-schedule": {
+        'workflow-schedule': {
             /** @description Cron expression in UTC with a seconds field first, e.g. `0 0 0 * * *` for every day at midnight. */
             cron: string;
             /** @description Whether the schedule is on */
@@ -458,9 +458,9 @@ export interface components {
          * @description What the workflow does; it decides the action each step runs. With onboarding, an account-action step creates the account and an entitlement step grants the entitlement.
          * @enum {string}
          */
-        "workflow-type": "onboarding";
+        'workflow-type': 'onboarding';
         /** @description The steps of a workflow. A step runs one connector operation on a resource of a managed system. Steps without `after` start together; a step with `after` starts when those steps finished. A failed or gated step holds only the steps that come after it. */
-        "workflow-steps": {
+        'workflow-steps': {
             /** @description Unique within the workflow; `after` and the continue endpoint refer to it */
             name: string;
             /** @description The connector operation to run. The identity comes from the run; the account and tenant are derived. */
@@ -473,7 +473,7 @@ export interface components {
                  * @description What the step works on. The action it runs follows from this and the workflow type, see `type` of the workflow.
                  * @enum {string}
                  */
-                kind: "account-action" | "entitlement";
+                kind: 'account-action' | 'entitlement';
                 /** @description Tenant name; needed only when the system has several tenants and no entitlement tells which */
                 tenant?: string;
                 /** @description Id of the entitlement the step works on. Required for kind entitlement, not allowed for account-action. */
@@ -490,72 +490,72 @@ export interface components {
          * @description What the workflow does; it decides the action each step runs. Discovery is built in and cannot be created.
          * @enum {string}
          */
-        "workflow-type-response": "onboarding" | "discovery";
+        'workflow-type-response': 'onboarding' | 'discovery';
     };
     responses: {
         /** @description Internal Server error */
-        "internal-server-error": {
+        'internal-server-error': {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": {
+                'application/json': {
                     message: string;
                 };
             };
         };
         /** @description Unprocessable Entity */
-        "unprocessable-entity-error": {
+        'unprocessable-entity-error': {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": {
+                'application/json': {
                     message: string;
                 };
             };
         };
         /** @description Bad Request */
-        "bad-request-error": {
+        'bad-request-error': {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": {
+                'application/json': {
                     message: string;
                 };
             };
         };
         /** @description Unauthenticated */
-        "unauthenticated-error": {
+        'unauthenticated-error': {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": {
+                'application/json': {
                     message: string;
                     redirect: string;
                 };
             };
         };
         /** @description Not Found */
-        "not-found-error": {
+        'not-found-error': {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": {
+                'application/json': {
                     message: string;
                 };
             };
         };
         /** @description Conflict */
-        "conflict-error": {
+        'conflict-error': {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": {
+                'application/json': {
                     message: string;
                 };
             };
@@ -582,7 +582,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": string;
+                    'text/plain': string;
                 };
             };
         };
@@ -592,7 +592,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                provider: components["schemas"]["oauth-providers"];
+                provider: components['schemas']['oauth-providers'];
             };
             cookie?: never;
         };
@@ -604,7 +604,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         redirect: string;
                     };
                 };
@@ -613,17 +613,17 @@ export interface operations {
             201: {
                 headers: {
                     /** @description CSRF state cookie */
-                    "Set-Cookie"?: string;
+                    'Set-Cookie'?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         /** Format: uri */
                         authCodeUrl: string;
                     };
                 };
             };
-            500: components["responses"]["internal-server-error"];
+            500: components['responses']['internal-server-error'];
         };
     };
     authCallback: {
@@ -636,7 +636,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                provider: components["schemas"]["oauth-providers"];
+                provider: components['schemas']['oauth-providers'];
             };
             cookie?: {
                 /** @description CSRF state cookie */
@@ -651,7 +651,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         redirect: string;
                     };
                 };
@@ -660,17 +660,17 @@ export interface operations {
             201: {
                 headers: {
                     /** @description Session cookie */
-                    "Set-Cookie"?: string;
+                    'Set-Cookie'?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         redirect: string;
                     };
                 };
             };
-            422: components["responses"]["unprocessable-entity-error"];
-            500: components["responses"]["internal-server-error"];
+            422: components['responses']['unprocessable-entity-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     logout: {
@@ -687,14 +687,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         message: string;
                     };
                 };
             };
-            400: components["responses"]["bad-request-error"];
-            401: components["responses"]["unauthenticated-error"];
-            500: components["responses"]["internal-server-error"];
+            400: components['responses']['bad-request-error'];
+            401: components['responses']['unauthenticated-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     getUserDetails: {
@@ -712,17 +712,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         firstName: string;
                         lastName: string;
                         email: string;
                         id: string;
-                        roles: components["schemas"]["role"][];
+                        roles: components['schemas']['role'][];
                     };
                 };
             };
-            401: components["responses"]["unauthenticated-error"];
-            500: components["responses"]["internal-server-error"];
+            401: components['responses']['unauthenticated-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     onboardConnector: {
@@ -735,7 +735,7 @@ export interface operations {
         /** @description Details required to create a managed-system */
         requestBody: {
             content: {
-                "application/json": {
+                'application/json': {
                     connectorUrl: string;
                     connectorSha: string;
                 };
@@ -748,7 +748,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         onboardingId: string;
                     };
                 };
@@ -761,7 +761,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Id returned when the onboarding request was created */
-                "onboarding-id": string;
+                'onboarding-id': string;
             };
             cookie?: never;
         };
@@ -773,21 +773,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         /** @enum {string} */
-                        status: "pending" | "success" | "failed";
+                        status: 'pending' | 'success' | 'failed';
                         /** @description Reason for failure; set when status is failed */
                         error?: string;
                         /** @description The connector spec; set when status is success */
-                        connectorSpec?: components["schemas"]["connector-spec"];
+                        connectorSpec?: components['schemas']['connector-spec'];
                         /** @description Required env variables the connector needs that the core's environment does not have set. Onboarding is blocked while this is non-empty. */
                         missingEnvVars: string[];
                     };
                 };
             };
-            401: components["responses"]["unauthenticated-error"];
-            404: components["responses"]["not-found-error"];
-            500: components["responses"]["internal-server-error"];
+            401: components['responses']['unauthenticated-error'];
+            404: components['responses']['not-found-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     listManagedSystems: {
@@ -805,7 +805,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         id: string;
                         name: string;
                         connectorUrl: string;
@@ -815,8 +815,8 @@ export interface operations {
                     }[];
                 };
             };
-            401: components["responses"]["unauthenticated-error"];
-            500: components["responses"]["internal-server-error"];
+            401: components['responses']['unauthenticated-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     onboardManagedSystem: {
@@ -828,9 +828,16 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
+                'application/json': {
                     /** @description Connector onboarding ID tat passed validation */
                     connectorOnboardingId: string;
+                    /** @description The tenants of the system; a single-tenant system has one. Saved with the system in one transaction. */
+                    tenants: {
+                        /** @description Tenant id in the target system (realm name, account id, ...) */
+                        externalId: string;
+                        /** @description Human readable tenant name */
+                        name: string;
+                    }[];
                 };
             };
         };
@@ -840,16 +847,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         /** @description Id of the onboarded managed system */
                         id: string;
                     };
                 };
             };
-            401: components["responses"]["unauthenticated-error"];
-            404: components["responses"]["not-found-error"];
-            409: components["responses"]["conflict-error"];
-            500: components["responses"]["internal-server-error"];
+            400: components['responses']['bad-request-error'];
+            401: components['responses']['unauthenticated-error'];
+            404: components['responses']['not-found-error'];
+            409: components['responses']['conflict-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     getManagedSystem: {
@@ -870,20 +878,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         id: string;
                         name: string;
                         connectorUrl: string;
                         connectorHash: string;
                         /** Format: date-time */
                         createdAt: string;
-                        connectorSpec: components["schemas"]["connector-spec"];
+                        connectorSpec: components['schemas']['connector-spec'];
                     };
                 };
             };
-            401: components["responses"]["unauthenticated-error"];
-            404: components["responses"]["not-found-error"];
-            500: components["responses"]["internal-server-error"];
+            401: components['responses']['unauthenticated-error'];
+            404: components['responses']['not-found-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     listManagedSystemTenants: {
@@ -904,7 +912,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         id: string;
                         /** @description Tenant id in the target system (realm name, account id, ...) */
                         externalId: string;
@@ -915,9 +923,9 @@ export interface operations {
                     }[];
                 };
             };
-            401: components["responses"]["unauthenticated-error"];
-            404: components["responses"]["not-found-error"];
-            500: components["responses"]["internal-server-error"];
+            401: components['responses']['unauthenticated-error'];
+            404: components['responses']['not-found-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     onboardManagedSystemTenant: {
@@ -932,7 +940,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
+                'application/json': {
                     /** @description Tenant id in the target system (realm name, account id, ...) */
                     externalId: string;
                     /** @description Human readable tenant name */
@@ -947,7 +955,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         /** @description Id of the onboarded tenant */
                         id: string;
                     };
@@ -959,16 +967,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         /** @description Id of the onboarded tenant */
                         id: string;
                     };
                 };
             };
-            401: components["responses"]["unauthenticated-error"];
-            404: components["responses"]["not-found-error"];
-            409: components["responses"]["conflict-error"];
-            500: components["responses"]["internal-server-error"];
+            401: components['responses']['unauthenticated-error'];
+            404: components['responses']['not-found-error'];
+            409: components['responses']['conflict-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     searchEntitlements: {
@@ -999,7 +1007,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         entitlements: {
                             id: string;
                             managedSystemId: string;
@@ -1015,9 +1023,9 @@ export interface operations {
                     };
                 };
             };
-            400: components["responses"]["bad-request-error"];
-            401: components["responses"]["unauthenticated-error"];
-            500: components["responses"]["internal-server-error"];
+            400: components['responses']['bad-request-error'];
+            401: components['responses']['unauthenticated-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     setWorkflowSchedule: {
@@ -1029,10 +1037,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
+                'application/json': {
                     /** @description Name of the workflow, e.g. discovery */
                     name: string;
-                    schedule: components["schemas"]["workflow-schedule"];
+                    schedule: components['schemas']['workflow-schedule'];
                 };
             };
         };
@@ -1044,9 +1052,9 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["bad-request-error"];
-            401: components["responses"]["unauthenticated-error"];
-            500: components["responses"]["internal-server-error"];
+            400: components['responses']['bad-request-error'];
+            401: components['responses']['unauthenticated-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     createWorkflow: {
@@ -1058,11 +1066,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
+                'application/json': {
                     /** @description Name of the workflow. Free to choose, e.g. onboarding-contractors */
                     name: string;
-                    type: components["schemas"]["workflow-type"];
-                    steps: components["schemas"]["workflow-steps"];
+                    type: components['schemas']['workflow-type'];
+                    steps: components['schemas']['workflow-steps'];
                 };
             };
         };
@@ -1074,10 +1082,10 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["bad-request-error"];
-            401: components["responses"]["unauthenticated-error"];
-            409: components["responses"]["conflict-error"];
-            500: components["responses"]["internal-server-error"];
+            400: components['responses']['bad-request-error'];
+            401: components['responses']['unauthenticated-error'];
+            409: components['responses']['conflict-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     getWorkflow: {
@@ -1098,17 +1106,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         name: string;
-                        type: components["schemas"]["workflow-type-response"];
-                        steps: components["schemas"]["workflow-steps"];
-                        schedule?: components["schemas"]["workflow-schedule"];
+                        type: components['schemas']['workflow-type-response'];
+                        steps: components['schemas']['workflow-steps'];
+                        schedule?: components['schemas']['workflow-schedule'];
                     };
                 };
             };
-            401: components["responses"]["unauthenticated-error"];
-            404: components["responses"]["not-found-error"];
-            500: components["responses"]["internal-server-error"];
+            401: components['responses']['unauthenticated-error'];
+            404: components['responses']['not-found-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     startWorkflow: {
@@ -1123,7 +1131,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": {
+                'application/json': {
                     /** @description Id of the identity the run is about. Required, except for discovery, which is about no identity. */
                     identityId?: string;
                 };
@@ -1136,7 +1144,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         /** @description Id of the run */
                         id: string;
                     };
@@ -1149,10 +1157,10 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["bad-request-error"];
-            401: components["responses"]["unauthenticated-error"];
-            404: components["responses"]["not-found-error"];
-            500: components["responses"]["internal-server-error"];
+            400: components['responses']['bad-request-error'];
+            401: components['responses']['unauthenticated-error'];
+            404: components['responses']['not-found-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     getWorkflowRun: {
@@ -1175,7 +1183,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    'application/json': {
                         id: string;
                         steps: {
                             name: string;
@@ -1183,7 +1191,7 @@ export interface operations {
                              * @description pending: waiting for earlier steps or running. gated: waiting to be continued. succeeded. failed: see error. blocked: an earlier step did not succeed, so it never ran.
                              * @enum {string}
                              */
-                            status: "pending" | "gated" | "succeeded" | "failed" | "blocked";
+                            status: 'pending' | 'gated' | 'succeeded' | 'failed' | 'blocked';
                             error?: string;
                             /** Format: date-time */
                             createdAt: string;
@@ -1198,9 +1206,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["unauthenticated-error"];
-            404: components["responses"]["not-found-error"];
-            500: components["responses"]["internal-server-error"];
+            401: components['responses']['unauthenticated-error'];
+            404: components['responses']['not-found-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
     continueWorkflowStep: {
@@ -1226,10 +1234,10 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["unauthenticated-error"];
-            404: components["responses"]["not-found-error"];
-            409: components["responses"]["conflict-error"];
-            500: components["responses"]["internal-server-error"];
+            401: components['responses']['unauthenticated-error'];
+            404: components['responses']['not-found-error'];
+            409: components['responses']['conflict-error'];
+            500: components['responses']['internal-server-error'];
         };
     };
 }
