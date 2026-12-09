@@ -2,6 +2,8 @@ package domain
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -21,6 +23,7 @@ var (
 	ErrUnknownOperation        = errors.New("unknown connector operation")
 	ErrMissingOperationData    = errors.New("missing data for connector operation")
 	ErrTenantNameExists        = errors.New("tenant name already exists in this managed system")
+	ErrInvalidTenants          = errors.New("invalid tenants")
 )
 
 type ManagedSystem struct {
@@ -40,19 +43,44 @@ type ManagedSystemTenant struct {
 	CreatedAt       time.Time
 }
 
-// Account is an identity's managed account on a system, or on one of its tenants. ExternalId is empty until it is provisioned.
-// TenantId is empty for a single-tenant system.
-type Account struct {
-	Id              string
-	ManagedSystemId string
-	TenantId        string
-	IdentityId      string
-	ExternalId      string
-	Enabled         bool
+// NewTenant is a tenant that is saved together with a new managed system.
+type NewTenant struct {
+	ExternalId string
+	Name       string
 }
 
-// EntitlementCatalog is one row of the catalog: something a connector resource can grant, as found by discovery.
-// TenantId is empty for a single-tenant system.
+// ValidateNewTenants checks that a new system gets at least one tenant, and that no two tenants share an external id or a name.
+func ValidateNewTenants(tenants []NewTenant) error {
+	if len(tenants) == 0 {
+		return fmt.Errorf("%w: a managed system needs at least one tenant", ErrInvalidTenants)
+	}
+
+	externalIds, names := map[string]bool{}, map[string]bool{}
+	for _, tenant := range tenants {
+		if strings.TrimSpace(tenant.ExternalId) == "" || strings.TrimSpace(tenant.Name) == "" {
+			return fmt.Errorf("%w: a tenant needs an external id and a name", ErrInvalidTenants)
+		}
+
+		if externalIds[tenant.ExternalId] || names[tenant.Name] {
+			return fmt.Errorf("%w: tenant %q (%s) is given twice", ErrInvalidTenants, tenant.Name, tenant.ExternalId)
+		}
+
+		externalIds[tenant.ExternalId], names[tenant.Name] = true, true
+	}
+
+	return nil
+}
+
+// Account is an identity's managed account on a system tenant. ExternalId is empty until it is provisioned.
+type Account struct {
+	Id         string
+	TenantId   string
+	IdentityId string
+	ExternalId string
+	Enabled    bool
+}
+
+// EntitlementCatalog is one row of the catalog: something a connector resource of a tenant can grant, as found by discovery.
 type EntitlementCatalog struct {
 	Id              string
 	ManagedSystemId string
