@@ -1,14 +1,29 @@
 #!/usr/bin/env sh
 set -eu
 
-# Regenerates docs/database.md from the local database when a migration is staged.
-migrations="core/internal/repository/sql/migration/"
+# Regenerates docs/database.md from the staged expected schema, loaded into a throwaway database of the dev container.
+expected_schema="core/internal/repository/migration_test.expected_db_state.sql"
+container="open-iga-postgres"
+docs_database="open_iga_docs"
 
-if git diff --cached --quiet -- "$migrations"; then
+if git diff --cached --quiet -- "$expected_schema"; then
 	exit 0
 fi
 
-echo "pre-commit: a migration changed, generating docs/database.md"
+runtime=$(command -v docker || command -v podman) || {
+	echo "pre-commit: docker or podman is required to generate docs/database.md"
+	exit 1
+}
+
+run_psql() {
+	"$runtime" exec -i "$container" psql -v ON_ERROR_STOP=1 -q -U postgres "$@"
+}
+
+echo "pre-commit: the expected schema changed, generating docs/database.md"
+run_psql -d postgres -c "DROP DATABASE IF EXISTS $docs_database" -c "CREATE DATABASE $docs_database"
+trap 'run_psql -d postgres -c "DROP DATABASE IF EXISTS $docs_database" >/dev/null' EXIT
+
+git show ":$expected_schema" | run_psql -d "$docs_database"
 # PGPASSWORD is only for the local development DB
-PGPASSWORD=postgres bunx pg-mermaid@0.2.1 -d open_iga -U postgres --output-path docs/database.md
+PGPASSWORD=postgres bunx pg-mermaid@0.2.1 -d "$docs_database" -U postgres --output-path docs/database.md
 git add docs/database.md
