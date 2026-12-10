@@ -13,7 +13,7 @@ import (
 func createSystemWithTenant(t *testing.T, name string) (managedSystemId string, tenantId uuid.UUID) {
 	t.Helper()
 
-	managedSystem, err := repository.ManagedSystemRepository.CreateManagedSystem(t.Context(), name, "https://example.com/c.wasm", "hash", &domain.ConnectorSpec{},
+	managedSystem, err := repository.ManagedSystemRepository.CreateManagedSystem(t.Context(), name, "https://example.com/c.wasm", "hash", &domain.ConnectorSpec{Type: domain.SinkConnector},
 		[]domain.NewTenant{{ExternalId: "tenant-1", Name: "Tenant 1"}})
 	require.NoError(t, err)
 	t.Cleanup(func() {
@@ -39,7 +39,7 @@ func TestManagedSystemRepository_CreateManagedSystem(t *testing.T) {
 	})
 
 	t.Run("saves nothing when a tenant cannot be saved", func(t *testing.T) {
-		_, err := repository.ManagedSystemRepository.CreateManagedSystem(t.Context(), "rollback-test-system", "https://example.com/c.wasm", "hash", &domain.ConnectorSpec{},
+		_, err := repository.ManagedSystemRepository.CreateManagedSystem(t.Context(), "rollback-test-system", "https://example.com/c.wasm", "hash", &domain.ConnectorSpec{Type: domain.SinkConnector},
 			[]domain.NewTenant{{ExternalId: "tenant-1", Name: "Tenant"}, {ExternalId: "tenant-2", Name: "Tenant"}})
 		require.Error(t, err)
 

@@ -12,6 +12,48 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ConnectorType string
+
+const (
+	ConnectorTypeSource ConnectorType = "source"
+	ConnectorTypeSink   ConnectorType = "sink"
+)
+
+func (e *ConnectorType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ConnectorType(s)
+	case string:
+		*e = ConnectorType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ConnectorType: %T", src)
+	}
+	return nil
+}
+
+type NullConnectorType struct {
+	ConnectorType ConnectorType
+	Valid         bool // Valid is true if ConnectorType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullConnectorType) Scan(value interface{}) error {
+	if value == nil {
+		ns.ConnectorType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ConnectorType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullConnectorType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ConnectorType), nil
+}
+
 type IdentityType string
 
 const (
@@ -51,6 +93,49 @@ func (ns NullIdentityType) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.IdentityType), nil
+}
+
+type SourceIdentityStatus string
+
+const (
+	SourceIdentityStatusPending  SourceIdentityStatus = "pending"
+	SourceIdentityStatusActive   SourceIdentityStatus = "active"
+	SourceIdentityStatusInactive SourceIdentityStatus = "inactive"
+)
+
+func (e *SourceIdentityStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = SourceIdentityStatus(s)
+	case string:
+		*e = SourceIdentityStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for SourceIdentityStatus: %T", src)
+	}
+	return nil
+}
+
+type NullSourceIdentityStatus struct {
+	SourceIdentityStatus SourceIdentityStatus
+	Valid                bool // Valid is true if SourceIdentityStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullSourceIdentityStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.SourceIdentityStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.SourceIdentityStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullSourceIdentityStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.SourceIdentityStatus), nil
 }
 
 type Account struct {
@@ -103,9 +188,23 @@ type IdentityRole struct {
 	IdentityID uuid.UUID
 }
 
+type IdentitySource struct {
+	ID                uuid.UUID
+	IdentityID        uuid.UUID
+	TenantID          uuid.UUID
+	ExternalID        string
+	Status            SourceIdentityStatus
+	ManagerExternalID pgtype.Text
+	Metadata          []byte
+	LastSeenAt        pgtype.Timestamptz
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+}
+
 type ManagedSystem struct {
 	ID            uuid.UUID
 	Name          string
+	Type          ConnectorType
 	ConnectorUrl  string
 	ConnectorHash string
 	ConnectorSpec []byte

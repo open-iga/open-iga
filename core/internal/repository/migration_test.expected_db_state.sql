@@ -3,6 +3,8 @@ With ORM, entity is the single source truth. But with migrations and SQLC, it's 
 The aim of this file is to check the state of DB in a single place and check if the DB is actually in an expected state post migration.
 */
 CREATE TYPE identity_type AS ENUM ('user');
+CREATE TYPE connector_type AS ENUM ('source', 'sink');
+CREATE TYPE source_identity_status AS ENUM ('pending', 'active', 'inactive');
 
 CREATE TABLE identity
 (
@@ -49,6 +51,7 @@ CREATE UNIQUE INDEX idx_unique_identity_role ON identity_role(identity_id, role_
 CREATE TABLE managed_system (
     id              uuid PRIMARY KEY    DEFAULT gen_random_uuid(),
     name            VARCHAR(255) UNIQUE NOT NULL,
+    type            connector_type      NOT NULL,
     connector_url   TEXT                NOT NULL,
     connector_hash  VARCHAR(64)         NOT NULL,
     connector_spec  JSONB               NOT NULL,
@@ -121,3 +124,19 @@ CREATE TABLE workflow_definition (
     created_at TIMESTAMPTZ(6) DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ(6) DEFAULT CURRENT_TIMESTAMP
 );
+
+-- A person as a source system of record lists them, linked to the core identity
+CREATE TABLE identity_source (
+    id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    identity_id         uuid REFERENCES identity(id) NOT NULL,
+    tenant_id           uuid REFERENCES managed_system_tenant(id) NOT NULL,
+    external_id         VARCHAR(255)           NOT NULL,
+    status              source_identity_status NOT NULL,
+    manager_external_id VARCHAR(255),
+    metadata            JSONB                  NOT NULL DEFAULT '{}',
+    last_seen_at        TIMESTAMPTZ(6)         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at          TIMESTAMPTZ(6)         DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMPTZ(6)         DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX idx_unique_identity_source ON identity_source(tenant_id, external_id);
+CREATE UNIQUE INDEX idx_unique_identity_source_identity ON identity_source(identity_id, tenant_id);

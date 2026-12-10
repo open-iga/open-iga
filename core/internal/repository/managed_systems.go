@@ -47,6 +47,7 @@ func (m *ManagedSystemRepository) CreateManagedSystem(ctx context.Context, name 
 	queries := m.queries.WithTx(tx)
 	managedSystem, err := queries.CreateManagedSystem(ctx, db.CreateManagedSystemParams{
 		Name:          name,
+		Type:          db.ConnectorType(spec.Type),
 		ConnectorUrl:  connectorUrl,
 		ConnectorHash: connectorHash,
 		ConnectorSpec: specJSON,

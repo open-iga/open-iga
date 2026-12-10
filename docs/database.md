@@ -53,10 +53,24 @@ erDiagram
         role_id uuid FK "not null"
     }
 
+    identity_source {
+        id uuid PK "not null"
+        identity_id uuid FK "not null"
+        tenant_id uuid FK "not null"
+        external_id character_varying "not null"
+        metadata jsonb "not null"
+        status source_identity_status "not null"
+        last_seen_at timestamp_with_time_zone "not null"
+        manager_external_id character_varying "null"
+        created_at timestamp_with_time_zone "null"
+        updated_at timestamp_with_time_zone "null"
+    }
+
     managed_system {
         id uuid PK "not null"
         connector_hash character_varying "not null"
         name character_varying "not null"
+        type connector_type "not null"
         connector_spec jsonb "not null"
         connector_url text "not null"
         created_at timestamp_with_time_zone "null"
@@ -76,11 +90,6 @@ erDiagram
         id uuid PK "not null"
         name character_varying "not null"
         created_at timestamp_with_time_zone "null"
-    }
-
-    schema_migrations {
-        version bigint PK "not null"
-        dirty boolean "not null"
     }
 
     session {
@@ -103,10 +112,12 @@ erDiagram
     entitlement_catalog ||--o{ account_entitlement : "account_entitlement(entitlement_catalog_id) -> entitlement_catalog(id)"
     identity ||--o{ account : "account(identity_id) -> identity(id)"
     identity ||--o{ identity_role : "identity_role(identity_id) -> identity(id)"
+    identity ||--o{ identity_source : "identity_source(identity_id) -> identity(id)"
     identity ||--o{ session : "session(identity_id) -> identity(id)"
     managed_system ||--o{ managed_system_tenant : "managed_system_tenant(managed_system_id) -> managed_system(id)"
     managed_system_tenant ||--o{ account : "account(tenant_id) -> managed_system_tenant(id)"
     managed_system_tenant ||--o{ entitlement_catalog : "entitlement_catalog(tenant_id) -> managed_system_tenant(id)"
+    managed_system_tenant ||--o{ identity_source : "identity_source(tenant_id) -> managed_system_tenant(id)"
     role ||--o{ identity_role : "identity_role(role_id) -> role(id)"
 ```
 
@@ -139,6 +150,12 @@ erDiagram
 - `identity_role_pkey`
 - `idx_unique_identity_role`
 
+### `identity_source`
+
+- `identity_source_pkey`
+- `idx_unique_identity_source`
+- `idx_unique_identity_source_identity`
+
 ### `managed_system`
 
 - `managed_system_name_key`
@@ -154,10 +171,6 @@ erDiagram
 
 - `role_name_key`
 - `role_pkey`
-
-### `schema_migrations`
-
-- `schema_migrations_pkey`
 
 ### `session`
 

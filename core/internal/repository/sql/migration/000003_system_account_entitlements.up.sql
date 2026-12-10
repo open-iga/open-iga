@@ -1,7 +1,11 @@
+-- A source is a system of record the core reads identities from; a sink is a system the core provisions into
+CREATE TYPE connector_type AS ENUM ('source', 'sink');
+
 -- A managed system is an external target, onboarded with a WASM connector
 CREATE TABLE managed_system (
     id              uuid PRIMARY KEY    DEFAULT gen_random_uuid(),
     name            VARCHAR(255) UNIQUE NOT NULL,
+    type            connector_type      NOT NULL,
     connector_url   TEXT                NOT NULL,
     connector_hash  VARCHAR(64)         NOT NULL,
     connector_spec  JSONB               NOT NULL,

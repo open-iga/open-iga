@@ -12,13 +12,14 @@ import (
 )
 
 const createManagedSystem = `-- name: CreateManagedSystem :one
-INSERT INTO managed_system(name, connector_url, connector_hash, connector_spec)
-VALUES ($1, $2, $3, $4)
-RETURNING id, name, connector_url, connector_hash, connector_spec, created_at, updated_at
+INSERT INTO managed_system(name, type, connector_url, connector_hash, connector_spec)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, name, type, connector_url, connector_hash, connector_spec, created_at, updated_at
 `
 
 type CreateManagedSystemParams struct {
 	Name          string
+	Type          ConnectorType
 	ConnectorUrl  string
 	ConnectorHash string
 	ConnectorSpec []byte
@@ -27,6 +28,7 @@ type CreateManagedSystemParams struct {
 func (q *Queries) CreateManagedSystem(ctx context.Context, arg CreateManagedSystemParams) (ManagedSystem, error) {
 	row := q.db.QueryRow(ctx, createManagedSystem,
 		arg.Name,
+		arg.Type,
 		arg.ConnectorUrl,
 		arg.ConnectorHash,
 		arg.ConnectorSpec,
@@ -35,6 +37,7 @@ func (q *Queries) CreateManagedSystem(ctx context.Context, arg CreateManagedSyst
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.Type,
 		&i.ConnectorUrl,
 		&i.ConnectorHash,
 		&i.ConnectorSpec,
@@ -45,7 +48,7 @@ func (q *Queries) CreateManagedSystem(ctx context.Context, arg CreateManagedSyst
 }
 
 const getManagedSystem = `-- name: GetManagedSystem :one
-SELECT id, name, connector_url, connector_hash, connector_spec, created_at, updated_at FROM managed_system
+SELECT id, name, type, connector_url, connector_hash, connector_spec, created_at, updated_at FROM managed_system
 WHERE id = $1
 `
 
@@ -55,6 +58,7 @@ func (q *Queries) GetManagedSystem(ctx context.Context, id uuid.UUID) (ManagedSy
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.Type,
 		&i.ConnectorUrl,
 		&i.ConnectorHash,
 		&i.ConnectorSpec,
@@ -65,7 +69,7 @@ func (q *Queries) GetManagedSystem(ctx context.Context, id uuid.UUID) (ManagedSy
 }
 
 const getManagedSystemByName = `-- name: GetManagedSystemByName :one
-SELECT id, name, connector_url, connector_hash, connector_spec, created_at, updated_at FROM managed_system
+SELECT id, name, type, connector_url, connector_hash, connector_spec, created_at, updated_at FROM managed_system
 WHERE name = $1
 `
 
@@ -75,6 +79,7 @@ func (q *Queries) GetManagedSystemByName(ctx context.Context, name string) (Mana
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.Type,
 		&i.ConnectorUrl,
 		&i.ConnectorHash,
 		&i.ConnectorSpec,
@@ -85,7 +90,7 @@ func (q *Queries) GetManagedSystemByName(ctx context.Context, name string) (Mana
 }
 
 const listManagedSystems = `-- name: ListManagedSystems :many
-SELECT id, name, connector_url, connector_hash, connector_spec, created_at, updated_at FROM managed_system
+SELECT id, name, type, connector_url, connector_hash, connector_spec, created_at, updated_at FROM managed_system
 ORDER BY created_at DESC
 `
 
@@ -101,6 +106,7 @@ func (q *Queries) ListManagedSystems(ctx context.Context) ([]ManagedSystem, erro
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Type,
 			&i.ConnectorUrl,
 			&i.ConnectorHash,
 			&i.ConnectorSpec,
