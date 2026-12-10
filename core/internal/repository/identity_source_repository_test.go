@@ -27,6 +27,7 @@ func TestIdentityRepository_SaveSourceIdentity(t *testing.T) {
 	})
 
 	t.Run("the same person again keeps the identity and updates the source data", func(t *testing.T) {
+		require.NoError(t, repository.IdentityRepository.SaveSourceIdentity(t.Context(), tenantId, grace))
 		firstIdentityId, _ := getIdentitySource(t, tenantId, "4711")
 		leaver := grace
 		leaver.Status = domain.SourceIdentityInactive
@@ -50,6 +51,7 @@ func TestIdentityRepository_SaveSourceIdentity(t *testing.T) {
 	})
 
 	t.Run("a second person with the email of a linked identity is refused", func(t *testing.T) {
+		require.NoError(t, repository.IdentityRepository.SaveSourceIdentity(t.Context(), tenantId, grace))
 		rehire := grace
 		rehire.IdentityID = "5000"
 

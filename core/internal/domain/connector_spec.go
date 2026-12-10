@@ -156,7 +156,17 @@ func (c *ConnectorSpec) Validate() error {
 		validation.Field(&c.Identities, validation.Each()),
 	)
 
-	return errors.Join(structErr, c.validateOperationSections())
+	return errors.Join(structErr, c.validateOperationSections(), c.validateResourceNames())
+}
+
+// validateResourceNames rejects a resource name with a "/": the workflow engine joins step names with "/".
+func (c *ConnectorSpec) validateResourceNames() error {
+	var errs []error
+	for _, resource := range slices.Concat(slices.Collect(maps.Keys(c.Actions)), slices.Collect(maps.Keys(c.Entitlements)), slices.Collect(maps.Keys(c.Identities))) {
+		errs = append(errs, errorIf(strings.Contains(resource, "/"), fmt.Sprintf("resource %q has a /", resource)))
+	}
+
+	return errors.Join(errs...)
 }
 
 // validateOperationSections checks that a connector declares the operations of its type and no others.

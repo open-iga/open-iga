@@ -40,6 +40,7 @@ Use the open-iga connector SDK (`@open-iga/connector-sdk`) to build connectors. 
 - The sha256 of the downloaded module must match `connectorSha`. Send `connectorSha` as bare lowercase hex, without a `sha256:` prefix. Only the console removes that prefix for you.
 - A sink connector must declare account actions (`create`, `enable`, `disable`, `delete`, `read`; `list` is optional) and entitlements (`discover`, `grant`, `revoke`, `read`). It cannot declare identities.
 - A source connector must declare identities (`list`). It cannot declare account actions or entitlements.
+- A resource name cannot have a `/`. open-iga rejects the manifest, so the connector cannot be onboarded.
 - The connector gets its config only from environment variables of the open-iga server. A config name cannot be one of the variables of open-iga itself, for example `DATABASE_URL`.
 - A connector gets only the environment variables that its manifest declares in `config`.
 - A variable in the top-level `config` goes to all operations of the connector. A variable in the `config` of an operation goes only to that operation.

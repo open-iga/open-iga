@@ -37,7 +37,7 @@ Identity sync imports the people of the HR systems into open-iga. Drift detectio
 - Only one identity sync run runs at a time. Other runs wait in a queue.
 - An identity has at most one source person per source tenant.
 - open-iga skips a person without an email and logs a warning. Example: a new hire who has no email yet.
-- open-iga skips a person whose email belongs to another person of the same tenant, and logs a warning. Example: a rehire with a new record and the old email.
+- open-iga skips a new person whose email belongs to another person of the same tenant, and logs a warning. Example: a rehire with a new record and the old email.
 - A sync does not change the email of a linked identity.
 - A person who is gone from the source keeps their identity and link. The time open-iga last saw the person stays old.
 - open-iga does not write to the source system.
@@ -57,4 +57,4 @@ Identity sync imports the people of the HR systems into open-iga. Drift detectio
 | `400` on `setWorkflowSchedule` | The cron is not valid. | Use a cron with six fields, seconds first. |
 | `500` `workflow engine is not ready` | The workflow engine has not started yet, for example the database is not reachable. | Wait, then try again. Check the database. |
 | Step `failed` | The connector failed, it returned the same cursor two times, or it returned a status that is not `pending`, `active` or `inactive`. | Read the step `error`. Fix the connector or the system, then start a new run. |
-| Warning log `skipped a source person ...` | The person has no email, or another person of the tenant has the email. | Fix the record in the source system. The next run picks it up. |
+| Warning log `skipped a source person ...` | The person has no email, or the person is new and another person of the tenant has the email. | Fix the record in the source system. The next run picks it up. |
