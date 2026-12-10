@@ -102,6 +102,20 @@ func (mr *MockIdentityRepositoryMockRecorder) HasAdmin(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasAdmin", reflect.TypeOf((*MockIdentityRepository)(nil).HasAdmin), ctx)
 }
 
+// SaveSourceIdentity mocks base method.
+func (m *MockIdentityRepository) SaveSourceIdentity(ctx context.Context, tenantId uuid.UUID, person domain.SourceIdentity) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SaveSourceIdentity", ctx, tenantId, person)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SaveSourceIdentity indicates an expected call of SaveSourceIdentity.
+func (mr *MockIdentityRepositoryMockRecorder) SaveSourceIdentity(ctx, tenantId, person any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveSourceIdentity", reflect.TypeOf((*MockIdentityRepository)(nil).SaveSourceIdentity), ctx, tenantId, person)
+}
+
 // UpsertRoleByIdentityId mocks base method.
 func (m *MockIdentityRepository) UpsertRoleByIdentityId(ctx context.Context, identityId uuid.UUID, role string) (*domain.IdentityRole, error) {
 	m.ctrl.T.Helper()

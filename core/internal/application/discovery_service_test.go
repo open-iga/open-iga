@@ -25,7 +25,7 @@ func setupDiscoveryService(t *testing.T) (*DiscoveryService, discoveryMocks) {
 	return NewDiscoveryService(mocks.managedSystem, testutil.NewMockEntitlementCatalogRepository(ctrl)), mocks
 }
 
-func TestDiscoveryService_ListDiscoveryTargets(t *testing.T) {
+func TestDiscoveryService_ListTargets(t *testing.T) {
 	ctx := context.Background()
 	firstTenantId, secondTenantId, awsTenantId := uuid.New(), uuid.New(), uuid.New()
 
@@ -41,7 +41,7 @@ func TestDiscoveryService_ListDiscoveryTargets(t *testing.T) {
 		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return([]*domain.ManagedSystemTenant{buildTenant(firstTenantId, "realm-a"), buildTenant(secondTenantId, "realm-b")}, nil)
 		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-2").Return([]*domain.ManagedSystemTenant{buildTenant(awsTenantId, "production")}, nil)
 
-		targets, err := svc.ListDiscoveryTargets(ctx)
+		targets, err := svc.ListTargets(ctx, domain.EntitlementKind)
 
 		require.NoError(t, err)
 		assert.Equal(t, []domain.DiscoveryTarget{
@@ -53,11 +53,30 @@ func TestDiscoveryService_ListDiscoveryTargets(t *testing.T) {
 		}, targets)
 	})
 
+	t.Run("identity targets come only from the identity resources of source systems", func(t *testing.T) {
+		svc, mocks := setupDiscoveryService(t)
+		source := &domain.ManagedSystem{Id: "system-3", Name: "personio", ConnectorSpec: &domain.ConnectorSpec{
+			Identities: map[string]domain.IdentityOperations{"employee": {}},
+		}}
+		sink := &domain.ManagedSystem{Id: "system-2", Name: "aws", ConnectorSpec: &domain.ConnectorSpec{
+			Entitlements: map[string]domain.UserEntitlements{"iam-user": {}},
+		}}
+		mocks.managedSystem.EXPECT().ListManagedSystems(ctx).Return([]*domain.ManagedSystem{source, sink}, nil)
+		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-3").Return([]*domain.ManagedSystemTenant{buildTenant(firstTenantId, "acme")}, nil)
+
+		targets, err := svc.ListTargets(ctx, domain.IdentityKind)
+
+		require.NoError(t, err)
+		assert.Equal(t, []domain.DiscoveryTarget{
+			{SystemId: "system-3", SystemName: "personio", TenantId: firstTenantId, TenantName: "acme", Resource: "employee"},
+		}, targets)
+	})
+
 	t.Run("a system without a connector spec is skipped", func(t *testing.T) {
 		svc, mocks := setupDiscoveryService(t)
 		mocks.managedSystem.EXPECT().ListManagedSystems(ctx).Return([]*domain.ManagedSystem{{Id: "system-1", Name: "broken"}}, nil)
 
-		targets, err := svc.ListDiscoveryTargets(ctx)
+		targets, err := svc.ListTargets(ctx, domain.EntitlementKind)
 
 		require.NoError(t, err)
 		assert.Empty(t, targets)

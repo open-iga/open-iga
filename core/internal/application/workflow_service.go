@@ -68,18 +68,20 @@ func (w *WorkflowService) LaunchEngine(ctx context.Context) {
 	close(w.engineReady)
 	w.logger.Info("workflow engine launched")
 
-	w.keepSavingDefaultDiscoverySchedule(ctx)
+	for _, builtIn := range domain.ListBuiltInWorkflows() {
+		w.keepSavingDefaultSchedule(ctx, builtIn)
+	}
 }
 
-// keepSavingDefaultDiscoverySchedule tries again until the default is saved or the context ends.
-func (w *WorkflowService) keepSavingDefaultDiscoverySchedule(ctx context.Context) {
+// keepSavingDefaultSchedule tries again until the default is saved or the context ends.
+func (w *WorkflowService) keepSavingDefaultSchedule(ctx context.Context, builtIn domain.BuiltInWorkflow) {
 	for {
-		err := w.saveDefaultDiscoverySchedule(ctx)
+		err := w.saveDefaultSchedule(ctx, builtIn)
 		if err == nil {
 			return
 		}
 
-		w.logger.Error("failed to save the default discovery schedule", "err", err, "retryIn", w.engineLaunchRetryInterval)
+		w.logger.Error("failed to save the default schedule", "workflow", builtIn.Name, "err", err, "retryIn", w.engineLaunchRetryInterval)
 		select {
 		case <-ctx.Done():
 			return
@@ -88,31 +90,32 @@ func (w *WorkflowService) keepSavingDefaultDiscoverySchedule(ctx context.Context
 	}
 }
 
-// saveDefaultDiscoverySchedule gives discovery its default schedule when it has none, so an admin's change is never overwritten.
-func (w *WorkflowService) saveDefaultDiscoverySchedule(ctx context.Context) error {
-	_, err := w.workflowEngine.GetSchedule(ctx, domain.DiscoveryWorkflowName)
+// saveDefaultSchedule gives a built-in workflow its default schedule when it has none, so an admin's change is never overwritten.
+func (w *WorkflowService) saveDefaultSchedule(ctx context.Context, builtIn domain.BuiltInWorkflow) error {
+	_, err := w.workflowEngine.GetSchedule(ctx, builtIn.Name)
 	if err == nil {
 		return nil
 	}
 
 	if !errors.Is(err, domain.ErrScheduleNotFound) {
-		return fmt.Errorf("get discovery schedule: %w", err)
+		return fmt.Errorf("get %s schedule: %w", builtIn.Name, err)
 	}
 
-	if err := w.workflowEngine.SetSchedule(ctx, domain.DiscoveryWorkflowName, domain.WorkflowSchedule{Cron: domain.DefaultDiscoveryCron, Enabled: true}); err != nil {
-		return fmt.Errorf("set discovery schedule: %w", err)
+	if err := w.workflowEngine.SetSchedule(ctx, builtIn.Name, domain.WorkflowSchedule{Cron: builtIn.DefaultCron, Enabled: true}); err != nil {
+		return fmt.Errorf("set %s schedule: %w", builtIn.Name, err)
 	}
 
 	return nil
 }
 
-// startScheduledWorkflow is what the engine calls on a schedule tick. Only discovery has a schedule so far.
+// startScheduledWorkflow is what the engine calls on a schedule tick. Only the built-in workflows have a schedule.
 func (w *WorkflowService) startScheduledWorkflow(ctx context.Context, workflowName string) error {
-	if workflowName != domain.DiscoveryWorkflowName {
+	builtIn, ok := domain.GetBuiltInWorkflow(workflowName)
+	if !ok {
 		return fmt.Errorf("%w: workflow %q has no schedule", domain.ErrInvalidWorkflow, workflowName)
 	}
 
-	_, err := w.startDiscovery(ctx)
+	_, err := w.startBuiltInWorkflow(ctx, builtIn)
 
 	return err
 }
@@ -127,8 +130,8 @@ func (w *WorkflowService) isEngineReady() error {
 }
 
 func (w *WorkflowService) CreateWorkflow(ctx context.Context, definition domain.WorkflowDefinition) error {
-	if definition.Name == domain.DiscoveryWorkflowName {
-		return fmt.Errorf("create workflow: %w: the name %q is taken by the built-in discovery workflow", domain.ErrInvalidWorkflow, definition.Name)
+	if _, ok := domain.GetBuiltInWorkflow(definition.Name); ok {
+		return fmt.Errorf("create workflow: %w: the name %q is taken by a built-in workflow", domain.ErrInvalidWorkflow, definition.Name)
 	}
 
 	if err := definition.Validate(); err != nil {
@@ -165,8 +168,8 @@ func (w *WorkflowService) CreateWorkflow(ctx context.Context, definition domain.
 }
 
 func (w *WorkflowService) GetWorkflow(ctx context.Context, name string) (domain.WorkflowDefinition, error) {
-	if name == domain.DiscoveryWorkflowName {
-		return domain.WorkflowDefinition{Name: name, Type: domain.WorkflowTypeDiscovery, Steps: []domain.WorkflowStep{}}, nil
+	if builtIn, ok := domain.GetBuiltInWorkflow(name); ok {
+		return domain.WorkflowDefinition{Name: name, Type: builtIn.Type, Steps: []domain.WorkflowStep{}}, nil
 	}
 
 	definition, err := w.workflowRepository.GetWorkflow(ctx, name)
@@ -178,7 +181,7 @@ func (w *WorkflowService) GetWorkflow(ctx context.Context, name string) (domain.
 }
 
 func (w *WorkflowService) GetWorkflowSchedule(ctx context.Context, name string) (*domain.WorkflowSchedule, error) {
-	if name != domain.DiscoveryWorkflowName {
+	if _, ok := domain.GetBuiltInWorkflow(name); !ok {
 		return nil, nil
 	}
 
@@ -199,7 +202,7 @@ func (w *WorkflowService) GetWorkflowSchedule(ctx context.Context, name string) 
 }
 
 func (w *WorkflowService) SetWorkflowSchedule(ctx context.Context, name string, schedule domain.WorkflowSchedule) error {
-	if name != domain.DiscoveryWorkflowName {
+	if _, ok := domain.GetBuiltInWorkflow(name); !ok {
 		return fmt.Errorf("%w: workflow %q has no schedule", domain.ErrInvalidWorkflow, name)
 	}
 
@@ -215,8 +218,8 @@ func (w *WorkflowService) SetWorkflowSchedule(ctx context.Context, name string, 
 }
 
 func (w *WorkflowService) StartWorkflow(ctx context.Context, name string, identityId uuid.UUID) (string, error) {
-	if name == domain.DiscoveryWorkflowName {
-		return w.startDiscovery(ctx)
+	if builtIn, ok := domain.GetBuiltInWorkflow(name); ok {
+		return w.startBuiltInWorkflow(ctx, builtIn)
 	}
 
 	if err := w.isEngineReady(); err != nil {
@@ -240,43 +243,44 @@ func (w *WorkflowService) StartWorkflow(ctx context.Context, name string, identi
 	return runId, nil
 }
 
-func (w *WorkflowService) startDiscovery(ctx context.Context) (string, error) {
+// startBuiltInWorkflow starts a run with one step per target; it starts nothing when there is no target.
+func (w *WorkflowService) startBuiltInWorkflow(ctx context.Context, builtIn domain.BuiltInWorkflow) (string, error) {
 	if err := w.isEngineReady(); err != nil {
-		return "", fmt.Errorf("start discovery: %w", err)
+		return "", fmt.Errorf("start %s: %w", builtIn.Name, err)
 	}
 
-	targets, err := w.discoveryService.ListDiscoveryTargets(ctx)
+	targets, err := w.discoveryService.ListTargets(ctx, builtIn.Kind)
 	if err != nil {
-		return "", fmt.Errorf("start discovery: %w", err)
+		return "", fmt.Errorf("start %s: %w", builtIn.Name, err)
 	}
 
 	if len(targets) == 0 {
 		return "", nil
 	}
 
-	definition := buildDiscoveryDefinition(targets)
+	definition := buildBuiltInDefinition(builtIn, targets)
 	runId := uuid.NewString()
 	if err := w.workflowEngine.Start(ctx, runId, domain.WorkflowRun{Definition: definition, IdentityId: uuid.Nil}); err != nil {
-		return "", fmt.Errorf("start discovery: %w", err)
+		return "", fmt.Errorf("start %s: %w", builtIn.Name, err)
 	}
 
 	return runId, nil
 }
 
-// buildDiscoveryDefinition makes one step per target; the steps depend on none, so they start together.
-func buildDiscoveryDefinition(targets []domain.DiscoveryTarget) domain.WorkflowDefinition {
-	definition := domain.WorkflowDefinition{Name: domain.DiscoveryWorkflowName, Type: domain.WorkflowTypeDiscovery, Steps: make([]domain.WorkflowStep, 0, len(targets))}
+// buildBuiltInDefinition makes one step per target; the steps depend on none, so they start together.
+func buildBuiltInDefinition(builtIn domain.BuiltInWorkflow, targets []domain.DiscoveryTarget) domain.WorkflowDefinition {
+	definition := domain.WorkflowDefinition{Name: builtIn.Name, Type: builtIn.Type, Steps: make([]domain.WorkflowStep, 0, len(targets))}
 	for _, target := range targets {
-		operation := domain.WorkflowOperation{System: target.SystemName, Resource: target.Resource, Kind: domain.EntitlementKind, Action: "", Tenant: target.TenantName, Entitlement: uuid.Nil}
-		definition.Steps = append(definition.Steps, domain.WorkflowStep{Name: buildDiscoveryStepName(target), Operation: operation, After: nil, Gate: false})
+		operation := domain.WorkflowOperation{System: target.SystemName, Resource: target.Resource, Kind: builtIn.Kind, Action: "", Tenant: target.TenantName, Entitlement: uuid.Nil}
+		definition.Steps = append(definition.Steps, domain.WorkflowStep{Name: buildTargetStepName(target), Operation: operation, After: nil, Gate: false})
 	}
 	definition.SetActions()
 
 	return definition
 }
 
-// buildDiscoveryStepName is unique per target, as it is made of ids and the resource.
-func buildDiscoveryStepName(target domain.DiscoveryTarget) string {
+// buildTargetStepName is unique per target, as it is made of ids and the resource.
+func buildTargetStepName(target domain.DiscoveryTarget) string {
 	return fmt.Sprintf("%s-%s-%s", target.SystemId, target.TenantId, target.Resource)
 }
 

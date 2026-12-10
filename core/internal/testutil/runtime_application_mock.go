@@ -462,19 +462,19 @@ func (m *MockDiscoveryService) EXPECT() *MockDiscoveryServiceMockRecorder {
 	return m.recorder
 }
 
-// ListDiscoveryTargets mocks base method.
-func (m *MockDiscoveryService) ListDiscoveryTargets(ctx context.Context) ([]domain.DiscoveryTarget, error) {
+// ListTargets mocks base method.
+func (m *MockDiscoveryService) ListTargets(ctx context.Context, kind domain.ConnectorKind) ([]domain.DiscoveryTarget, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListDiscoveryTargets", ctx)
+	ret := m.ctrl.Call(m, "ListTargets", ctx, kind)
 	ret0, _ := ret[0].([]domain.DiscoveryTarget)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// ListDiscoveryTargets indicates an expected call of ListDiscoveryTargets.
-func (mr *MockDiscoveryServiceMockRecorder) ListDiscoveryTargets(ctx any) *gomock.Call {
+// ListTargets indicates an expected call of ListTargets.
+func (mr *MockDiscoveryServiceMockRecorder) ListTargets(ctx, kind any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDiscoveryTargets", reflect.TypeOf((*MockDiscoveryService)(nil).ListDiscoveryTargets), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTargets", reflect.TypeOf((*MockDiscoveryService)(nil).ListTargets), ctx, kind)
 }
 
 // SearchEntitlements mocks base method.

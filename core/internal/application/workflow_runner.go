@@ -49,13 +49,14 @@ func (w *WorkflowService) ExecuteConnectorOperation(ctx context.Context, step do
 }
 
 // saveResult saves what the operation returned and gives the next cursor, empty when there is none.
-// TODO: save the results of the other operations too, once a workflow needs them.
 func (w *WorkflowService) saveResult(ctx context.Context, ref domain.OperationRef, operation domain.WorkflowOperation, output domain.ConnectorOutput) (string, error) {
 	switch {
 	case operation.Kind == domain.AccountActionKind && operation.Action == "create":
 		return "", w.saveCreatedAccount(ctx, ref, output)
 	case operation.Kind == domain.EntitlementKind && operation.Action == "discover":
 		return w.saveDiscoveredEntitlements(ctx, ref, operation, output)
+	case operation.Kind == domain.IdentityKind && operation.Action == "list":
+		return w.saveSourceIdentities(ctx, ref, operation, output)
 	default:
 		return "", nil
 	}
@@ -85,6 +86,36 @@ func (w *WorkflowService) saveDiscoveredEntitlements(ctx context.Context, ref do
 	for _, discovered := range page.Entitlements {
 		if _, err := w.entitlementCatalogRepository.UpsertEntitlementCatalog(ctx, ref.TenantId, operation.Resource, discovered); err != nil {
 			return "", fmt.Errorf("save entitlement: %w", err)
+		}
+	}
+
+	return page.NextCursor, nil
+}
+
+// saveSourceIdentities saves one page of people of a source tenant. A person without an email, or with the email of
+// another person of the tenant, is skipped and logged, so one wrong record does not stop the sync.
+func (w *WorkflowService) saveSourceIdentities(ctx context.Context, ref domain.OperationRef, operation domain.WorkflowOperation, output domain.ConnectorOutput) (string, error) {
+	page, ok := output.(domain.IdentityListOutput)
+	if !ok {
+		return "", fmt.Errorf("unexpected output %T", output)
+	}
+
+	for _, person := range page.Identities {
+		if person.Email == "" {
+			w.logger.Warn("skipped a source person without an email", "system", operation.System, "tenant", ref.TenantId, "person", person.IdentityID)
+
+			continue
+		}
+
+		err := w.identityRepository.SaveSourceIdentity(ctx, ref.TenantId, person)
+		if errors.Is(err, domain.ErrIdentityLinkedToOtherSourcePerson) {
+			w.logger.Warn("skipped a source person whose email another person has", "system", operation.System, "tenant", ref.TenantId, "person", person.IdentityID, "err", err)
+
+			continue
+		}
+
+		if err != nil {
+			return "", fmt.Errorf("save source person: %w", err)
 		}
 	}
 
