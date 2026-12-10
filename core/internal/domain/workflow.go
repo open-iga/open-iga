@@ -90,6 +90,8 @@ var workflowTypes = map[WorkflowType]WorkflowTypeSpec{
 		NeedsIdentity: true,
 		AllowsGates:   true,
 		Queue:         nil,
+		BuiltInKind:   "",
+		DefaultCron:   "",
 	},
 	WorkflowTypeDiscovery: {
 		Actions:       map[ConnectorKind]string{EntitlementKind: "discover"},
