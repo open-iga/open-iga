@@ -32,6 +32,25 @@ func (q *Queries) GetIdentityById(ctx context.Context, id uuid.UUID) (Identity, 
 	return i, err
 }
 
+const updateIdentityName = `-- name: UpdateIdentityName :exec
+UPDATE identity
+SET first_name = $2,
+    last_name  = $3,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1
+`
+
+type UpdateIdentityNameParams struct {
+	ID        uuid.UUID
+	FirstName pgtype.Text
+	LastName  pgtype.Text
+}
+
+func (q *Queries) UpdateIdentityName(ctx context.Context, arg UpdateIdentityNameParams) error {
+	_, err := q.db.Exec(ctx, updateIdentityName, arg.ID, arg.FirstName, arg.LastName)
+	return err
+}
+
 const upsertIdentity = `-- name: UpsertIdentity :one
 INSERT INTO identity (first_name, last_name, type, email)
 VALUES ($1, $2, $3, $4)

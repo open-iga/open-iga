@@ -16,14 +16,48 @@ var ErrInvalidWorkflow = errors.New("invalid workflow")
 type WorkflowType string
 
 const (
-	WorkflowTypeOnboarding WorkflowType = "onboarding"
-	WorkflowTypeDiscovery  WorkflowType = "discovery"
+	WorkflowTypeOnboarding   WorkflowType = "onboarding"
+	WorkflowTypeDiscovery    WorkflowType = "discovery"
+	WorkflowTypeIdentitySync WorkflowType = "identity-sync"
 
-	// DiscoveryWorkflowName is the name of the one built-in discovery workflow; its steps are built from the managed systems at each run.
+	// DiscoveryWorkflowName is the built-in workflow that reads the entitlements of the sink systems into the catalog.
 	DiscoveryWorkflowName = "discovery"
-	// DefaultDiscoveryCron is every day at midnight UTC; a cron has a seconds field first.
-	DefaultDiscoveryCron = "0 0 0 * * *"
+	// IdentitySyncWorkflowName is the built-in workflow that reads the people of the source systems into the identities.
+	IdentitySyncWorkflowName = "identity-sync"
+	// defaultBuiltInCron is every day at midnight UTC; a cron has a seconds field first.
+	defaultBuiltInCron = "0 0 0 * * *"
 )
+
+// BuiltInWorkflow is a workflow the core owns. Its steps are built from the managed systems at each run: one step per
+// resource of Kind, per tenant. It runs on a schedule, and an admin can start it.
+type BuiltInWorkflow struct {
+	Name        string
+	Type        WorkflowType
+	Kind        ConnectorKind
+	DefaultCron string
+}
+
+var builtInWorkflows = []BuiltInWorkflow{
+	{Name: DiscoveryWorkflowName, Type: WorkflowTypeDiscovery, Kind: EntitlementKind, DefaultCron: defaultBuiltInCron},
+	{Name: IdentitySyncWorkflowName, Type: WorkflowTypeIdentitySync, Kind: IdentityKind, DefaultCron: defaultBuiltInCron},
+}
+
+// GetBuiltInWorkflow is false when no built-in workflow has the name.
+func GetBuiltInWorkflow(name string) (BuiltInWorkflow, bool) {
+	index := slices.IndexFunc(builtInWorkflows, func(builtIn BuiltInWorkflow) bool { return builtIn.Name == name })
+	if index < 0 {
+		var notFound BuiltInWorkflow
+
+		return notFound, false
+	}
+
+	return builtInWorkflows[index], true
+}
+
+// ListBuiltInWorkflows returns a copy, so callers cannot change the built-in workflows.
+func ListBuiltInWorkflows() []BuiltInWorkflow {
+	return slices.Clone(builtInWorkflows)
+}
 
 // WorkflowQueue limits how many runs of a type run at the same time; the other runs wait.
 type WorkflowQueue struct {
@@ -51,6 +85,12 @@ var workflowTypes = map[WorkflowType]WorkflowTypeSpec{
 	},
 	WorkflowTypeDiscovery: {
 		Actions:       map[ConnectorKind]string{EntitlementKind: "discover"},
+		NeedsIdentity: false,
+		AllowsGates:   false,
+		Queue:         &WorkflowQueue{Concurrency: 1},
+	},
+	WorkflowTypeIdentitySync: {
+		Actions:       map[ConnectorKind]string{IdentityKind: "list"},
 		NeedsIdentity: false,
 		AllowsGates:   false,
 		Queue:         &WorkflowQueue{Concurrency: 1},

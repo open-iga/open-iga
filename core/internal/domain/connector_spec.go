@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -203,6 +204,20 @@ func (c *ConnectorSpec) SupportsResource(kind ConnectorKind, resource string) bo
 	}
 
 	return false
+}
+
+// ListResources returns the resources that have operations of the kind, sorted so the same spec gives the same list.
+func (c *ConnectorSpec) ListResources(kind ConnectorKind) []string {
+	switch kind {
+	case AccountActionKind:
+		return slices.Sorted(maps.Keys(c.Actions))
+	case EntitlementKind:
+		return slices.Sorted(maps.Keys(c.Entitlements))
+	case IdentityKind:
+		return slices.Sorted(maps.Keys(c.Identities))
+	}
+
+	return nil
 }
 
 // SupportsAction is true when the connector declares the action on the resource; some actions are optional (e.g. list).
