@@ -79,10 +79,10 @@ func (h *Handler) StartWorkflow(ctx context.Context, request generated.StartWork
 	return generated.StartWorkflow201JSONResponse{Id: runId}, nil
 }
 
-// parseRunIdentity reads the identity of a run. Discovery is about no identity, so it needs none.
+// parseRunIdentity reads the identity of a run. A built-in workflow is about no identity, so it needs none.
 func parseRunIdentity(workflowName string, body *generated.StartWorkflowJSONRequestBody) (uuid.UUID, error) {
 	if body == nil || body.IdentityId == nil || *body.IdentityId == "" {
-		if workflowName == domain.DiscoveryWorkflowName {
+		if _, ok := domain.GetBuiltInWorkflow(workflowName); ok {
 			return uuid.Nil, nil
 		}
 

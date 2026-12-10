@@ -32,7 +32,11 @@ type (
 	}
 )
 
-var ErrNoIdentityFound = errors.New("no identity found")
+var (
+	ErrNoIdentityFound = errors.New("no identity found")
+	// ErrIdentityLinkedToOtherSourcePerson is when two people of one source tenant have the same email, e.g. a rehire with a new record.
+	ErrIdentityLinkedToOtherSourcePerson = errors.New("the identity is linked to another person of this source tenant")
+)
 
 const (
 	sessionValidity     = 10 * time.Hour

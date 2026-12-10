@@ -3,8 +3,6 @@ package application
 import (
 	"context"
 	"fmt"
-	"maps"
-	"slices"
 
 	"github.com/google/uuid"
 	"github.com/open-iga/core/internal/contract"
@@ -37,11 +35,11 @@ func NewDiscoveryService(managedSystemRepository contract.ManagedSystemRepositor
 	return &DiscoveryService{managedSystemRepository: managedSystemRepository, entitlementCatalogRepository: entitlementCatalogRepository}
 }
 
-// ListDiscoveryTargets lists every entitlement resource of every managed system, once per tenant.
-func (d *DiscoveryService) ListDiscoveryTargets(ctx context.Context) ([]domain.DiscoveryTarget, error) {
+// ListTargets lists every resource of the kind of every managed system, once per tenant.
+func (d *DiscoveryService) ListTargets(ctx context.Context, kind domain.ConnectorKind) ([]domain.DiscoveryTarget, error) {
 	managedSystems, err := d.managedSystemRepository.ListManagedSystems(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list discovery targets: %w", err)
+		return nil, fmt.Errorf("list targets: %w", err)
 	}
 
 	var targets []domain.DiscoveryTarget
@@ -50,13 +48,17 @@ func (d *DiscoveryService) ListDiscoveryTargets(ctx context.Context) ([]domain.D
 			continue
 		}
 
-		tenants, err := d.listDiscoveryTenants(ctx, managedSystem.Id)
-		if err != nil {
-			return nil, fmt.Errorf("list discovery targets: %w", err)
+		resources := managedSystem.ConnectorSpec.ListResources(kind)
+		if len(resources) == 0 {
+			continue
 		}
 
-		// Sorted, so the same systems give the same list on every run.
-		for _, resource := range slices.Sorted(maps.Keys(managedSystem.ConnectorSpec.Entitlements)) {
+		tenants, err := d.listDiscoveryTenants(ctx, managedSystem.Id)
+		if err != nil {
+			return nil, fmt.Errorf("list targets: %w", err)
+		}
+
+		for _, resource := range resources {
 			for _, tenant := range tenants {
 				targets = append(targets, domain.DiscoveryTarget{SystemId: managedSystem.Id, SystemName: managedSystem.Name, TenantId: tenant.id, TenantName: tenant.name, Resource: resource})
 			}

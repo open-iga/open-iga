@@ -87,6 +87,26 @@ func TestWorkflowTypes_OnboardingHasNoQueueAndDiscoveryHasOne(t *testing.T) {
 
 	assert.NotContains(t, queues, WorkflowTypeOnboarding)
 	assert.Equal(t, WorkflowQueue{Concurrency: 1}, queues[WorkflowTypeDiscovery])
+	assert.Equal(t, WorkflowQueue{Concurrency: 1}, queues[WorkflowTypeIdentitySync])
+}
+
+func TestBuiltInWorkflows(t *testing.T) {
+	builtIns := ListBuiltInWorkflows()
+	assert.Equal(t, []BuiltInWorkflow{
+		{Name: DiscoveryWorkflowName, Type: WorkflowTypeDiscovery, Kind: EntitlementKind, DefaultCron: defaultBuiltInCron},
+		{Name: IdentitySyncWorkflowName, Type: WorkflowTypeIdentitySync, Kind: IdentityKind, DefaultCron: defaultBuiltInCron},
+	}, builtIns)
+
+	for _, builtIn := range builtIns {
+		got, ok := GetBuiltInWorkflow(builtIn.Name)
+		assert.True(t, ok)
+		assert.Equal(t, builtIn, got)
+		assert.Contains(t, workflowTypes[builtIn.Type].Actions, builtIn.Kind)
+		assert.NotEmpty(t, builtIn.DefaultCron)
+	}
+
+	_, ok := GetBuiltInWorkflow("onboarding")
+	assert.False(t, ok)
 }
 
 func TestDiscoveryWorkflowValidate(t *testing.T) {

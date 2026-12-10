@@ -53,6 +53,13 @@ func TestNewConnectorSpec_RejectsUnknownType(t *testing.T) {
 	}
 }
 
+func TestNewConnectorSpec_RejectsResourceWithSlash(t *testing.T) {
+	manifest := strings.Replace(sourceManifest, `"employee": {`, `"employee/person": {`, 1)
+
+	_, err := NewConnectorSpec([]byte(manifest))
+	assert.ErrorContains(t, err, `resource "employee/person" has a /`)
+}
+
 func TestNewConnectorSpec_AcceptsSourceConnectorWithoutSinkSections(t *testing.T) {
 	manifest := strings.Replace(sourceManifest, `"actions": {},
 	"entitlements": {},`, ``, 1)

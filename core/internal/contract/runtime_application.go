@@ -48,10 +48,10 @@ type WorkflowService interface {
 	GetRun(ctx context.Context, workflowName string, runId string) (domain.WorkflowRunState, error)
 }
 
-// DiscoveryService finds the entitlements of the managed systems and saves them in the catalog.
+// DiscoveryService lists managed-system targets for built-in workflows and searches the entitlement catalog.
 type DiscoveryService interface {
-	// ListDiscoveryTargets lists every entitlement resource of every managed system, once per tenant.
-	ListDiscoveryTargets(ctx context.Context) ([]domain.DiscoveryTarget, error)
+	// ListTargets lists every resource of the kind of every managed system, once per tenant.
+	ListTargets(ctx context.Context, kind domain.ConnectorKind) ([]domain.DiscoveryTarget, error)
 	// SearchEntitlements returns one page of the catalog and the number of entitlements that match in all.
 	SearchEntitlements(ctx context.Context, search domain.EntitlementSearch) (entitlements []*domain.EntitlementCatalog, total int64, err error)
 }

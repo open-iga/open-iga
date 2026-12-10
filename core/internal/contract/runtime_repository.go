@@ -13,6 +13,9 @@ type IdentityRepository interface {
 	UpsertRoleByIdentityId(ctx context.Context, identityId uuid.UUID, role string) (*domain.IdentityRole, error)
 	HasAdmin(ctx context.Context) (bool, error)
 	GetIdentityById(ctx context.Context, identityId uuid.UUID) (*domain.Identity, error)
+	// SaveSourceIdentity saves a person of a source tenant and links it to an identity; repeating it only refreshes the rows.
+	// It returns domain.ErrIdentityLinkedToOtherSourcePerson when a new person has the email of another person of the tenant.
+	SaveSourceIdentity(ctx context.Context, tenantId uuid.UUID, person domain.SourceIdentity) error
 }
 
 type SessionRepository interface {

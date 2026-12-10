@@ -45,6 +45,31 @@ func TestWorkflowService_ExecuteConnectorOperation(t *testing.T) {
 		require.NoError(t, svc.ExecuteConnectorOperation(ctx, buildDiscoverStep("discover-aws"), uuid.Nil))
 	})
 
+	t.Run("identity list saves every person of every page, skipping people without an email or with a taken email", func(t *testing.T) {
+		svc, mocks := setupWorkflowService(t)
+		personio := &domain.ManagedSystem{Id: "system-1", Name: "personio", ConnectorSpec: &domain.ConnectorSpec{
+			Identities: map[string]domain.IdentityOperations{"employee": {List: &domain.Operation{}}},
+		}}
+		mocks.managedSystem.EXPECT().GetManagedSystemByName(ctx, "personio").Return(personio, nil)
+		mocks.managedSystem.EXPECT().ListManagedSystemTenants(ctx, "system-1").Return([]*domain.ManagedSystemTenant{buildTenant(tenantId, "acme")}, nil)
+		grace := domain.SourceIdentity{IdentityID: "4711", Status: domain.SourceIdentityActive, Email: "grace@acme.com"}
+		newHire := domain.SourceIdentity{IdentityID: "4712", Status: domain.SourceIdentityPending}
+		rehire := domain.SourceIdentity{IdentityID: "4713", Status: domain.SourceIdentityActive, Email: "grace@acme.com"}
+		alan := domain.SourceIdentity{IdentityID: "4714", Status: domain.SourceIdentityInactive, Email: "alan@acme.com"}
+		mocks.connectorService.EXPECT().
+			Execute(ctx, "personio", "employee", domain.IdentityKind, "list", domain.OperationRef{TenantId: tenantId, Cursor: ""}).
+			Return(domain.IdentityListOutput{Identities: []domain.SourceIdentity{grace, newHire, rehire}, NextCursor: "p2"}, nil)
+		mocks.connectorService.EXPECT().
+			Execute(ctx, "personio", "employee", domain.IdentityKind, "list", domain.OperationRef{TenantId: tenantId, Cursor: "p2"}).
+			Return(domain.IdentityListOutput{Identities: []domain.SourceIdentity{alan}}, nil)
+		mocks.identity.EXPECT().SaveSourceIdentity(ctx, tenantId, grace).Return(nil)
+		mocks.identity.EXPECT().SaveSourceIdentity(ctx, tenantId, rehire).Return(domain.ErrIdentityLinkedToOtherSourcePerson)
+		mocks.identity.EXPECT().SaveSourceIdentity(ctx, tenantId, alan).Return(nil)
+
+		step := domain.WorkflowStep{Name: "sync-personio", Operation: domain.WorkflowOperation{System: "personio", Resource: "employee", Kind: domain.IdentityKind, Action: "list"}}
+		require.NoError(t, svc.ExecuteConnectorOperation(ctx, step, uuid.Nil))
+	})
+
 	t.Run("discover stops when the connector repeats a cursor", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		mocks.managedSystem.EXPECT().GetManagedSystemByName(ctx, "aws").Return(buildAwsSystem(), nil)

@@ -238,7 +238,7 @@ func TestWorkflowService_StartDiscovery(t *testing.T) {
 
 	t.Run("starts one discovery step per target", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
-		mocks.discovery.EXPECT().ListDiscoveryTargets(ctx).Return([]domain.DiscoveryTarget{
+		mocks.discovery.EXPECT().ListTargets(ctx, domain.EntitlementKind).Return([]domain.DiscoveryTarget{
 			{SystemId: "system-1", SystemName: "keycloak", TenantId: tenantId, TenantName: "realm-a", Resource: "role"},
 			{SystemId: "system-2", SystemName: "aws", TenantId: awsTenantId, TenantName: "production", Resource: "iam-user"},
 		}, nil)
@@ -256,9 +256,27 @@ func TestWorkflowService_StartDiscovery(t *testing.T) {
 		assert.NotEmpty(t, runId)
 	})
 
+	t.Run("identity-sync starts one list step per source target", func(t *testing.T) {
+		svc, mocks := setupWorkflowService(t)
+		mocks.discovery.EXPECT().ListTargets(ctx, domain.IdentityKind).Return([]domain.DiscoveryTarget{
+			{SystemId: "system-3", SystemName: "personio", TenantId: tenantId, TenantName: "acme", Resource: "employee"},
+		}, nil)
+		mocks.engine.EXPECT().Start(ctx, gomock.Any(), domain.WorkflowRun{
+			Definition: domain.WorkflowDefinition{Name: "identity-sync", Type: domain.WorkflowTypeIdentitySync, Steps: []domain.WorkflowStep{
+				{Name: "system-3-" + tenantId.String() + "-employee", Operation: domain.WorkflowOperation{System: "personio", Resource: "employee", Kind: domain.IdentityKind, Action: "list", Tenant: "acme"}},
+			}},
+			IdentityId: uuid.Nil,
+		}).Return(nil)
+
+		runId, err := svc.StartWorkflow(ctx, "identity-sync", uuid.Nil)
+
+		require.NoError(t, err)
+		assert.NotEmpty(t, runId)
+	})
+
 	t.Run("starts nothing when there is no target", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
-		mocks.discovery.EXPECT().ListDiscoveryTargets(ctx).Return(nil, nil)
+		mocks.discovery.EXPECT().ListTargets(ctx, domain.EntitlementKind).Return(nil, nil)
 
 		runId, err := svc.StartWorkflow(ctx, "discovery", uuid.Nil)
 
@@ -286,7 +304,7 @@ func TestWorkflowService_LaunchEngine(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		svc.engineReady = make(chan struct{}) // the helper opens it; here the engine has not launched
 		mocks.engine.EXPECT().Launch(ctx, gomock.Any(), domain.QueuedWorkflowTypes(), gomock.Any()).Return(nil)
-		mocks.engine.EXPECT().GetSchedule(ctx, domain.DiscoveryWorkflowName).Return(domain.WorkflowSchedule{}, nil)
+		mocks.engine.EXPECT().GetSchedule(ctx, gomock.Any()).Return(domain.WorkflowSchedule{}, nil).Times(2)
 
 		_, err := svc.StartWorkflow(ctx, "onboarding", uuid.Nil)
 		assert.ErrorIs(t, err, domain.ErrWorkflowEngineNotReady)
@@ -304,19 +322,21 @@ func TestWorkflowService_LaunchEngine(t *testing.T) {
 		gomock.InOrder(
 			mocks.engine.EXPECT().Launch(ctx, gomock.Any(), domain.QueuedWorkflowTypes(), gomock.Any()).Return(errors.New("database down")),
 			mocks.engine.EXPECT().Launch(ctx, gomock.Any(), domain.QueuedWorkflowTypes(), gomock.Any()).Return(nil),
-			mocks.engine.EXPECT().GetSchedule(ctx, domain.DiscoveryWorkflowName).Return(domain.WorkflowSchedule{}, nil),
+			mocks.engine.EXPECT().GetSchedule(ctx, gomock.Any()).Return(domain.WorkflowSchedule{}, nil).Times(2),
 		)
 
 		svc.LaunchEngine(ctx)
 		assert.NoError(t, svc.isEngineReady())
 	})
 
-	t.Run("discovery gets a midnight UTC schedule when it has none", func(t *testing.T) {
+	t.Run("each built-in workflow gets a midnight UTC schedule when it has none", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		svc.engineReady = make(chan struct{})
 		mocks.engine.EXPECT().Launch(ctx, gomock.Any(), domain.QueuedWorkflowTypes(), gomock.Any()).Return(nil)
-		mocks.engine.EXPECT().GetSchedule(ctx, domain.DiscoveryWorkflowName).Return(domain.WorkflowSchedule{}, domain.ErrScheduleNotFound)
-		mocks.engine.EXPECT().SetSchedule(ctx, domain.DiscoveryWorkflowName, domain.WorkflowSchedule{Cron: "0 0 0 * * *", Enabled: true}).Return(nil)
+		for _, name := range []string{domain.DiscoveryWorkflowName, domain.IdentitySyncWorkflowName} {
+			mocks.engine.EXPECT().GetSchedule(ctx, name).Return(domain.WorkflowSchedule{}, domain.ErrScheduleNotFound)
+			mocks.engine.EXPECT().SetSchedule(ctx, name, domain.WorkflowSchedule{Cron: "0 0 0 * * *", Enabled: true}).Return(nil)
+		}
 
 		svc.LaunchEngine(ctx)
 	})
@@ -329,7 +349,8 @@ func TestWorkflowService_LaunchEngine(t *testing.T) {
 		gomock.InOrder(
 			mocks.engine.EXPECT().GetSchedule(ctx, domain.DiscoveryWorkflowName).Return(domain.WorkflowSchedule{}, errors.New("database down")),
 			mocks.engine.EXPECT().GetSchedule(ctx, domain.DiscoveryWorkflowName).Return(domain.WorkflowSchedule{}, domain.ErrScheduleNotFound),
-			mocks.engine.EXPECT().SetSchedule(ctx, domain.DiscoveryWorkflowName, domain.WorkflowSchedule{Cron: domain.DefaultDiscoveryCron, Enabled: true}).Return(nil),
+			mocks.engine.EXPECT().SetSchedule(ctx, domain.DiscoveryWorkflowName, domain.WorkflowSchedule{Cron: "0 0 0 * * *", Enabled: true}).Return(nil),
+			mocks.engine.EXPECT().GetSchedule(ctx, domain.IdentitySyncWorkflowName).Return(domain.WorkflowSchedule{}, nil),
 		)
 
 		svc.LaunchEngine(ctx)
@@ -339,7 +360,7 @@ func TestWorkflowService_LaunchEngine(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		svc.engineReady = make(chan struct{})
 		mocks.engine.EXPECT().Launch(ctx, gomock.Any(), domain.QueuedWorkflowTypes(), gomock.Any()).Return(nil)
-		mocks.engine.EXPECT().GetSchedule(ctx, domain.DiscoveryWorkflowName).Return(domain.WorkflowSchedule{Cron: "0 0 6 * * *", Enabled: false}, nil)
+		mocks.engine.EXPECT().GetSchedule(ctx, gomock.Any()).Return(domain.WorkflowSchedule{Cron: "0 0 6 * * *", Enabled: false}, nil).Times(2)
 
 		svc.LaunchEngine(ctx)
 	})
@@ -378,11 +399,13 @@ func TestWorkflowService_DiscoverySchedule(t *testing.T) {
 		assert.Nil(t, saved)
 	})
 
-	t.Run("a workflow cannot take the name of discovery", func(t *testing.T) {
+	t.Run("a workflow cannot take the name of a built-in workflow", func(t *testing.T) {
 		svc, _ := setupWorkflowService(t)
 
-		err := svc.CreateWorkflow(ctx, domain.WorkflowDefinition{Name: "discovery", Type: domain.WorkflowTypeOnboarding, Steps: []domain.WorkflowStep{buildCreateStep("create-aws")}})
-		assert.ErrorIs(t, err, domain.ErrInvalidWorkflow)
+		for _, name := range []string{"discovery", "identity-sync"} {
+			err := svc.CreateWorkflow(ctx, domain.WorkflowDefinition{Name: name, Type: domain.WorkflowTypeOnboarding, Steps: []domain.WorkflowStep{buildCreateStep("create-aws")}})
+			assert.ErrorIs(t, err, domain.ErrInvalidWorkflow)
+		}
 	})
 
 	t.Run("another workflow has no schedule", func(t *testing.T) {

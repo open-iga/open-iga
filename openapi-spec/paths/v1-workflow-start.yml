@@ -1,7 +1,7 @@
 post:
     operationId: startWorkflow
     description: >-
-        Start a run of a saved workflow, or of the built-in discovery workflow.
+        Start a run of a saved workflow, or of a built-in workflow: discovery or identity-sync.
         The run goes on in the background; follow it with the run id.
     parameters:
         - name: name
@@ -19,7 +19,7 @@ post:
                     properties:
                         identityId:
                             type: string
-                            description: Id of the identity the run is about. Required, except for discovery, which is about no identity.
+                            description: Id of the identity the run is about. Required, except for the built-in workflows, which are about no identity.
     responses:
         201:
             description: Run started
@@ -33,7 +33,7 @@ post:
                                 description: Id of the run
                         required: [id]
         204:
-            description: Nothing to run, so no run started. Only discovery does this, when there is no system to discover.
+            description: Nothing to run, so no run started. Only a built-in workflow does this, when no managed system has a resource for it.
         400:
             $ref: '../components/responses/bad-request-error.yml'
         401:

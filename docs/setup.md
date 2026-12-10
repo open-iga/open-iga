@@ -12,7 +12,7 @@ This doc tells how to start open-iga and which configuration it needs.
 
 - **core**: the open-iga server. The `open-iga` CLI runs it.
 - **console**: the web app. It sends `/api` requests to core.
-- **Env file**: a file with `NAME=value` lines. `open-iga serve` reads it for local development.
+- **Env file**: a file with `NAME=value` lines. `open-iga serve` reads it.
 
 ## How it works
 
@@ -33,12 +33,12 @@ This doc tells how to start open-iga and which configuration it needs.
 
 - Required variables: `DATABASE_URL`, `HOST_URL`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`. `ADMIN_USER_EMAIL` is required on the first run. `PORT` has the default `8080`.
 - `HOST_URL` is the URL where users open the console. The Google callback goes to a console page.
-- The console and core must have the same origin, because the session cookie is `SameSite=Lax` and `Secure`. In local development, the console dev server on port `3000` sends `/api` to core on `8080`.
-- core does not serve the console yet. Run the console with `bun run dev` in `console/`.
+- The console and core must have the same origin, because the session cookie is `SameSite=Lax` and `Secure`.
+- core does not serve the console yet.
 - `open-iga serve` reads the env file given with `--env-file` (default `.env`). A variable that is already set in the environment wins over the file. If open-iga cannot read the file, it skips it.
 - Connector variables, for example `AWS_REGION`, go in the same environment. See `connector-onboarding`.
 - SMTP is optional. Without `SMTP_HOST`, open-iga does not send emails, so connectors cannot send credentials. If `SMTP_HOST` is set, `SMTP_FROM` is required. open-iga uses STARTTLS on `SMTP_PORT` (default `587`). If the server does not support STARTTLS, open-iga does not send. The exception is an SMTP server on `localhost`, `127.0.0.1` or `::1`: open-iga then sends without TLS.
-- OpenTelemetry is optional. Set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` to export each signal. An empty value disables that signal. `docker compose up -d` in the repo starts a local Grafana stack on port `3001`.
+- OpenTelemetry is optional. Set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` to export each signal. An empty value disables that signal.
 - The workflow engine uses the same database, in the schema `dbos`. If it cannot start, open-iga tries again every 10 seconds. The workflow API fails until it starts.
 - On stop (`SIGINT` or `SIGTERM`), open-iga gives requests and workflow steps 10 seconds each to finish. Unfinished steps continue on the next start.
 

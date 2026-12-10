@@ -1,7 +1,7 @@
 get:
     operationId: getWorkflow
     description: >-
-        Get a saved workflow. The discovery workflow is built in and has no steps,
+        Get a saved workflow. The discovery and identity-sync workflows are built in and have no steps,
         as they are built from the managed systems at each run.
     parameters:
         - &workflowName

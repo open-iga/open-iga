@@ -26,7 +26,7 @@ Discovery fills the entitlement catalog. The catalog is the list of entitlements
 ## Rules and limits
 
 - `discovery` is a built-in workflow. An admin cannot create, change or delete it, and cannot create another workflow with the name `discovery`.
-- Discovery reads only entitlements of sink connectors. It does not read identities from source connectors.
+- Discovery reads only entitlements of sink connectors. The [identity sync workflow](workflow_identity_sync.md) reads identities from source connectors.
 - The default schedule is every day at midnight UTC (`0 0 0 * * *`). The cron has a seconds field first and uses UTC.
 - An admin can change or disable the schedule. open-iga sets the default only when there is no schedule, so it does not overwrite a change.
 - Only one discovery run runs at a time. Other runs wait in a queue.
