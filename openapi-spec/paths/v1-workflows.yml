@@ -32,7 +32,7 @@ post:
 put:
     operationId: setWorkflowSchedule
     description: >-
-        Save the schedule of a workflow, replacing the one it has. Only the discovery workflow has a schedule so far.
+        Save the schedule of a workflow, replacing the one it has. Only the built-in workflows, discovery and identity-sync, have a schedule.
         A change applies within seconds.
     requestBody:
         required: true
