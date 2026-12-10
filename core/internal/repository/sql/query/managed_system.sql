@@ -1,6 +1,6 @@
 -- name: CreateManagedSystem :one
-INSERT INTO managed_system(name, connector_url, connector_hash, connector_spec)
-VALUES ($1, $2, $3, $4)
+INSERT INTO managed_system(name, type, connector_url, connector_hash, connector_spec)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 -- name: ListManagedSystems :many
