@@ -21,9 +21,9 @@ const (
 	WorkflowTypeIdentitySync WorkflowType = "identity-sync"
 
 	// DiscoveryWorkflowName is the built-in workflow that reads the entitlements of the sink systems into the catalog.
-	DiscoveryWorkflowName = "discovery"
+	DiscoveryWorkflowName = string(WorkflowTypeDiscovery)
 	// IdentitySyncWorkflowName is the built-in workflow that reads the people of the source systems into the identities.
-	IdentitySyncWorkflowName = "identity-sync"
+	IdentitySyncWorkflowName = string(WorkflowTypeIdentitySync)
 	// defaultBuiltInCron is every day at midnight UTC; a cron has a seconds field first.
 	defaultBuiltInCron = "0 0 0 * * *"
 )
@@ -37,26 +37,30 @@ type BuiltInWorkflow struct {
 	DefaultCron string
 }
 
-var builtInWorkflows = []BuiltInWorkflow{
-	{Name: DiscoveryWorkflowName, Type: WorkflowTypeDiscovery, Kind: EntitlementKind, DefaultCron: defaultBuiltInCron},
-	{Name: IdentitySyncWorkflowName, Type: WorkflowTypeIdentitySync, Kind: IdentityKind, DefaultCron: defaultBuiltInCron},
-}
-
 // GetBuiltInWorkflow is false when no built-in workflow has the name.
 func GetBuiltInWorkflow(name string) (BuiltInWorkflow, bool) {
-	index := slices.IndexFunc(builtInWorkflows, func(builtIn BuiltInWorkflow) bool { return builtIn.Name == name })
-	if index < 0 {
+	workflowType := WorkflowType(name)
+	spec, ok := workflowTypes[workflowType]
+	if !ok || spec.BuiltInKind == "" {
 		var notFound BuiltInWorkflow
 
 		return notFound, false
 	}
 
-	return builtInWorkflows[index], true
+	return BuiltInWorkflow{Name: name, Type: workflowType, Kind: spec.BuiltInKind, DefaultCron: spec.DefaultCron}, true
 }
 
-// ListBuiltInWorkflows returns a copy, so callers cannot change the built-in workflows.
+// ListBuiltInWorkflows returns all built-in workflows in deterministic order.
 func ListBuiltInWorkflows() []BuiltInWorkflow {
-	return slices.Clone(builtInWorkflows)
+	var builtIns []BuiltInWorkflow
+	for _, workflowType := range slices.Sorted(maps.Keys(workflowTypes)) {
+		spec := workflowTypes[workflowType]
+		if spec.BuiltInKind != "" {
+			builtIns = append(builtIns, BuiltInWorkflow{Name: string(workflowType), Type: workflowType, Kind: spec.BuiltInKind, DefaultCron: spec.DefaultCron})
+		}
+	}
+
+	return builtIns
 }
 
 // WorkflowQueue limits how many runs of a type run at the same time; the other runs wait.
@@ -74,6 +78,10 @@ type WorkflowTypeSpec struct {
 	// Queue is nil when runs start at once. A queued run holds its slot until it ends and a gated step waits up to 30 days,
 	// so gates in a queued type would block the queue. A type that allows gates must not have a queue.
 	Queue *WorkflowQueue
+	// BuiltInKind is set for core-owned workflows whose steps are built from managed systems at each run.
+	BuiltInKind ConnectorKind
+	// DefaultCron is the default UTC schedule for a built-in workflow.
+	DefaultCron string
 }
 
 var workflowTypes = map[WorkflowType]WorkflowTypeSpec{
@@ -88,12 +96,16 @@ var workflowTypes = map[WorkflowType]WorkflowTypeSpec{
 		NeedsIdentity: false,
 		AllowsGates:   false,
 		Queue:         &WorkflowQueue{Concurrency: 1},
+		BuiltInKind:   EntitlementKind,
+		DefaultCron:   defaultBuiltInCron,
 	},
 	WorkflowTypeIdentitySync: {
 		Actions:       map[ConnectorKind]string{IdentityKind: "list"},
 		NeedsIdentity: false,
 		AllowsGates:   false,
 		Queue:         &WorkflowQueue{Concurrency: 1},
+		BuiltInKind:   IdentityKind,
+		DefaultCron:   defaultBuiltInCron,
 	},
 }
 
