@@ -44,6 +44,7 @@ Use the open-iga connector SDK (`@open-iga/connector-sdk`) to build connectors. 
 - The connector gets its config only from environment variables of the open-iga server. A config name cannot be one of the variables of open-iga itself, for example `DATABASE_URL`.
 - A connector gets only the environment variables that its manifest declares in `config`.
 - A variable in the top-level `config` goes to all operations of the connector. A variable in the `config` of an operation goes only to that operation.
+- An optional config can have a `default`. A required config cannot, and open-iga rejects the manifest. The connector uses the default when the variable is not set. A variable set to an empty value is sent as empty, and the connector does not use the default. The `connectorSpec` shows the default.
 - A connector cannot send every request. open-iga allows only requests to the `allowedDomains` and the `endpoints` that the manifest declares for the operation. See `egress.md` for details.
 - An endpoint URL can contain `{{VAR}}`. open-iga replaces it with the value of the environment variable `VAR`.
 - open-iga does not check that `VAR` in `{{VAR}}` is declared in `config`. It can be any variable of the server, also one of open-iga itself. The connector does not get the value, but it can guess it: it sends requests and sees which paths are allowed. Before approval, check that each `{{VAR}}` in the endpoints is a variable that the connector must use.

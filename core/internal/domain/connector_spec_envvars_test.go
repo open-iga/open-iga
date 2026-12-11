@@ -3,6 +3,8 @@ package domain
 import (
 	"slices"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestMissingRequiredEnvVars(t *testing.T) {
@@ -36,6 +38,13 @@ func TestMissingRequiredEnvVars(t *testing.T) {
 			t.Fatalf("expected ROLE_ARN missing, got %v", got)
 		}
 	})
+}
+
+func TestConfigRejectsDefaultOnRequiredConfig(t *testing.T) {
+	required, optional, pageSize := true, false, "50"
+
+	assert.ErrorContains(t, Config{Name: "PAGE_SIZE", Description: "x", Required: &required, Default: &pageSize}.Validate(), "a required config cannot have a default")
+	assert.NoError(t, Config{Name: "PAGE_SIZE", Description: "x", Required: &optional, Default: &pageSize}.Validate())
 }
 
 func TestConfigRejectsAppEnvKey(t *testing.T) {

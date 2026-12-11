@@ -23,6 +23,8 @@ type Config struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Required    *bool  `json:"required"` // pointer is used as nil is the default value unlike
+	// Default is the value the connector uses when the env var is not set.
+	Default *string `json:"default,omitempty"`
 }
 
 func (c Config) Validate() error {
@@ -31,7 +33,17 @@ func (c Config) Validate() error {
 		validation.Field(&c.Name, validation.Required, validation.By(notAppEnvKey)),
 		validation.Field(&c.Description, validation.Required),
 		validation.Field(&c.Required, validation.NotNil),
+		validation.Field(&c.Default, validation.By(c.checkNoRequiredDefault)),
 	)
+}
+
+// checkNoRequiredDefault rejects a default on a required config: open-iga needs the env value itself, for example for endpoints.
+func (c Config) checkNoRequiredDefault(any) error {
+	if c.Required != nil && *c.Required && c.Default != nil {
+		return errors.New("a required config cannot have a default")
+	}
+
+	return nil
 }
 
 // notAppEnvKey keeps connector config separate from the application's own env vars.

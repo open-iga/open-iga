@@ -19,8 +19,8 @@ func TestConnectorOperationsDecodeSdkOutputs(t *testing.T) {
 		{
 			"list returns a page with a cursor",
 			AccountListInput{},
-			`{"accounts":[{"accountId":"a","email":"a@b.co","enabled":true}],"nextCursor":"p2"}`,
-			AccountListOutput{Accounts: []ListedAccount{{AccountID: "a", Email: "a@b.co", Enabled: true}}, NextCursor: "p2"},
+			`{"accounts":[{"accountId":"a","email":"a@b.co","enabled":true,"kind":"human"}],"nextCursor":"p2"}`,
+			AccountListOutput{Accounts: []ListedAccount{{AccountID: "a", Email: "a@b.co", Enabled: true, Kind: AccountKindHuman}}, NextCursor: "p2"},
 		},
 		{
 			"discover returns the last page without a cursor",
