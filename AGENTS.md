@@ -26,6 +26,7 @@ Open-source identity governance and administration (IGA). A serious, long-lived 
     - Descriptive names. No `ret0`, `tp`, `mp`. Generated code is exempt.
     - Function names start with a verb: `toX` maps, `buildX` builds, `getX` gets.
 - Blank line before `return`, and between consecutive `if` blocks.
+- Put all types together at the top of the file, and functions below them.
 - Favor the standard library over a new dependency.
 
 ## core (Go)
