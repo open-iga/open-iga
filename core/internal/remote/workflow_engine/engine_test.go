@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dbos-inc/dbos-transact-golang/dbos"
 	"github.com/google/uuid"
 	"github.com/open-iga/core/internal/domain"
 	"github.com/open-iga/core/internal/testutil"
@@ -22,7 +23,7 @@ type calls struct {
 	failing map[string]bool
 }
 
-func (c *calls) run(_ context.Context, step domain.WorkflowStep, _ uuid.UUID) error {
+func (c *calls) run(_ context.Context, step domain.WorkflowStep) error {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 	c.names = append(c.names, step.Name)
@@ -44,28 +45,17 @@ func (c *calls) count(name string) int {
 	return count
 }
 
-func step(name string, gate bool, after ...string) domain.WorkflowStep {
-	return domain.WorkflowStep{
-		Name:      name,
-		Operation: domain.WorkflowOperation{System: "s", Resource: "r", Kind: domain.AccountActionKind},
-		After:     after,
-		Gate:      gate,
+func step(name string) domain.WorkflowStep {
+	return domain.WorkflowStep{Name: name, System: "s", TenantId: uuid.New(), Resource: "r", Kind: domain.EntitlementKind, Action: "discover"}
+}
+
+func run(workflowType domain.WorkflowType, stepNames ...string) domain.WorkflowRun {
+	steps := make([]domain.WorkflowStep, 0, len(stepNames))
+	for _, stepName := range stepNames {
+		steps = append(steps, step(stepName))
 	}
-}
 
-func run(steps ...domain.WorkflowStep) domain.WorkflowRun {
-	return domain.WorkflowRun{Definition: domain.WorkflowDefinition{Name: "onboarding", Type: domain.WorkflowTypeOnboarding, Steps: steps}, IdentityId: uuid.New()}
-}
-
-// Two lanes (aws, github): aws has a gated grant, github does not.
-func buildTwoLanesRun() domain.WorkflowRun {
-	return run(
-		step("create-aws", false),
-		step("grant-aws", true, "create-aws"),
-		step("after-grant-aws", false, "grant-aws"),
-		step("create-github", false),
-		step("grant-github", false, "create-github"),
-	)
+	return domain.WorkflowRun{Type: workflowType, Steps: steps}
 }
 
 func getStepStatuses(state domain.WorkflowRunState) map[string]domain.WorkflowStepStatus {
@@ -98,94 +88,42 @@ func TestEngine(t *testing.T) {
 		}, 15*time.Second, 100*time.Millisecond)
 	}
 
-	t.Run("a gate holds its lane only", func(t *testing.T) {
-		recorded := &calls{}
+	t.Run("a failed step stops no other step", func(t *testing.T) {
+		recorded := &calls{failing: map[string]bool{"aws": true}}
 		engine := launch(t, recorded.run)
-		require.NoError(t, engine.Start(ctx, "gate-run", buildTwoLanesRun()))
+		require.NoError(t, engine.Start(ctx, "fail-run", run(domain.WorkflowTypeDiscovery, "aws", "github")))
 
-		waitFor(t, engine, "gate-run", map[string]domain.WorkflowStepStatus{
-			"create-aws": domain.WorkflowStepSucceeded, "grant-aws": domain.WorkflowStepGated, "after-grant-aws": domain.WorkflowStepPending,
-			"create-github": domain.WorkflowStepSucceeded, "grant-github": domain.WorkflowStepSucceeded,
-		})
-		assert.Zero(t, recorded.count("grant-aws"))
-
-		require.NoError(t, engine.Continue(ctx, "gate-run", "grant-aws"))
-		waitFor(t, engine, "gate-run", map[string]domain.WorkflowStepStatus{
-			"create-aws": domain.WorkflowStepSucceeded, "grant-aws": domain.WorkflowStepSucceeded, "after-grant-aws": domain.WorkflowStepSucceeded,
-			"create-github": domain.WorkflowStepSucceeded, "grant-github": domain.WorkflowStepSucceeded,
-		})
+		waitFor(t, engine, "fail-run", map[string]domain.WorkflowStepStatus{"aws": domain.WorkflowStepFailed, "github": domain.WorkflowStepSucceeded})
+		assert.Equal(t, 1, recorded.count("aws"), "a failed step is not retried")
 	})
 
-	t.Run("a failure blocks its lane only", func(t *testing.T) {
-		recorded := &calls{failing: map[string]bool{"create-aws": true}}
-		engine := launch(t, recorded.run)
-		failing := run(
-			step("create-aws", false),
-			step("grant-aws", false, "create-aws"),
-			step("create-github", false),
-			step("grant-github", false, "create-github"),
-		)
-		require.NoError(t, engine.Start(ctx, "fail-run", failing))
-
-		waitFor(t, engine, "fail-run", map[string]domain.WorkflowStepStatus{
-			"create-aws": domain.WorkflowStepFailed, "grant-aws": domain.WorkflowStepBlocked,
-			"create-github": domain.WorkflowStepSucceeded, "grant-github": domain.WorkflowStepSucceeded,
-		})
-		assert.Zero(t, recorded.count("grant-aws"))
-		assert.Equal(t, 1, recorded.count("create-aws"), "a failed step is not retried")
-	})
-
-	t.Run("a run waiting at a gate survives a restart", func(t *testing.T) {
-		recorded := &calls{}
-		first := NewEngine(databaseUrl, testutil.NewTestLogger())
-		require.NoError(t, first.Launch(ctx, recorded.run, nil, nil))
-		require.NoError(t, first.Start(ctx, "restart-run", buildTwoLanesRun()))
-		waitFor(t, first, "restart-run", map[string]domain.WorkflowStepStatus{
-			"create-aws": domain.WorkflowStepSucceeded, "grant-aws": domain.WorkflowStepGated, "after-grant-aws": domain.WorkflowStepPending,
-			"create-github": domain.WorkflowStepSucceeded, "grant-github": domain.WorkflowStepSucceeded,
-		})
-		first.Shutdown(5 * time.Second) // the restart
-
-		second := launch(t, recorded.run)
-		require.Eventually(t, func() bool { return second.Continue(ctx, "restart-run", "grant-aws") == nil }, 15*time.Second, 100*time.Millisecond)
-		waitFor(t, second, "restart-run", map[string]domain.WorkflowStepStatus{
-			"create-aws": domain.WorkflowStepSucceeded, "grant-aws": domain.WorkflowStepSucceeded, "after-grant-aws": domain.WorkflowStepSucceeded,
-			"create-github": domain.WorkflowStepSucceeded, "grant-github": domain.WorkflowStepSucceeded,
-		})
-		assert.Equal(t, 1, recorded.count("create-aws"), "a finished step is not repeated after the restart")
-	})
-
-	t.Run("a saved schedule fires the starter, can be paused and read back", func(t *testing.T) {
+	t.Run("launch saves the cron of each built-in workflow, which fires the starter", func(t *testing.T) {
 		started := make(chan string, 10)
-		engine := NewEngine(databaseUrl, testutil.NewTestLogger())
 		starter := func(_ context.Context, workflowName string) error {
 			started <- workflowName
 			return nil
 		}
-		require.NoError(t, engine.Launch(ctx, nil, nil, starter))
-		t.Cleanup(func() { engine.Shutdown(5 * time.Second) })
+		everySecond := map[domain.WorkflowType]domain.WorkflowTypeSpec{domain.WorkflowTypeDiscovery: {Action: "discover", Kind: domain.EntitlementKind, DefaultCron: "* * * * * *"}}
+		first := NewEngine(databaseUrl, testutil.NewTestLogger())
+		require.NoError(t, first.Launch(ctx, nil, everySecond, starter))
+		assert.Equal(t, string(domain.WorkflowTypeDiscovery), <-started)
+		first.Shutdown(5 * time.Second)
 
-		_, err := engine.GetSchedule(ctx, "discovery")
-		require.ErrorIs(t, err, domain.ErrScheduleNotFound)
-
-		every := domain.WorkflowSchedule{Cron: "* * * * * *", Enabled: true}
-		require.NoError(t, engine.SetSchedule(ctx, "discovery", every))
-		saved, err := engine.GetSchedule(ctx, "discovery")
+		second := NewEngine(databaseUrl, testutil.NewTestLogger())
+		require.NoError(t, second.Launch(ctx, nil, domain.ListWorkflowTypes(), starter))
+		t.Cleanup(func() { second.Shutdown(5 * time.Second) })
+		saved, err := dbos.GetSchedule(second.dbosCtx, string(domain.WorkflowTypeDiscovery))
 		require.NoError(t, err)
-		assert.Equal(t, every, saved)
-		assert.Equal(t, "discovery", <-started)
-
-		invalid := domain.WorkflowSchedule{Cron: "not a cron", Enabled: true}
-		require.ErrorIs(t, engine.SetSchedule(ctx, "discovery", invalid), domain.ErrInvalidWorkflow)
-
-		every.Enabled = false
-		require.NoError(t, engine.SetSchedule(ctx, "discovery", every))
-		saved, err = engine.GetSchedule(ctx, "discovery")
-		require.NoError(t, err)
-		assert.Equal(t, every, saved)
+		assert.Equal(t, "0 0 0 * * *", saved.Schedule, "a new cron in the code replaces the saved one")
 	})
 
-	t.Run("a queued type runs one run at a time and does not slow other types", func(t *testing.T) {
+	t.Run("launch fails for a cron that is not valid", func(t *testing.T) {
+		invalid := map[domain.WorkflowType]domain.WorkflowTypeSpec{"broken": {Action: "discover", Kind: domain.EntitlementKind, DefaultCron: "not a cron"}}
+		engine := NewEngine(databaseUrl, testutil.NewTestLogger())
+		assert.Error(t, engine.Launch(ctx, nil, invalid, nil))
+	})
+
+	t.Run("a workflow runs one run at a time and does not slow other workflows", func(t *testing.T) {
 		recorded := &calls{}
 		releaseSlowStep := make(chan struct{})
 
@@ -193,8 +131,8 @@ func TestEngine(t *testing.T) {
 		release := func() { releaseOnce.Do(func() { close(releaseSlowStep) }) }
 		defer release()
 
-		runner := func(stepCtx context.Context, workflowStep domain.WorkflowStep, identityId uuid.UUID) error {
-			_ = recorded.run(stepCtx, workflowStep, identityId)
+		runner := func(stepCtx context.Context, workflowStep domain.WorkflowStep) error {
+			_ = recorded.run(stepCtx, workflowStep)
 			if workflowStep.Name == "slow" {
 				<-releaseSlowStep
 			}
@@ -202,21 +140,15 @@ func TestEngine(t *testing.T) {
 			return nil
 		}
 		engine := NewEngine(databaseUrl, testutil.NewTestLogger())
-		require.NoError(t, engine.Launch(ctx, runner, domain.QueuedWorkflowTypes(), nil))
+		require.NoError(t, engine.Launch(ctx, runner, domain.ListWorkflowTypes(), nil))
 		t.Cleanup(func() { engine.Shutdown(5 * time.Second) })
-		discoveryRun := func(stepName string) domain.WorkflowRun {
-			operation := domain.WorkflowOperation{System: "s", Resource: "r", Kind: domain.EntitlementKind, Action: "discover"}
-			definition := domain.WorkflowDefinition{Name: "discovery", Type: domain.WorkflowTypeDiscovery, Steps: []domain.WorkflowStep{{Name: stepName, Operation: operation}}}
 
-			return domain.WorkflowRun{Definition: definition, IdentityId: uuid.Nil}
-		}
-
-		require.NoError(t, engine.Start(ctx, "queue-first", discoveryRun("slow")))
+		require.NoError(t, engine.Start(ctx, "queue-first", run(domain.WorkflowTypeDiscovery, "slow")))
 		require.Eventually(t, func() bool { return recorded.count("slow") == 1 }, 15*time.Second, 50*time.Millisecond)
-		require.NoError(t, engine.Start(ctx, "queue-second", discoveryRun("fast")))
-		require.NoError(t, engine.Start(ctx, "queue-onboarding", run(step("create-aws", false))))
+		require.NoError(t, engine.Start(ctx, "queue-second", run(domain.WorkflowTypeDiscovery, "fast")))
+		require.NoError(t, engine.Start(ctx, "queue-identity-sync", run(domain.WorkflowTypeIdentitySync, "personio")))
 
-		require.Eventually(t, func() bool { return recorded.count("create-aws") == 1 }, 15*time.Second, 50*time.Millisecond, "onboarding has no queue")
+		require.Eventually(t, func() bool { return recorded.count("personio") == 1 }, 15*time.Second, 50*time.Millisecond, "identity-sync has its own queue")
 		assert.Never(t, func() bool { return recorded.count("fast") > 0 }, time.Second, 100*time.Millisecond, "the second discovery run waits for the first")
 
 		release()
@@ -225,15 +157,8 @@ func TestEngine(t *testing.T) {
 
 	t.Run("rejects an invalid run", func(t *testing.T) {
 		engine := launch(t, (&calls{}).run)
-		invalid := run(domain.WorkflowStep{Name: "a", Operation: domain.WorkflowOperation{}, After: nil, Gate: false})
-		assert.ErrorIs(t, engine.Start(ctx, "bad-run", invalid), domain.ErrInvalidWorkflow)
-	})
-
-	t.Run("continuing a step that is not at a gate is refused", func(t *testing.T) {
-		engine := launch(t, (&calls{}).run)
-		require.NoError(t, engine.Start(ctx, "plain-run", run(step("create-aws", false))))
-		waitFor(t, engine, "plain-run", map[string]domain.WorkflowStepStatus{"create-aws": domain.WorkflowStepSucceeded})
-		assert.ErrorIs(t, engine.Continue(ctx, "plain-run", "create-aws"), domain.ErrWorkflowStepNotGated)
+		assert.ErrorIs(t, engine.Start(ctx, "bad-step-run", run(domain.WorkflowTypeDiscovery, "a/b")), domain.ErrInvalidWorkflow)
+		assert.ErrorIs(t, engine.Start(ctx, "bad-name-run", run("onboarding", "a")), domain.ErrInvalidWorkflow)
 	})
 
 	t.Run("an unknown run is not found", func(t *testing.T) {
