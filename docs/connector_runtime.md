@@ -33,6 +33,7 @@ The connector runtime runs connector code safely. A connector is code from outsi
 - `sendEmail` sends a credentials email only to the identity of the operation. The connector cannot choose the recipient.
 - The email uses a fixed template with these fields: `system`, `loginUrl`, `username`, `password`, `passwordChangeRequired` and `reason` (`reenabled` for an account that is enabled again).
 - `sendEmail` fails if the operation has no identity or SMTP is not set (see `setup`). The connector gets only a result code, not the cause. open-iga logs the cause.
+- Account `list` returns a `kind` for each account: `human` for the account of a person, `service` for the account of a workload.
 - Never return a secret, for example a password, in the output. open-iga logs the output. Send credentials with `sendEmail`.
 - The connector gets the real system time, so time-based request signing (for example AWS SigV4) works.
 - The connector URL must stay available and its file must not change. open-iga downloads the module again on each start and checks the sha256. If the file changed, the connector does not load.
