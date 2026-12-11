@@ -38,7 +38,7 @@ func sendRequest(router *chi.Mux, method, path, body string) *httptest.ResponseR
 func TestHandler_GetWorkflow(t *testing.T) {
 	t.Run("returns the workflow and its schedule", func(t *testing.T) {
 		router, service := setupRouterWithMockWorkflowService(t)
-		service.EXPECT().GetWorkflow(gomock.Any(), "discovery").Return(domain.BuiltInWorkflow{Name: "discovery", Type: domain.WorkflowTypeDiscovery, Kind: domain.EntitlementKind, Action: "discover", DefaultCron: "0 0 0 * * *"}, nil)
+		service.EXPECT().GetWorkflow(gomock.Any(), "discovery").Return(domain.WorkflowTypeSpec{Action: "discover", Kind: domain.EntitlementKind, DefaultCron: "0 0 0 * * *"}, nil)
 
 		rec := sendRequest(router, http.MethodGet, "/api/v1/workflows/discovery", "")
 		assert.Equal(t, http.StatusOK, rec.Code)
@@ -47,7 +47,7 @@ func TestHandler_GetWorkflow(t *testing.T) {
 
 	t.Run("returns 404 when there is no such workflow", func(t *testing.T) {
 		router, service := setupRouterWithMockWorkflowService(t)
-		service.EXPECT().GetWorkflow(gomock.Any(), "nope").Return(domain.BuiltInWorkflow{}, domain.ErrWorkflowNotFound)
+		service.EXPECT().GetWorkflow(gomock.Any(), "nope").Return(domain.WorkflowTypeSpec{}, domain.ErrWorkflowNotFound)
 
 		assert.Equal(t, http.StatusNotFound, sendRequest(router, http.MethodGet, "/api/v1/workflows/nope", "").Code)
 	})

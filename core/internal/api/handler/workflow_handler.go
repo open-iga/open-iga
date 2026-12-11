@@ -9,7 +9,7 @@ import (
 )
 
 func (h *Handler) GetWorkflow(ctx context.Context, request generated.GetWorkflowRequestObject) (generated.GetWorkflowResponseObject, error) {
-	builtIn, err := h.application.WorkflowService.GetWorkflow(ctx, request.Name)
+	spec, err := h.application.WorkflowService.GetWorkflow(ctx, request.Name)
 	if err != nil {
 		if errors.Is(err, domain.ErrWorkflowNotFound) {
 			return generated.GetWorkflow404JSONResponse{Message: err.Error()}, nil
@@ -18,7 +18,7 @@ func (h *Handler) GetWorkflow(ctx context.Context, request generated.GetWorkflow
 		return generated.GetWorkflow500JSONResponse{Message: err.Error()}, nil
 	}
 
-	return generated.GetWorkflow200JSONResponse{Name: builtIn.Name, Schedule: domain.WorkflowSchedule{Cron: builtIn.DefaultCron}}, nil
+	return generated.GetWorkflow200JSONResponse{Name: request.Name, Schedule: domain.WorkflowSchedule{Cron: spec.DefaultCron}}, nil
 }
 
 func (h *Handler) StartWorkflow(ctx context.Context, request generated.StartWorkflowRequestObject) (generated.StartWorkflowResponseObject, error) {
