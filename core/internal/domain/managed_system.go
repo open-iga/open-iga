@@ -16,9 +16,7 @@ var (
 	ErrManagedSystemNameExists = errors.New("managed system name already exists")
 	ErrManagedSystemNotFound   = errors.New("managed system not found")
 	ErrTenantNotFound          = errors.New("tenant not found")
-	ErrAccountNotFound         = errors.New("account not found")
 	ErrAccountConflict         = errors.New("the identity already has another account on this system")
-	ErrEntitlementNotFound     = errors.New("entitlement not found")
 	ErrEmptyOutput             = errors.New("connector returned an empty output")
 	ErrUnknownOperation        = errors.New("unknown connector operation")
 	ErrMissingOperationData    = errors.New("missing data for connector operation")
@@ -106,38 +104,7 @@ type EntitlementSearch struct {
 // OperationRef is all a caller says about a call: which rows to use. Everything the connector
 // receives is loaded from these rows.
 type OperationRef struct {
-	TenantId      uuid.UUID
-	IdentityId    uuid.UUID
-	EntitlementId uuid.UUID
+	TenantId uuid.UUID
 	// Cursor is the page to read; empty means the first page. Only discover and identity list use it.
 	Cursor string
-}
-
-// needsExistingAccount is false for the operations does not require account level permissions
-func needsExistingAccount(kind ConnectorKind, action string) bool {
-	switch kind {
-	case AccountActionKind:
-		return action != "create" && action != "list"
-	case EntitlementKind:
-		return action != "discover"
-	case IdentityKind:
-		return false
-	}
-	return true
-}
-
-// NeedsAccount is true when the ref has a identity id and the operation require account level info;
-// both account and entitlement operation requires account level info, excpet a few in both
-func (r OperationRef) NeedsAccount(kind ConnectorKind, action string) bool {
-	return r.IdentityId != uuid.Nil && needsExistingAccount(kind, action)
-}
-
-// NeedsEntitlement is true when the ref names an entitlement and the operation grants or revokes it.
-func (r OperationRef) NeedsEntitlement(kind ConnectorKind, action string) bool {
-	return r.EntitlementId != uuid.Nil && needsEntitlement(kind, action)
-}
-
-// needsEntitlement is true for the operations that grant or revoke one.
-func needsEntitlement(kind ConnectorKind, action string) bool {
-	return kind == EntitlementKind && (action == "grant" || action == "revoke")
 }

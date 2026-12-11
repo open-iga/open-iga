@@ -101,13 +101,6 @@ erDiagram
         created_at timestamp_with_time_zone "null"
     }
 
-    workflow_definition {
-        name character_varying PK "not null"
-        definition jsonb "not null"
-        created_at timestamp_with_time_zone "null"
-        updated_at timestamp_with_time_zone "null"
-    }
-
     account ||--o{ account_entitlement : "account_entitlement(account_id) -> account(id)"
     entitlement_catalog ||--o{ account_entitlement : "account_entitlement(entitlement_catalog_id) -> entitlement_catalog(id)"
     identity ||--o{ account : "account(identity_id) -> identity(id)"
@@ -178,7 +171,3 @@ erDiagram
 - `idx_unique_session`
 - `session_pkey`
 - `session_session_id_key`
-
-### `workflow_definition`
-
-- `workflow_definition_pkey`

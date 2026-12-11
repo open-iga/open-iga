@@ -23,8 +23,4 @@ func TestAccountRepository_UpsertAccount(t *testing.T) {
 
 	_, err = repository.AccountRepository.UpsertAccount(t.Context(), tenantId, identity.Id, "arn-2")
 	assert.ErrorIs(t, err, domain.ErrAccountConflict, "another account id is never written over the stored one")
-
-	loaded, err := repository.AccountRepository.GetAccount(t.Context(), tenantId, identity.Id)
-	require.NoError(t, err)
-	assert.Equal(t, "arn-1", loaded.ExternalId)
 }

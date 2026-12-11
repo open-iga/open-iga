@@ -336,34 +336,6 @@ func (m *MockWorkflowService) EXPECT() *MockWorkflowServiceMockRecorder {
 	return m.recorder
 }
 
-// Continue mocks base method.
-func (m *MockWorkflowService) Continue(ctx context.Context, workflowName, runId, stepName string) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Continue", ctx, workflowName, runId, stepName)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// Continue indicates an expected call of Continue.
-func (mr *MockWorkflowServiceMockRecorder) Continue(ctx, workflowName, runId, stepName any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Continue", reflect.TypeOf((*MockWorkflowService)(nil).Continue), ctx, workflowName, runId, stepName)
-}
-
-// CreateWorkflow mocks base method.
-func (m *MockWorkflowService) CreateWorkflow(ctx context.Context, definition domain.WorkflowDefinition) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateWorkflow", ctx, definition)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// CreateWorkflow indicates an expected call of CreateWorkflow.
-func (mr *MockWorkflowServiceMockRecorder) CreateWorkflow(ctx, definition any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateWorkflow", reflect.TypeOf((*MockWorkflowService)(nil).CreateWorkflow), ctx, definition)
-}
-
 // GetRun mocks base method.
 func (m *MockWorkflowService) GetRun(ctx context.Context, workflowName, runId string) (domain.WorkflowRunState, error) {
 	m.ctrl.T.Helper()
@@ -380,10 +352,10 @@ func (mr *MockWorkflowServiceMockRecorder) GetRun(ctx, workflowName, runId any) 
 }
 
 // GetWorkflow mocks base method.
-func (m *MockWorkflowService) GetWorkflow(ctx context.Context, name string) (domain.WorkflowDefinition, error) {
+func (m *MockWorkflowService) GetWorkflow(ctx context.Context, name string) (domain.WorkflowTypeSpec, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetWorkflow", ctx, name)
-	ret0, _ := ret[0].(domain.WorkflowDefinition)
+	ret0, _ := ret[0].(domain.WorkflowTypeSpec)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -394,48 +366,19 @@ func (mr *MockWorkflowServiceMockRecorder) GetWorkflow(ctx, name any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWorkflow", reflect.TypeOf((*MockWorkflowService)(nil).GetWorkflow), ctx, name)
 }
 
-// GetWorkflowSchedule mocks base method.
-func (m *MockWorkflowService) GetWorkflowSchedule(ctx context.Context, name string) (*domain.WorkflowSchedule, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetWorkflowSchedule", ctx, name)
-	ret0, _ := ret[0].(*domain.WorkflowSchedule)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetWorkflowSchedule indicates an expected call of GetWorkflowSchedule.
-func (mr *MockWorkflowServiceMockRecorder) GetWorkflowSchedule(ctx, name any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWorkflowSchedule", reflect.TypeOf((*MockWorkflowService)(nil).GetWorkflowSchedule), ctx, name)
-}
-
-// SetWorkflowSchedule mocks base method.
-func (m *MockWorkflowService) SetWorkflowSchedule(ctx context.Context, name string, schedule domain.WorkflowSchedule) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetWorkflowSchedule", ctx, name, schedule)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// SetWorkflowSchedule indicates an expected call of SetWorkflowSchedule.
-func (mr *MockWorkflowServiceMockRecorder) SetWorkflowSchedule(ctx, name, schedule any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetWorkflowSchedule", reflect.TypeOf((*MockWorkflowService)(nil).SetWorkflowSchedule), ctx, name, schedule)
-}
-
 // StartWorkflow mocks base method.
-func (m *MockWorkflowService) StartWorkflow(ctx context.Context, name string, identityId uuid.UUID) (string, error) {
+func (m *MockWorkflowService) StartWorkflow(ctx context.Context, name string) (string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "StartWorkflow", ctx, name, identityId)
+	ret := m.ctrl.Call(m, "StartWorkflow", ctx, name)
 	ret0, _ := ret[0].(string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // StartWorkflow indicates an expected call of StartWorkflow.
-func (mr *MockWorkflowServiceMockRecorder) StartWorkflow(ctx, name, identityId any) *gomock.Call {
+func (mr *MockWorkflowServiceMockRecorder) StartWorkflow(ctx, name any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartWorkflow", reflect.TypeOf((*MockWorkflowService)(nil).StartWorkflow), ctx, name, identityId)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartWorkflow", reflect.TypeOf((*MockWorkflowService)(nil).StartWorkflow), ctx, name)
 }
 
 // MockDiscoveryService is a mock of DiscoveryService interface.
@@ -463,18 +406,18 @@ func (m *MockDiscoveryService) EXPECT() *MockDiscoveryServiceMockRecorder {
 }
 
 // ListTargets mocks base method.
-func (m *MockDiscoveryService) ListTargets(ctx context.Context, kind domain.ConnectorKind) ([]domain.DiscoveryTarget, error) {
+func (m *MockDiscoveryService) ListTargets(ctx context.Context, kind domain.ConnectorKind, action string) ([]domain.DiscoveryTarget, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListTargets", ctx, kind)
+	ret := m.ctrl.Call(m, "ListTargets", ctx, kind, action)
 	ret0, _ := ret[0].([]domain.DiscoveryTarget)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListTargets indicates an expected call of ListTargets.
-func (mr *MockDiscoveryServiceMockRecorder) ListTargets(ctx, kind any) *gomock.Call {
+func (mr *MockDiscoveryServiceMockRecorder) ListTargets(ctx, kind, action any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTargets", reflect.TypeOf((*MockDiscoveryService)(nil).ListTargets), ctx, kind)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTargets", reflect.TypeOf((*MockDiscoveryService)(nil).ListTargets), ctx, kind, action)
 }
 
 // SearchEntitlements mocks base method.

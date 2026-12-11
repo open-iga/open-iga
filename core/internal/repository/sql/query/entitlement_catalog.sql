@@ -1,11 +1,3 @@
--- name: GetEntitlementCatalog :one
-SELECT sqlc.embed(entitlement_catalog), managed_system_tenant.managed_system_id
-FROM entitlement_catalog
-JOIN managed_system_tenant ON managed_system_tenant.id = entitlement_catalog.tenant_id
-WHERE entitlement_catalog.id = $1
-  AND managed_system_tenant.managed_system_id = $2
-  AND entitlement_catalog.resource = $3;
-
 -- name: UpsertEntitlementCatalog :one
 INSERT INTO entitlement_catalog (tenant_id, resource, external_id, display_name, description, metadata)
 VALUES ($1, $2, $3, $4, $5, $6)

@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/open-iga/core/internal/contract"
@@ -14,6 +15,12 @@ type DiscoveryService struct {
 	entitlementCatalogRepository contract.EntitlementCatalogRepository
 }
 
+// discoveryTenant is a tenant of a system as discovery needs it.
+type discoveryTenant struct {
+	id   uuid.UUID
+	name string
+}
+
 func (d *DiscoveryService) SearchEntitlements(ctx context.Context, search domain.EntitlementSearch) ([]*domain.EntitlementCatalog, int64, error) {
 	entitlements, total, err := d.entitlementCatalogRepository.SearchEntitlementCatalog(ctx, search)
 	if err != nil {
@@ -23,20 +30,14 @@ func (d *DiscoveryService) SearchEntitlements(ctx context.Context, search domain
 	return entitlements, total, nil
 }
 
-// discoveryTenant is a tenant of a system as discovery needs it.
-type discoveryTenant struct {
-	id   uuid.UUID
-	name string
-}
-
 var _ contract.DiscoveryService = (*DiscoveryService)(nil)
 
 func NewDiscoveryService(managedSystemRepository contract.ManagedSystemRepository, entitlementCatalogRepository contract.EntitlementCatalogRepository) *DiscoveryService {
 	return &DiscoveryService{managedSystemRepository: managedSystemRepository, entitlementCatalogRepository: entitlementCatalogRepository}
 }
 
-// ListTargets lists every resource of the kind of every managed system, once per tenant.
-func (d *DiscoveryService) ListTargets(ctx context.Context, kind domain.ConnectorKind) ([]domain.DiscoveryTarget, error) {
+// ListTargets lists every resource of the kind that declares the action, of every managed system, once per tenant.
+func (d *DiscoveryService) ListTargets(ctx context.Context, kind domain.ConnectorKind, action string) ([]domain.DiscoveryTarget, error) {
 	managedSystems, err := d.managedSystemRepository.ListManagedSystems(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list targets: %w", err)
@@ -48,7 +49,9 @@ func (d *DiscoveryService) ListTargets(ctx context.Context, kind domain.Connecto
 			continue
 		}
 
-		resources := managedSystem.ConnectorSpec.ListResources(kind)
+		resources := slices.DeleteFunc(managedSystem.ConnectorSpec.ListResources(kind), func(resource string) bool {
+			return !managedSystem.ConnectorSpec.SupportsAction(kind, resource, action)
+		})
 		if len(resources) == 0 {
 			continue
 		}

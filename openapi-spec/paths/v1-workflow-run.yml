@@ -5,7 +5,7 @@ get:
         - name: name
           in: path
           required: true
-          description: Name of the workflow, e.g. onboarding
+          description: Name of the workflow, e.g. discovery
           schema:
               type: string
         - name: id
@@ -38,9 +38,8 @@ get:
                                         status:
                                             type: string
                                             description: >-
-                                                pending: waiting for earlier steps or running. gated: waiting to be continued.
-                                                succeeded. failed: see error. blocked: an earlier step did not succeed, so it never ran.
-                                            enum: [pending, gated, succeeded, failed, blocked]
+                                                pending: waiting in the queue or running. succeeded. failed: see error.
+                                            enum: [pending, succeeded, failed]
                                         error:
                                             type: string
                                         createdAt:

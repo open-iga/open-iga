@@ -32,16 +32,6 @@ func TestEntitlementRepository_UpsertEntitlement(t *testing.T) {
 	other, err := repository.EntitlementCatalogRepository.UpsertEntitlementCatalog(t.Context(), tenantId, "iam-group", domain.DiscoveredEntitlement{EntitlementID: "role-admin", Name: "Admin group"})
 	require.NoError(t, err)
 	assert.NotEqual(t, first.Id, other.Id, "the same external id under another resource is another entitlement")
-
-	loaded, err := repository.EntitlementCatalogRepository.GetEntitlementCatalog(t.Context(), uuid.MustParse(first.Id), managedSystemId, "iam-user")
-	require.NoError(t, err)
-	assert.Equal(t, "iam-user", loaded.Resource)
-
-	_, err = repository.EntitlementCatalogRepository.GetEntitlementCatalog(t.Context(), uuid.MustParse(first.Id), managedSystemId, "iam-group")
-	assert.ErrorIs(t, err, domain.ErrEntitlementNotFound, "the same entitlement under another resource is not found")
-
-	_, err = repository.EntitlementCatalogRepository.GetEntitlementCatalog(t.Context(), uuid.MustParse(first.Id), uuid.NewString(), "iam-user")
-	assert.ErrorIs(t, err, domain.ErrEntitlementNotFound, "the same entitlement under another system is not found")
 }
 
 func TestEntitlementRepository_SearchEntitlement(t *testing.T) {

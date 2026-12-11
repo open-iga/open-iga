@@ -24,12 +24,9 @@ var operationRoles = map[string][]string{
 	"OnboardManagedSystemTenant":           {domain.AdminRole},
 	"ListManagedSystemTenants":             {domain.AdminRole, domain.DefaultIdentityRole},
 	"ListManagedSystems":                   {domain.AdminRole, domain.DefaultIdentityRole},
-	"CreateWorkflow":                       {domain.AdminRole},
 	"GetWorkflow":                          {domain.AdminRole},
-	"SetWorkflowSchedule":                  {domain.AdminRole},
 	"StartWorkflow":                        {domain.AdminRole},
 	"GetWorkflowRun":                       {domain.AdminRole},
-	"ContinueWorkflowStep":                 {domain.AdminRole},
 	"SearchEntitlements":                   {domain.AdminRole, domain.DefaultIdentityRole},
 }
 

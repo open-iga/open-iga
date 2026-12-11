@@ -14,30 +14,24 @@ import (
 )
 
 type ConnectorService struct {
-	connectorRuntime             contract.ConnectorRuntime
-	managedSystemRepository      contract.ManagedSystemRepository
-	identityRepository           contract.IdentityRepository
-	accountRepository            contract.AccountRepository
-	entitlementCatalogRepository contract.EntitlementCatalogRepository
-	logger                       *slog.Logger
-	mu                           sync.RWMutex
-	onboardingResults            map[string]domain.ConnectorValidationResult
+	connectorRuntime        contract.ConnectorRuntime
+	managedSystemRepository contract.ManagedSystemRepository
+	logger                  *slog.Logger
+	mu                      sync.RWMutex
+	onboardingResults       map[string]domain.ConnectorValidationResult
 }
 
 const validationTimeout = 2 * time.Minute
 
 var _ contract.ConnectorService = (*ConnectorService)(nil)
 
-func NewConnectorService(connectorRuntime contract.ConnectorRuntime, managedSystemRepository contract.ManagedSystemRepository, identityRepository contract.IdentityRepository, accountRepository contract.AccountRepository, entitlementCatalogRepository contract.EntitlementCatalogRepository, logger *slog.Logger) *ConnectorService {
+func NewConnectorService(connectorRuntime contract.ConnectorRuntime, managedSystemRepository contract.ManagedSystemRepository, logger *slog.Logger) *ConnectorService {
 	return &ConnectorService{
-		connectorRuntime:             connectorRuntime,
-		managedSystemRepository:      managedSystemRepository,
-		identityRepository:           identityRepository,
-		accountRepository:            accountRepository,
-		entitlementCatalogRepository: entitlementCatalogRepository,
-		logger:                       logger,
-		onboardingResults:            make(map[string]domain.ConnectorValidationResult),
-		mu:                           sync.RWMutex{}, // for exhaustruct lint
+		connectorRuntime:        connectorRuntime,
+		managedSystemRepository: managedSystemRepository,
+		logger:                  logger,
+		onboardingResults:       make(map[string]domain.ConnectorValidationResult),
+		mu:                      sync.RWMutex{}, // for exhaustruct lint
 	}
 }
 
@@ -118,7 +112,7 @@ func (c *ConnectorService) Execute(ctx context.Context, connectorName string, ma
 		return nil, fmt.Errorf("execute connector %s: %w", connectorName, err)
 	}
 
-	data, err := c.loadOperationData(ctx, managedSystem, managedResource, kind, action, ref)
+	data, err := c.loadOperationData(ctx, managedSystem, ref)
 	if err != nil {
 		return nil, fmt.Errorf("execute connector %s: %w", connectorName, err)
 	}
@@ -169,38 +163,14 @@ func toEmailRecipient(identity *domain.Identity) string {
 	return identity.Email
 }
 
-// loadOperationData loads the rows the ref points to. The tenant and entitlement must belong to the
-// connector's managed system. The account is loaded only for operations that need an existing one.
-func (c *ConnectorService) loadOperationData(ctx context.Context, managedSystem *domain.ManagedSystem, managedResource string, kind domain.ConnectorKind, action string, ref domain.OperationRef) (*domain.OperationData, error) {
+// loadOperationData loads the rows the ref points to. The tenant must belong to the connector's managed system.
+func (c *ConnectorService) loadOperationData(ctx context.Context, managedSystem *domain.ManagedSystem, ref domain.OperationRef) (*domain.OperationData, error) {
 	tenant, err := c.loadTenant(ctx, managedSystem, ref.TenantId)
 	if err != nil {
 		return nil, err
 	}
-	data := &domain.OperationData{Tenant: tenant, Identity: nil, Account: nil, Entitlement: nil, Cursor: ref.Cursor}
 
-	if ref.IdentityId != uuid.Nil {
-		if data.Identity, err = c.identityRepository.GetIdentityById(ctx, ref.IdentityId); err != nil {
-			return nil, fmt.Errorf("load identity: %w", err)
-		}
-	}
-
-	if ref.NeedsAccount(kind, action) {
-		if data.Account, err = c.accountRepository.GetAccount(ctx, ref.TenantId, ref.IdentityId); err != nil {
-			return nil, fmt.Errorf("load account: %w", err)
-		}
-	}
-
-	if ref.NeedsEntitlement(kind, action) {
-		if data.Entitlement, err = c.entitlementCatalogRepository.GetEntitlementCatalog(ctx, ref.EntitlementId, managedSystem.Id, managedResource); err != nil {
-			return nil, fmt.Errorf("load entitlement: %w", err)
-		}
-
-		if data.Entitlement.TenantId != tenant.Id {
-			return nil, fmt.Errorf("%w: %s is not an entitlement of tenant %s", domain.ErrEntitlementNotFound, ref.EntitlementId, tenant.Id)
-		}
-	}
-
-	return data, nil
+	return &domain.OperationData{Tenant: tenant, Identity: nil, Account: nil, Entitlement: nil, Cursor: ref.Cursor}, nil
 }
 
 // loadTenant loads the tenant and checks it belongs to the managed system.

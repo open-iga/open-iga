@@ -1,8 +1,0 @@
-x-go-type: domain.WorkflowType
-x-go-type-import:
-    path: github.com/open-iga/core/internal/domain
-type: string
-enum: [onboarding, discovery, identity-sync]
-description: >-
-    What the workflow does; it decides the action each step runs.
-    Discovery and identity-sync are built in and cannot be created.

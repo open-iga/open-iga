@@ -12,45 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const getEntitlementCatalog = `-- name: GetEntitlementCatalog :one
-SELECT entitlement_catalog.id, entitlement_catalog.tenant_id, entitlement_catalog.resource, entitlement_catalog.external_id, entitlement_catalog.display_name, entitlement_catalog.description, entitlement_catalog.metadata, entitlement_catalog.last_seen_at, entitlement_catalog.created_at, entitlement_catalog.updated_at, managed_system_tenant.managed_system_id
-FROM entitlement_catalog
-JOIN managed_system_tenant ON managed_system_tenant.id = entitlement_catalog.tenant_id
-WHERE entitlement_catalog.id = $1
-  AND managed_system_tenant.managed_system_id = $2
-  AND entitlement_catalog.resource = $3
-`
-
-type GetEntitlementCatalogParams struct {
-	ID              uuid.UUID
-	ManagedSystemID uuid.UUID
-	Resource        string
-}
-
-type GetEntitlementCatalogRow struct {
-	EntitlementCatalog EntitlementCatalog
-	ManagedSystemID    uuid.UUID
-}
-
-func (q *Queries) GetEntitlementCatalog(ctx context.Context, arg GetEntitlementCatalogParams) (GetEntitlementCatalogRow, error) {
-	row := q.db.QueryRow(ctx, getEntitlementCatalog, arg.ID, arg.ManagedSystemID, arg.Resource)
-	var i GetEntitlementCatalogRow
-	err := row.Scan(
-		&i.EntitlementCatalog.ID,
-		&i.EntitlementCatalog.TenantID,
-		&i.EntitlementCatalog.Resource,
-		&i.EntitlementCatalog.ExternalID,
-		&i.EntitlementCatalog.DisplayName,
-		&i.EntitlementCatalog.Description,
-		&i.EntitlementCatalog.Metadata,
-		&i.EntitlementCatalog.LastSeenAt,
-		&i.EntitlementCatalog.CreatedAt,
-		&i.EntitlementCatalog.UpdatedAt,
-		&i.ManagedSystemID,
-	)
-	return i, err
-}
-
 const searchEntitlementCatalog = `-- name: SearchEntitlementCatalog :many
 SELECT entitlement_catalog.id, entitlement_catalog.tenant_id, entitlement_catalog.resource, entitlement_catalog.external_id, entitlement_catalog.display_name, entitlement_catalog.description, entitlement_catalog.metadata, entitlement_catalog.last_seen_at, entitlement_catalog.created_at, entitlement_catalog.updated_at, managed_system_tenant.managed_system_id, COUNT(*) OVER () AS total
 FROM entitlement_catalog

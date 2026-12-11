@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -110,20 +109,6 @@ func TestNewConnectorOperation_NeedsProvisionedAccount(t *testing.T) {
 
 	_, err = NewConnectorOperation(AccountActionKind, "enable", OperationData{Tenant: tenant, Account: &Account{}})
 	assert.ErrorIs(t, err, ErrMissingOperationData)
-}
-
-func TestOperationRefNeeds(t *testing.T) {
-	ref := OperationRef{IdentityId: uuid.New(), EntitlementId: uuid.New()}
-
-	assert.False(t, ref.NeedsAccount(AccountActionKind, "create"))
-	assert.False(t, ref.NeedsAccount(EntitlementKind, "discover"))
-	assert.True(t, ref.NeedsAccount(AccountActionKind, "enable"))
-	assert.True(t, ref.NeedsAccount(EntitlementKind, "grant"))
-	assert.False(t, OperationRef{}.NeedsAccount(AccountActionKind, "enable"))
-
-	assert.True(t, ref.NeedsEntitlement(EntitlementKind, "grant"))
-	assert.False(t, ref.NeedsEntitlement(EntitlementKind, "read"))
-	assert.False(t, OperationRef{}.NeedsEntitlement(EntitlementKind, "grant"))
 }
 
 func TestDecodeOutputRejectsEmptyOutput(t *testing.T) {

@@ -193,24 +193,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/workflows": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** @description Save the schedule of a workflow, replacing the one it has. Only the built-in workflows, discovery and identity-sync, have a schedule. A change applies within seconds. */
-        put: operations["setWorkflowSchedule"];
-        /** @description Create a workflow. The systems, resources, tenants and entitlements its steps name must exist; otherwise nothing is saved. A workflow with the same name is not replaced. */
-        post: operations["createWorkflow"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/workflows/{name}": {
         parameters: {
             query?: never;
@@ -218,7 +200,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Get a saved workflow. The discovery and identity-sync workflows are built in and have no steps, as they are built from the managed systems at each run. */
+        /** @description Get a built-in workflow: discovery or identity-sync. Its steps are built from the managed systems at each run. */
         get: operations["getWorkflow"];
         put?: never;
         post?: never;
@@ -237,7 +219,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Start a run of a saved workflow, or of a built-in workflow: discovery or identity-sync. The run goes on in the background; follow it with the run id. */
+        /** @description Start a run of a built-in workflow: discovery or identity-sync. The run goes on in the background; follow it with the run id. */
         post: operations["startWorkflow"];
         delete?: never;
         options?: never;
@@ -256,23 +238,6 @@ export interface paths {
         get: operations["getWorkflowRun"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/workflows/{name}/runs/{id}/steps/{step}/continue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Continue a step that is waiting at its gate */
-        post: operations["continueWorkflowStep"];
         delete?: never;
         options?: never;
         head?: never;
@@ -451,46 +416,7 @@ export interface components {
         "workflow-schedule": {
             /** @description Cron expression in UTC with a seconds field first, e.g. `0 0 0 * * *` for every day at midnight. */
             cron: string;
-            /** @description Whether the schedule is on */
-            enabled: boolean;
         };
-        /**
-         * @description What the workflow does; it decides the action each step runs. With onboarding, an account-action step creates the account and an entitlement step grants the entitlement.
-         * @enum {string}
-         */
-        "workflow-type": "onboarding";
-        /** @description The steps of a workflow. A step runs one connector operation on a resource of a managed system. Steps without `after` start together; a step with `after` starts when those steps finished. A failed or gated step holds only the steps that come after it. */
-        "workflow-steps": {
-            /** @description Unique within the workflow; `after` and the continue endpoint refer to it */
-            name: string;
-            /** @description The connector operation to run. The identity comes from the run; the account and tenant are derived. */
-            operation: {
-                /** @description Name of an onboarded managed system */
-                system: string;
-                /** @description A resource of the system's connector, e.g. iam-user */
-                resource: string;
-                /**
-                 * @description What the step works on. The action it runs follows from this and the workflow type, see `type` of the workflow.
-                 * @enum {string}
-                 */
-                kind: "account-action" | "entitlement";
-                /** @description Tenant name; needed only when the system has several tenants and no entitlement tells which */
-                tenant?: string;
-                /** @description Id of the entitlement the step works on. Required for kind entitlement, not allowed for account-action. */
-                entitlement?: string;
-                /** @description Set when the workflow is saved, from its type and the step's kind. Not sent by the client. */
-                readonly action?: string;
-            };
-            /** @description Names of the earlier steps that must finish first */
-            after?: string[];
-            /** @description Wait before this step until someone continues it from the UI or API */
-            gate?: boolean;
-        }[];
-        /**
-         * @description What the workflow does; it decides the action each step runs. Discovery and identity-sync are built in and cannot be created.
-         * @enum {string}
-         */
-        "workflow-type-response": "onboarding" | "discovery" | "identity-sync";
     };
     responses: {
         /** @description Internal Server error */
@@ -1028,66 +954,6 @@ export interface operations {
             500: components["responses"]["internal-server-error"];
         };
     };
-    setWorkflowSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @description Name of the workflow, e.g. discovery */
-                    name: string;
-                    schedule: components["schemas"]["workflow-schedule"];
-                };
-            };
-        };
-        responses: {
-            /** @description Schedule saved */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["bad-request-error"];
-            401: components["responses"]["unauthenticated-error"];
-            500: components["responses"]["internal-server-error"];
-        };
-    };
-    createWorkflow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @description Name of the workflow. Free to choose, e.g. onboarding-contractors */
-                    name: string;
-                    type: components["schemas"]["workflow-type"];
-                    steps: components["schemas"]["workflow-steps"];
-                };
-            };
-        };
-        responses: {
-            /** @description Workflow created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["bad-request-error"];
-            401: components["responses"]["unauthenticated-error"];
-            409: components["responses"]["conflict-error"];
-            500: components["responses"]["internal-server-error"];
-        };
-    };
     getWorkflow: {
         parameters: {
             query?: never;
@@ -1100,7 +966,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The workflow and its steps */
+            /** @description The workflow and its schedule */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1108,9 +974,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         name: string;
-                        type: components["schemas"]["workflow-type-response"];
-                        steps: components["schemas"]["workflow-steps"];
-                        schedule?: components["schemas"]["workflow-schedule"];
+                        schedule: components["schemas"]["workflow-schedule"];
                     };
                 };
             };
@@ -1124,19 +988,12 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Name of the workflow, e.g. onboarding */
+                /** @description Name of the workflow, e.g. discovery */
                 name: string;
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @description Id of the identity the run is about. Required, except for the built-in workflows, which are about no identity. */
-                    identityId?: string;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Run started */
             201: {
@@ -1150,14 +1007,13 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing to run, so no run started. Only a built-in workflow does this, when no managed system has a resource for it. */
+            /** @description Nothing to run, so no run started. This happens when no managed system has a resource for the workflow. */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            400: components["responses"]["bad-request-error"];
             401: components["responses"]["unauthenticated-error"];
             404: components["responses"]["not-found-error"];
             500: components["responses"]["internal-server-error"];
@@ -1168,7 +1024,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Name of the workflow, e.g. onboarding */
+                /** @description Name of the workflow, e.g. discovery */
                 name: string;
                 /** @description Id of the run */
                 id: string;
@@ -1188,10 +1044,10 @@ export interface operations {
                         steps: {
                             name: string;
                             /**
-                             * @description pending: waiting for earlier steps or running. gated: waiting to be continued. succeeded. failed: see error. blocked: an earlier step did not succeed, so it never ran.
+                             * @description pending: waiting in the queue or running. succeeded. failed: see error.
                              * @enum {string}
                              */
-                            status: "pending" | "gated" | "succeeded" | "failed" | "blocked";
+                            status: "pending" | "succeeded" | "failed";
                             error?: string;
                             /** Format: date-time */
                             createdAt: string;
@@ -1208,35 +1064,6 @@ export interface operations {
             };
             401: components["responses"]["unauthenticated-error"];
             404: components["responses"]["not-found-error"];
-            500: components["responses"]["internal-server-error"];
-        };
-    };
-    continueWorkflowStep: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Name of the workflow, e.g. onboarding */
-                name: string;
-                /** @description Id of the run, which must belong to the workflow */
-                id: string;
-                /** @description Name of the gated step */
-                step: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The step continues */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["unauthenticated-error"];
-            404: components["responses"]["not-found-error"];
-            409: components["responses"]["conflict-error"];
             500: components["responses"]["internal-server-error"];
         };
     };

@@ -20,10 +20,10 @@ The connector runtime runs connector code safely. A connector is code from outsi
 1. After approval, and on each start, open-iga downloads the module, checks its sha256 and compiles it in the background.
 2. open-iga keeps the compiled module in memory, by URL and sha256.
 3. For each operation, open-iga makes a new instance with its own memory and calls `dispatch`.
-4. The input has the operation, the scoped config and the data, for example the identity, account or entitlement.
+4. The input has the operation, the scoped config and the data: the tenant and, for a next page, the cursor.
 5. The connector does its work through `fetch` and `sendEmail`.
 6. The connector returns JSON. An output with an `error` field is a failure.
-7. open-iga saves the result: the account id after `create`, and the entitlements after `discover`.
+7. open-iga saves the result: the entitlements after `discover`, and the people after identity `list`.
 
 ## Rules and limits
 

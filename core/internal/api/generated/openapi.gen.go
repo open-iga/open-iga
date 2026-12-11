@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -168,33 +167,6 @@ type OnboardManagedSystemTenantJSONBody struct {
 // GetUserDetails200JSONResponseBodyRoles defines parameters for GetUserDetails.
 type GetUserDetails200JSONResponseBodyRoles string
 
-// CreateWorkflowJSONBody defines parameters for CreateWorkflow.
-type CreateWorkflowJSONBody struct {
-	// Name Name of the workflow. Free to choose, e.g. onboarding-contractors
-	Name string `json:"name"`
-
-	// Steps The steps of a workflow. A step runs one connector operation on a resource of a managed system. Steps without `after` start together; a step with `after` starts when those steps finished. A failed or gated step holds only the steps that come after it.
-	Steps []domain.WorkflowStep `json:"steps"`
-
-	// Type What the workflow does; it decides the action each step runs. With onboarding, an account-action step creates the account and an entitlement step grants the entitlement.
-	Type domain.WorkflowType `json:"type"`
-}
-
-// SetWorkflowScheduleJSONBody defines parameters for SetWorkflowSchedule.
-type SetWorkflowScheduleJSONBody struct {
-	// Name Name of the workflow, e.g. discovery
-	Name string `json:"name"`
-
-	// Schedule When a workflow starts on its own.
-	Schedule domain.WorkflowSchedule `json:"schedule"`
-}
-
-// StartWorkflowJSONBody defines parameters for StartWorkflow.
-type StartWorkflowJSONBody struct {
-	// IdentityId Id of the identity the run is about. Required, except for the built-in workflows, which are about no identity.
-	IdentityId *string `json:"identityId,omitempty"`
-}
-
 // OnboardConnectorJSONRequestBody defines body for OnboardConnector for application/json ContentType.
 type OnboardConnectorJSONRequestBody OnboardConnectorJSONBody
 
@@ -203,15 +175,6 @@ type OnboardManagedSystemJSONRequestBody OnboardManagedSystemJSONBody
 
 // OnboardManagedSystemTenantJSONRequestBody defines body for OnboardManagedSystemTenant for application/json ContentType.
 type OnboardManagedSystemTenantJSONRequestBody OnboardManagedSystemTenantJSONBody
-
-// CreateWorkflowJSONRequestBody defines body for CreateWorkflow for application/json ContentType.
-type CreateWorkflowJSONRequestBody CreateWorkflowJSONBody
-
-// SetWorkflowScheduleJSONRequestBody defines body for SetWorkflowSchedule for application/json ContentType.
-type SetWorkflowScheduleJSONRequestBody SetWorkflowScheduleJSONBody
-
-// StartWorkflowJSONRequestBody defines body for StartWorkflow for application/json ContentType.
-type StartWorkflowJSONRequestBody StartWorkflowJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -255,12 +218,6 @@ type ServerInterface interface {
 	// (GET /api/v1/users)
 	GetUserDetails(w http.ResponseWriter, r *http.Request)
 
-	// (POST /api/v1/workflows)
-	CreateWorkflow(w http.ResponseWriter, r *http.Request)
-
-	// (PUT /api/v1/workflows)
-	SetWorkflowSchedule(w http.ResponseWriter, r *http.Request)
-
 	// (GET /api/v1/workflows/{name})
 	GetWorkflow(w http.ResponseWriter, r *http.Request, name string)
 
@@ -269,9 +226,6 @@ type ServerInterface interface {
 
 	// (GET /api/v1/workflows/{name}/runs/{id})
 	GetWorkflowRun(w http.ResponseWriter, r *http.Request, name string, id string)
-
-	// (POST /api/v1/workflows/{name}/runs/{id}/steps/{step}/continue)
-	ContinueWorkflowStep(w http.ResponseWriter, r *http.Request, name string, id string, step string)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -343,16 +297,6 @@ func (_ Unimplemented) GetUserDetails(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /api/v1/workflows)
-func (_ Unimplemented) CreateWorkflow(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (PUT /api/v1/workflows)
-func (_ Unimplemented) SetWorkflowSchedule(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // (GET /api/v1/workflows/{name})
 func (_ Unimplemented) GetWorkflow(w http.ResponseWriter, r *http.Request, name string) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -365,11 +309,6 @@ func (_ Unimplemented) StartWorkflow(w http.ResponseWriter, r *http.Request, nam
 
 // (GET /api/v1/workflows/{name}/runs/{id})
 func (_ Unimplemented) GetWorkflowRun(w http.ResponseWriter, r *http.Request, name string, id string) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /api/v1/workflows/{name}/runs/{id}/steps/{step}/continue)
-func (_ Unimplemented) ContinueWorkflowStep(w http.ResponseWriter, r *http.Request, name string, id string, step string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -764,34 +703,6 @@ func (siw *ServerInterfaceWrapper) GetUserDetails(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// CreateWorkflow operation middleware
-func (siw *ServerInterfaceWrapper) CreateWorkflow(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateWorkflow(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SetWorkflowSchedule operation middleware
-func (siw *ServerInterfaceWrapper) SetWorkflowSchedule(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetWorkflowSchedule(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // GetWorkflow operation middleware
 func (siw *ServerInterfaceWrapper) GetWorkflow(w http.ResponseWriter, r *http.Request) {
 
@@ -870,50 +781,6 @@ func (siw *ServerInterfaceWrapper) GetWorkflowRun(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetWorkflowRun(w, r, name, id)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ContinueWorkflowStep operation middleware
-func (siw *ServerInterfaceWrapper) ContinueWorkflowStep(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "name" -------------
-	var name string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "id" -------------
-	var id string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "step" -------------
-	var step string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "step", chi.URLParam(r, "step"), &step, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "step", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ContinueWorkflowStep(w, r, name, id, step)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1076,12 +943,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/users", wrapper.GetUserDetails)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/api/v1/workflows", wrapper.CreateWorkflow)
-	})
-	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/api/v1/workflows", wrapper.SetWorkflowSchedule)
-	})
-	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workflows/{name}", wrapper.GetWorkflow)
 	})
 	r.Group(func(r chi.Router) {
@@ -1089,9 +950,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workflows/{name}/runs/{id}", wrapper.GetWorkflowRun)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/api/v1/workflows/{name}/runs/{id}/steps/{step}/continue", wrapper.ContinueWorkflowStep)
 	})
 
 	return r
@@ -2016,152 +1874,6 @@ func (response GetUserDetails500JSONResponse) VisitGetUserDetailsResponse(w http
 	return err
 }
 
-type CreateWorkflowRequestObject struct {
-	Body *CreateWorkflowJSONRequestBody
-}
-
-type CreateWorkflowResponseObject interface {
-	VisitCreateWorkflowResponse(w http.ResponseWriter) error
-}
-
-type CreateWorkflow201Response struct {
-}
-
-func (response CreateWorkflow201Response) VisitCreateWorkflowResponse(w http.ResponseWriter) error {
-	w.WriteHeader(201)
-	return nil
-}
-
-type CreateWorkflow400JSONResponse struct {
-	Message string `json:"message"`
-}
-
-func (response CreateWorkflow400JSONResponse) VisitCreateWorkflowResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateWorkflow401JSONResponse struct {
-	Message  string `json:"message"`
-	Redirect string `json:"redirect"`
-}
-
-func (response CreateWorkflow401JSONResponse) VisitCreateWorkflowResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateWorkflow409JSONResponse struct {
-	Message string `json:"message"`
-}
-
-func (response CreateWorkflow409JSONResponse) VisitCreateWorkflowResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateWorkflow500JSONResponse struct {
-	Message string `json:"message"`
-}
-
-func (response CreateWorkflow500JSONResponse) VisitCreateWorkflowResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetWorkflowScheduleRequestObject struct {
-	Body *SetWorkflowScheduleJSONRequestBody
-}
-
-type SetWorkflowScheduleResponseObject interface {
-	VisitSetWorkflowScheduleResponse(w http.ResponseWriter) error
-}
-
-type SetWorkflowSchedule204Response struct {
-}
-
-func (response SetWorkflowSchedule204Response) VisitSetWorkflowScheduleResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type SetWorkflowSchedule400JSONResponse struct {
-	Message string `json:"message"`
-}
-
-func (response SetWorkflowSchedule400JSONResponse) VisitSetWorkflowScheduleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetWorkflowSchedule401JSONResponse struct {
-	Message  string `json:"message"`
-	Redirect string `json:"redirect"`
-}
-
-func (response SetWorkflowSchedule401JSONResponse) VisitSetWorkflowScheduleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetWorkflowSchedule500JSONResponse struct {
-	Message string `json:"message"`
-}
-
-func (response SetWorkflowSchedule500JSONResponse) VisitSetWorkflowScheduleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetWorkflowRequestObject struct {
 	Name string `json:"name"`
 }
@@ -2174,13 +1886,7 @@ type GetWorkflow200JSONResponse struct {
 	Name string `json:"name"`
 
 	// Schedule When a workflow starts on its own.
-	Schedule *domain.WorkflowSchedule `json:"schedule,omitempty"`
-
-	// Steps The steps of a workflow. A step runs one connector operation on a resource of a managed system. Steps without `after` start together; a step with `after` starts when those steps finished. A failed or gated step holds only the steps that come after it.
-	Steps []domain.WorkflowStep `json:"steps"`
-
-	// Type What the workflow does; it decides the action each step runs. Discovery and identity-sync are built in and cannot be created.
-	Type domain.WorkflowType `json:"type"`
+	Schedule domain.WorkflowSchedule `json:"schedule"`
 }
 
 func (response GetWorkflow200JSONResponse) VisitGetWorkflowResponse(w http.ResponseWriter) error {
@@ -2246,7 +1952,6 @@ func (response GetWorkflow500JSONResponse) VisitGetWorkflowResponse(w http.Respo
 
 type StartWorkflowRequestObject struct {
 	Name string `json:"name"`
-	Body *StartWorkflowJSONRequestBody
 }
 
 type StartWorkflowResponseObject interface {
@@ -2276,22 +1981,6 @@ type StartWorkflow204Response struct {
 func (response StartWorkflow204Response) VisitStartWorkflowResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
-}
-
-type StartWorkflow400JSONResponse struct {
-	Message string `json:"message"`
-}
-
-func (response StartWorkflow400JSONResponse) VisitStartWorkflowResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
 }
 
 type StartWorkflow401JSONResponse struct {
@@ -2418,89 +2107,6 @@ func (response GetWorkflowRun500JSONResponse) VisitGetWorkflowRunResponse(w http
 	return err
 }
 
-type ContinueWorkflowStepRequestObject struct {
-	Name string `json:"name"`
-	Id   string `json:"id"`
-	Step string `json:"step"`
-}
-
-type ContinueWorkflowStepResponseObject interface {
-	VisitContinueWorkflowStepResponse(w http.ResponseWriter) error
-}
-
-type ContinueWorkflowStep204Response struct {
-}
-
-func (response ContinueWorkflowStep204Response) VisitContinueWorkflowStepResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type ContinueWorkflowStep401JSONResponse struct {
-	Message  string `json:"message"`
-	Redirect string `json:"redirect"`
-}
-
-func (response ContinueWorkflowStep401JSONResponse) VisitContinueWorkflowStepResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ContinueWorkflowStep404JSONResponse struct {
-	Message string `json:"message"`
-}
-
-func (response ContinueWorkflowStep404JSONResponse) VisitContinueWorkflowStepResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ContinueWorkflowStep409JSONResponse struct {
-	Message string `json:"message"`
-}
-
-func (response ContinueWorkflowStep409JSONResponse) VisitContinueWorkflowStepResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ContinueWorkflowStep500JSONResponse struct {
-	Message string `json:"message"`
-}
-
-func (response ContinueWorkflowStep500JSONResponse) VisitContinueWorkflowStepResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
@@ -2543,12 +2149,6 @@ type StrictServerInterface interface {
 	// (GET /api/v1/users)
 	GetUserDetails(ctx context.Context, request GetUserDetailsRequestObject) (GetUserDetailsResponseObject, error)
 
-	// (POST /api/v1/workflows)
-	CreateWorkflow(ctx context.Context, request CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error)
-
-	// (PUT /api/v1/workflows)
-	SetWorkflowSchedule(ctx context.Context, request SetWorkflowScheduleRequestObject) (SetWorkflowScheduleResponseObject, error)
-
 	// (GET /api/v1/workflows/{name})
 	GetWorkflow(ctx context.Context, request GetWorkflowRequestObject) (GetWorkflowResponseObject, error)
 
@@ -2557,9 +2157,6 @@ type StrictServerInterface interface {
 
 	// (GET /api/v1/workflows/{name}/runs/{id})
 	GetWorkflowRun(ctx context.Context, request GetWorkflowRunRequestObject) (GetWorkflowRunResponseObject, error)
-
-	// (POST /api/v1/workflows/{name}/runs/{id}/steps/{step}/continue)
-	ContinueWorkflowStep(ctx context.Context, request ContinueWorkflowStepRequestObject) (ContinueWorkflowStepResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -2939,68 +2536,6 @@ func (sh *strictHandler) GetUserDetails(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-// CreateWorkflow operation middleware
-func (sh *strictHandler) CreateWorkflow(w http.ResponseWriter, r *http.Request) {
-	var request CreateWorkflowRequestObject
-
-	var body CreateWorkflowJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateWorkflow(ctx, request.(CreateWorkflowRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateWorkflow")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateWorkflowResponseObject); ok {
-		if err := validResponse.VisitCreateWorkflowResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SetWorkflowSchedule operation middleware
-func (sh *strictHandler) SetWorkflowSchedule(w http.ResponseWriter, r *http.Request) {
-	var request SetWorkflowScheduleRequestObject
-
-	var body SetWorkflowScheduleJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.SetWorkflowSchedule(ctx, request.(SetWorkflowScheduleRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SetWorkflowSchedule")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SetWorkflowScheduleResponseObject); ok {
-		if err := validResponse.VisitSetWorkflowScheduleResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // GetWorkflow operation middleware
 func (sh *strictHandler) GetWorkflow(w http.ResponseWriter, r *http.Request, name string) {
 	var request GetWorkflowRequestObject
@@ -3032,16 +2567,6 @@ func (sh *strictHandler) StartWorkflow(w http.ResponseWriter, r *http.Request, n
 	var request StartWorkflowRequestObject
 
 	request.Name = name
-
-	var body StartWorkflowJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		if !errors.Is(err, io.EOF) {
-			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-			return
-		}
-	} else {
-		request.Body = &body
-	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.StartWorkflow(ctx, request.(StartWorkflowRequestObject))
@@ -3090,112 +2615,66 @@ func (sh *strictHandler) GetWorkflowRun(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-// ContinueWorkflowStep operation middleware
-func (sh *strictHandler) ContinueWorkflowStep(w http.ResponseWriter, r *http.Request, name string, id string, step string) {
-	var request ContinueWorkflowStepRequestObject
-
-	request.Name = name
-	request.Id = id
-	request.Step = step
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ContinueWorkflowStep(ctx, request.(ContinueWorkflowStepRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ContinueWorkflowStep")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ContinueWorkflowStepResponseObject); ok {
-		if err := validResponse.VisitContinueWorkflowStepResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"KX8niWrinIN3sKio4DO12uv1/wYA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

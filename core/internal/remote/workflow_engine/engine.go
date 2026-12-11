@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"strings"
 	"sync"
 	"time"
 
@@ -17,12 +16,8 @@ import (
 const (
 	appName = "open-iga"
 	// applicationVersion changes only when a code change would break the replay of a run in flight.
-	// The default is a hash of the binary, which would orphan every run waiting at a gate on each deploy.
+	// The default is a hash of the binary, which would orphan every run in flight on each deploy.
 	applicationVersion = "1"
-	// gateTimeout is how long a step waits at a gate before it fails; DBOS needs a timeout, so it is very long.
-	gateTimeout = 30 * 24 * time.Hour
-	// eventReadTimeout is how long reading a step's gate state waits for the event to exist.
-	eventReadTimeout = 10 * time.Millisecond
 	// failedLaunchShutdownTimeout is how long a half-launched engine gets to release its resources.
 	failedLaunchShutdownTimeout = 5 * time.Second
 
@@ -32,18 +27,13 @@ const (
 	scheduledWorkflowName = "scheduled"
 	// scheduleTimezone is the timezone the cron expressions are read in.
 	scheduleTimezone = "UTC"
-	gateTopic        = "continue"
-	gateEvent        = "gate"
-	gateWaiting      = "waiting"
-	gateContinued    = "continued"
-	blockedPrefix    = "blocked by "
 
 	// requestTimeout stops a call that DBOS keeps retrying while the database is down.
 	requestTimeout = 10 * time.Second
 )
 
 // Engine runs workflow runs on DBOS, which keeps their state in the core's database (schema dbos).
-// A run is one DBOS workflow that starts one child workflow per step, so a gate or a failure holds only the steps after it.
+// A run is one DBOS workflow that starts one child workflow per step, so each step has its own status.
 type Engine struct {
 	databaseUrl              string
 	logger                   *slog.Logger
@@ -61,7 +51,7 @@ func NewEngine(databaseUrl string, logger *slog.Logger) *Engine {
 	return &Engine{databaseUrl: databaseUrl, logger: logger, workflowStepRunner: nil, scheduledWorkflowStarter: nil, queues: nil, mutex: sync.Mutex{}, dbosCtx: nil}
 }
 
-func (e *Engine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowStepRunner, queues map[domain.WorkflowType]domain.WorkflowQueue, scheduledWorkflowStarter domain.ScheduledWorkflowStarter) error {
+func (e *Engine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowStepRunner, workflowTypes map[domain.WorkflowType]domain.WorkflowTypeSpec, scheduledWorkflowStarter domain.ScheduledWorkflowStarter) error {
 	dbosCtx, err := dbos.NewContext(ctx, dbos.Config{
 		AppName:            appName,
 		DatabaseURL:        e.databaseUrl,
@@ -78,19 +68,13 @@ func (e *Engine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowS
 	dbos.RegisterWorkflow(dbosCtx, e.executeWorkflowStep, dbos.WithWorkflowName(stepWorkflowName))
 	dbos.RegisterWorkflow(dbosCtx, e.executeScheduledWorkflow, dbos.WithWorkflowName(scheduledWorkflowName))
 
-	registeredQueues, err := registerQueues(dbosCtx, queues)
-	if err == nil {
-		e.queues = registeredQueues
-		err = dbos.Launch(dbosCtx)
-	}
-
-	if err != nil {
+	if err := e.launchDbos(dbosCtx, workflowTypes); err != nil {
 		// The context holds a database pool; release it so a later attempt starts clean.
 		if shutdownErr := dbos.Shutdown(dbosCtx, failedLaunchShutdownTimeout); shutdownErr != nil {
 			e.logger.Error("failed to release the workflow engine after a failed launch", "err", shutdownErr)
 		}
 
-		return fmt.Errorf("launch dbos: %w", err)
+		return err
 	}
 
 	e.mutex.Lock()
@@ -100,13 +84,28 @@ func (e *Engine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowS
 	return nil
 }
 
+// launchDbos registers a queue per workflow type, launches DBOS, then saves the schedules.
+func (e *Engine) launchDbos(dbosCtx dbos.Context, workflowTypes map[domain.WorkflowType]domain.WorkflowTypeSpec) error {
+	registeredQueues, err := registerQueues(dbosCtx, workflowTypes)
+	if err != nil {
+		return err
+	}
+	e.queues = registeredQueues
+
+	if err := dbos.Launch(dbosCtx); err != nil {
+		return fmt.Errorf("launch dbos: %w", err)
+	}
+
+	return applySchedules(dbosCtx, workflowTypes)
+}
+
 func (e *Engine) Start(_ context.Context, runId string, run domain.WorkflowRun) error {
 	if err := run.Validate(); err != nil {
 		return fmt.Errorf("start run %s: %w", runId, err)
 	}
 
 	options := []dbos.WorkflowOption{dbos.WithWorkflowID(runId)}
-	if queue, ok := e.queues[run.Definition.Type]; ok {
+	if queue, ok := e.queues[run.Type]; ok {
 		options = append(options, dbos.WithQueue(queue))
 	}
 
@@ -117,11 +116,12 @@ func (e *Engine) Start(_ context.Context, runId string, run domain.WorkflowRun) 
 	return nil
 }
 
-// registerQueues creates one queue per type, named as the type. The code is the source of truth, so it overwrites a saved queue.
-func registerQueues(dbosCtx dbos.Context, queues map[domain.WorkflowType]domain.WorkflowQueue) (map[domain.WorkflowType]dbos.Queue, error) {
-	registeredQueues := make(map[domain.WorkflowType]dbos.Queue, len(queues))
-	for workflowType, queue := range queues {
-		registeredQueue, err := dbos.RegisterQueue(dbosCtx, string(workflowType), dbos.WithGlobalConcurrency(queue.Concurrency), dbos.WithQueueOnConflict(dbos.QueueConflictAlwaysUpdate))
+// registerQueues creates one queue of one run per workflow type, named as the type, so only one run of it runs at a time.
+// The code is the source of truth, so it overwrites a saved queue.
+func registerQueues(dbosCtx dbos.Context, workflowTypes map[domain.WorkflowType]domain.WorkflowTypeSpec) (map[domain.WorkflowType]dbos.Queue, error) {
+	registeredQueues := make(map[domain.WorkflowType]dbos.Queue, len(workflowTypes))
+	for workflowType := range workflowTypes {
+		registeredQueue, err := dbos.RegisterQueue(dbosCtx, string(workflowType), dbos.WithGlobalConcurrency(1), dbos.WithQueueOnConflict(dbos.QueueConflictAlwaysUpdate))
 		if err != nil {
 			return nil, fmt.Errorf("register queue %s: %w", workflowType, err)
 		}
@@ -130,24 +130,6 @@ func registerQueues(dbosCtx dbos.Context, queues map[domain.WorkflowType]domain.
 	}
 
 	return registeredQueues, nil
-}
-
-func (e *Engine) Continue(_ context.Context, runId, stepName string) error {
-	stepId := buildStepWorkflowId(runId, stepName)
-
-	sendCtx, cancel := dbos.WithTimeout(e.dbosCtx, requestTimeout)
-	defer cancel()
-
-	if e.getGateState(sendCtx, stepId) != gateWaiting {
-		return fmt.Errorf("%w: %s", domain.ErrWorkflowStepNotGated, stepId)
-	}
-
-	// dbos.Recv in waitForGate receives this event and set the next stages for the gated step
-	if err := dbos.Send(sendCtx, stepId, gateContinued, gateTopic); err != nil {
-		return fmt.Errorf("continue step %s: %w", stepId, err)
-	}
-
-	return nil
 }
 
 func (e *Engine) Get(_ context.Context, runId string) (domain.WorkflowRunState, error) {
@@ -181,12 +163,12 @@ func (e *Engine) Get(_ context.Context, runId string) (domain.WorkflowRunState, 
 
 	workflowRunState := domain.WorkflowRunState{
 		Id:    runId,
-		Name:  run.Definition.Name,
-		Steps: make([]domain.WorkflowStepState, 0, len(run.Definition.Steps)),
+		Name:  string(run.Type),
+		Steps: make([]domain.WorkflowStepState, 0, len(run.Steps)),
 	}
-	for _, step := range run.Definition.Steps {
+	for _, step := range run.Steps {
 		workflowStep := workflowStepById[buildStepWorkflowId(runId, step.Name)]
-		workflowRunState.Steps = append(workflowRunState.Steps, e.toWorkflowStepState(readCtx, workflowStep, step.Name))
+		workflowRunState.Steps = append(workflowRunState.Steps, toWorkflowStepState(workflowStep, step.Name))
 	}
 
 	return workflowRunState, nil
@@ -206,7 +188,7 @@ func (e *Engine) Shutdown(timeout time.Duration) {
 	}
 }
 
-func (e *Engine) toWorkflowStepState(ctx dbos.Context, workflowStatus dbos.WorkflowStatus, name string) domain.WorkflowStepState {
+func toWorkflowStepState(workflowStatus dbos.WorkflowStatus, name string) domain.WorkflowStepState {
 	workflowStepState := domain.WorkflowStepState{
 		Name:      name,
 		Status:    domain.WorkflowStepPending,
@@ -224,27 +206,10 @@ func (e *Engine) toWorkflowStepState(ctx dbos.Context, workflowStatus dbos.Workf
 		if workflowStatus.Error != nil {
 			workflowStepState.Error = workflowStatus.Error.Error()
 		}
-
-		if strings.HasPrefix(workflowStepState.Error, blockedPrefix) {
-			workflowStepState.Status = domain.WorkflowStepBlocked
-		}
 	case dbos.WorkflowStatusPending, dbos.WorkflowStatusEnqueued, dbos.WorkflowStatusDelayed:
-		if e.getGateState(ctx, workflowStatus.ID) == gateWaiting {
-			workflowStepState.Status = domain.WorkflowStepGated
-		}
 	}
 
 	return workflowStepState
-}
-
-// getGateState is empty when the step has no gate or has not reached it: DBOS reports a missing event as a timeout.
-func (e *Engine) getGateState(ctx dbos.Context, stepId string) string {
-	gate, err := dbos.GetEvent[string](ctx, stepId, gateEvent, eventReadTimeout)
-	if err != nil {
-		return ""
-	}
-
-	return gate
 }
 
 func buildStepWorkflowId(runId, stepName string) string {

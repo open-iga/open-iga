@@ -12,33 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const getAccount = `-- name: GetAccount :one
-SELECT id, tenant_id, identity_id, external_id, enabled, metadata, created_at, updated_at FROM account
-WHERE tenant_id = $1
-  AND identity_id = $2
-`
-
-type GetAccountParams struct {
-	TenantID   uuid.UUID
-	IdentityID uuid.UUID
-}
-
-func (q *Queries) GetAccount(ctx context.Context, arg GetAccountParams) (Account, error) {
-	row := q.db.QueryRow(ctx, getAccount, arg.TenantID, arg.IdentityID)
-	var i Account
-	err := row.Scan(
-		&i.ID,
-		&i.TenantID,
-		&i.IdentityID,
-		&i.ExternalID,
-		&i.Enabled,
-		&i.Metadata,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
 const upsertAccount = `-- name: UpsertAccount :one
 INSERT INTO account (tenant_id, identity_id, external_id)
 VALUES ($1, $2, $3)

@@ -10,9 +10,9 @@ import (
 )
 
 func NewApplication(ctx context.Context, appConfig *common.AppConfig, logger *slog.Logger, remotes *contract.RuntimeRemote, repository *contract.Repository) (*contract.RuntimeApplication, error) {
-	connectorService := NewConnectorService(remotes.ConnectorRuntime, repository.ManagedSystemRepository, repository.IdentityRepository, repository.AccountRepository, repository.EntitlementCatalogRepository, logger)
+	connectorService := NewConnectorService(remotes.ConnectorRuntime, repository.ManagedSystemRepository, logger)
 	discoveryService := NewDiscoveryService(repository.ManagedSystemRepository, repository.EntitlementCatalogRepository)
-	workflowService := NewWorkflowService(logger, remotes.WorkflowEngine, connectorService, discoveryService, repository.WorkflowRepository, repository.ManagedSystemRepository, repository.EntitlementCatalogRepository, repository.IdentityRepository, repository.AccountRepository)
+	workflowService := NewWorkflowService(logger, remotes.WorkflowEngine, connectorService, discoveryService, repository.EntitlementCatalogRepository, repository.IdentityRepository)
 
 	application := &contract.RuntimeApplication{
 		AuthService:          NewAuthService(remotes.Oauth2Clients, logger, repository.SessionRepository, repository.IdentityRepository),

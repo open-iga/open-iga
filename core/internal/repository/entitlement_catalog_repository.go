@@ -3,12 +3,10 @@ package repository
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/open-iga/core/internal/domain"
 	"github.com/open-iga/core/internal/repository/db"
@@ -22,24 +20,6 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 func NewEntitlementCatalogRepository(queries *db.Queries) *EntitlementCatalogRepository {
 	return &EntitlementCatalogRepository{queries: queries}
-}
-
-func (e *EntitlementCatalogRepository) GetEntitlementCatalog(ctx context.Context, entitlementId uuid.UUID, managedSystemId string, resource string) (*domain.EntitlementCatalog, error) {
-	systemId, err := parseManagedSystemId(managedSystemId)
-	if err != nil {
-		return nil, err
-	}
-
-	row, err := e.queries.GetEntitlementCatalog(ctx, db.GetEntitlementCatalogParams{ID: entitlementId, ManagedSystemID: systemId, Resource: resource})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("%w: %s of resource %q in system %s", domain.ErrEntitlementNotFound, entitlementId, resource, managedSystemId)
-		}
-
-		return nil, fmt.Errorf("failed to get entitlement: %w", err)
-	}
-
-	return toEntitlementCatalog(row.EntitlementCatalog, row.ManagedSystemID)
 }
 
 func (e *EntitlementCatalogRepository) UpsertEntitlementCatalog(ctx context.Context, tenantId uuid.UUID, resource string, discovered domain.DiscoveredEntitlement) (*domain.EntitlementCatalog, error) {
@@ -112,15 +92,6 @@ func (e *EntitlementCatalogRepository) SearchEntitlementCatalog(ctx context.Cont
 	}
 
 	return entitlements, total, nil
-}
-
-func parseManagedSystemId(managedSystemId string) (uuid.UUID, error) {
-	id, err := uuid.Parse(managedSystemId)
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("%w: %s", domain.ErrManagedSystemNotFound, managedSystemId)
-	}
-
-	return id, nil
 }
 
 // toNullableUuid stores uuid.Nil, which here means "any", as NULL.

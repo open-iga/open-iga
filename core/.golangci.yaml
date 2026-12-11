@@ -46,6 +46,7 @@ linters:
                 - net.Dialer
                 - github.com/extism/go-sdk.Manifest
                 - github.com/dbos-inc/dbos-transact-golang/dbos.Config
+                - github.com/dbos-inc/dbos-transact-golang/dbos.ScheduleSpec
                 - github.com/extism/go-sdk.WasmData
                 - github.com/extism/go-sdk.ManifestMemory
                 - github.com/extism/go-sdk.PluginConfig

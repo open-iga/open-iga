@@ -9,7 +9,4 @@ properties:
         type: string
         description: >-
             Cron expression in UTC with a seconds field first, e.g. `0 0 0 * * *` for every day at midnight.
-    enabled:
-        type: boolean
-        description: Whether the schedule is on
-required: [cron, enabled]
+required: [cron]

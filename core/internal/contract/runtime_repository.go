@@ -38,24 +38,12 @@ type ManagedSystemRepository interface {
 }
 
 type AccountRepository interface {
-	// GetAccount finds the account of an identity on a tenant.
-	GetAccount(ctx context.Context, tenantId uuid.UUID, identityId uuid.UUID) (*domain.Account, error)
 	// UpsertAccount saves the account an identity has on a tenant with its id in the target system.
 	// An identity has one account per tenant: saving the same id again is fine, a different id returns domain.ErrAccountConflict.
 	UpsertAccount(ctx context.Context, tenantId uuid.UUID, identityId uuid.UUID, externalId string) (*domain.Account, error)
 }
 
-// WorkflowRepository keeps the workflow definitions admins save, by name.
-type WorkflowRepository interface {
-	// CreateWorkflow returns domain.ErrWorkflowAlreadyExists when a definition has the name already.
-	CreateWorkflow(ctx context.Context, definition domain.WorkflowDefinition) error
-	// GetWorkflow returns domain.ErrWorkflowNotFound when no definition has the name.
-	GetWorkflow(ctx context.Context, name string) (domain.WorkflowDefinition, error)
-}
-
 type EntitlementCatalogRepository interface {
-	// GetEntitlementCatalog is not found when the entitlement belongs to another system or resource.
-	GetEntitlementCatalog(ctx context.Context, entitlementId uuid.UUID, managedSystemId string, resource string) (*domain.EntitlementCatalog, error)
 	// SearchEntitlementCatalog returns one page, sorted by display name, and the number of entitlements that match in all.
 	SearchEntitlementCatalog(ctx context.Context, search domain.EntitlementSearch) (entitlements []*domain.EntitlementCatalog, total int64, err error)
 	// UpsertEntitlementCatalog saves what discovery found for a resource of a tenant; repeating it updates the row.
@@ -68,5 +56,4 @@ type Repository struct {
 	IdentityRepository           IdentityRepository
 	SessionRepository            SessionRepository
 	ManagedSystemRepository      ManagedSystemRepository
-	WorkflowRepository           WorkflowRepository
 }

@@ -117,14 +117,6 @@ CREATE TABLE account_entitlement (
 );
 CREATE UNIQUE INDEX idx_unique_account_entitlement ON account_entitlement(account_id, entitlement_catalog_id);
 
--- A workflow an admin defined: connector operation steps that the workflow engine runs. The definition is the domain JSON as is.
-CREATE TABLE workflow_definition (
-    name       VARCHAR(255) PRIMARY KEY,
-    definition JSONB          NOT NULL,
-    created_at TIMESTAMPTZ(6) DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ(6) DEFAULT CURRENT_TIMESTAMP
-);
-
 -- A person as a source system of record lists them, linked to the core identity
 CREATE TABLE identity_source (
     id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
