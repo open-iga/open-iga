@@ -385,21 +385,6 @@ func (m *MockAccountRepository) EXPECT() *MockAccountRepositoryMockRecorder {
 	return m.recorder
 }
 
-// GetAccount mocks base method.
-func (m *MockAccountRepository) GetAccount(ctx context.Context, tenantId, identityId uuid.UUID) (*domain.Account, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAccount", ctx, tenantId, identityId)
-	ret0, _ := ret[0].(*domain.Account)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetAccount indicates an expected call of GetAccount.
-func (mr *MockAccountRepositoryMockRecorder) GetAccount(ctx, tenantId, identityId any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAccount", reflect.TypeOf((*MockAccountRepository)(nil).GetAccount), ctx, tenantId, identityId)
-}
-
 // UpsertAccount mocks base method.
 func (m *MockAccountRepository) UpsertAccount(ctx context.Context, tenantId, identityId uuid.UUID, externalId string) (*domain.Account, error) {
 	m.ctrl.T.Helper()
@@ -413,59 +398,6 @@ func (m *MockAccountRepository) UpsertAccount(ctx context.Context, tenantId, ide
 func (mr *MockAccountRepositoryMockRecorder) UpsertAccount(ctx, tenantId, identityId, externalId any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertAccount", reflect.TypeOf((*MockAccountRepository)(nil).UpsertAccount), ctx, tenantId, identityId, externalId)
-}
-
-// MockWorkflowRepository is a mock of WorkflowRepository interface.
-type MockWorkflowRepository struct {
-	ctrl     *gomock.Controller
-	recorder *MockWorkflowRepositoryMockRecorder
-	isgomock struct{}
-}
-
-// MockWorkflowRepositoryMockRecorder is the mock recorder for MockWorkflowRepository.
-type MockWorkflowRepositoryMockRecorder struct {
-	mock *MockWorkflowRepository
-}
-
-// NewMockWorkflowRepository creates a new mock instance.
-func NewMockWorkflowRepository(ctrl *gomock.Controller) *MockWorkflowRepository {
-	mock := &MockWorkflowRepository{ctrl: ctrl}
-	mock.recorder = &MockWorkflowRepositoryMockRecorder{mock}
-	return mock
-}
-
-// EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockWorkflowRepository) EXPECT() *MockWorkflowRepositoryMockRecorder {
-	return m.recorder
-}
-
-// CreateWorkflow mocks base method.
-func (m *MockWorkflowRepository) CreateWorkflow(ctx context.Context, definition domain.WorkflowDefinition) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateWorkflow", ctx, definition)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// CreateWorkflow indicates an expected call of CreateWorkflow.
-func (mr *MockWorkflowRepositoryMockRecorder) CreateWorkflow(ctx, definition any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateWorkflow", reflect.TypeOf((*MockWorkflowRepository)(nil).CreateWorkflow), ctx, definition)
-}
-
-// GetWorkflow mocks base method.
-func (m *MockWorkflowRepository) GetWorkflow(ctx context.Context, name string) (domain.WorkflowDefinition, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetWorkflow", ctx, name)
-	ret0, _ := ret[0].(domain.WorkflowDefinition)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetWorkflow indicates an expected call of GetWorkflow.
-func (mr *MockWorkflowRepositoryMockRecorder) GetWorkflow(ctx, name any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWorkflow", reflect.TypeOf((*MockWorkflowRepository)(nil).GetWorkflow), ctx, name)
 }
 
 // MockEntitlementCatalogRepository is a mock of EntitlementCatalogRepository interface.
@@ -490,21 +422,6 @@ func NewMockEntitlementCatalogRepository(ctrl *gomock.Controller) *MockEntitleme
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockEntitlementCatalogRepository) EXPECT() *MockEntitlementCatalogRepositoryMockRecorder {
 	return m.recorder
-}
-
-// GetEntitlementCatalog mocks base method.
-func (m *MockEntitlementCatalogRepository) GetEntitlementCatalog(ctx context.Context, entitlementId uuid.UUID, managedSystemId, resource string) (*domain.EntitlementCatalog, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetEntitlementCatalog", ctx, entitlementId, managedSystemId, resource)
-	ret0, _ := ret[0].(*domain.EntitlementCatalog)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetEntitlementCatalog indicates an expected call of GetEntitlementCatalog.
-func (mr *MockEntitlementCatalogRepositoryMockRecorder) GetEntitlementCatalog(ctx, entitlementId, managedSystemId, resource any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEntitlementCatalog", reflect.TypeOf((*MockEntitlementCatalogRepository)(nil).GetEntitlementCatalog), ctx, entitlementId, managedSystemId, resource)
 }
 
 // SearchEntitlementCatalog mocks base method.
