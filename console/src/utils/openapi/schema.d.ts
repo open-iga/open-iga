@@ -267,6 +267,8 @@ export interface components {
                 name: string;
                 description: string;
                 required: boolean;
+                /** @description The value the connector uses when the env var is not set. */
+                default?: string;
             }[];
             allowedDomains: string[];
             actions?: {
@@ -282,6 +284,8 @@ export interface components {
                             name: string;
                             description: string;
                             required: boolean;
+                            /** @description The value the connector uses when the env var is not set. */
+                            default?: string;
                         }[];
                     };
                     enable?: {
@@ -295,6 +299,8 @@ export interface components {
                             name: string;
                             description: string;
                             required: boolean;
+                            /** @description The value the connector uses when the env var is not set. */
+                            default?: string;
                         }[];
                     };
                     disable?: {
@@ -308,6 +314,8 @@ export interface components {
                             name: string;
                             description: string;
                             required: boolean;
+                            /** @description The value the connector uses when the env var is not set. */
+                            default?: string;
                         }[];
                     };
                     delete?: {
@@ -321,6 +329,8 @@ export interface components {
                             name: string;
                             description: string;
                             required: boolean;
+                            /** @description The value the connector uses when the env var is not set. */
+                            default?: string;
                         }[];
                     };
                     read?: {
@@ -334,6 +344,8 @@ export interface components {
                             name: string;
                             description: string;
                             required: boolean;
+                            /** @description The value the connector uses when the env var is not set. */
+                            default?: string;
                         }[];
                     };
                 };
@@ -351,6 +363,8 @@ export interface components {
                             name: string;
                             description: string;
                             required: boolean;
+                            /** @description The value the connector uses when the env var is not set. */
+                            default?: string;
                         }[];
                     };
                     grant?: {
@@ -364,6 +378,8 @@ export interface components {
                             name: string;
                             description: string;
                             required: boolean;
+                            /** @description The value the connector uses when the env var is not set. */
+                            default?: string;
                         }[];
                     };
                     revoke?: {
@@ -377,6 +393,8 @@ export interface components {
                             name: string;
                             description: string;
                             required: boolean;
+                            /** @description The value the connector uses when the env var is not set. */
+                            default?: string;
                         }[];
                     };
                     read?: {
@@ -390,6 +408,8 @@ export interface components {
                             name: string;
                             description: string;
                             required: boolean;
+                            /** @description The value the connector uses when the env var is not set. */
+                            default?: string;
                         }[];
                     };
                 };
@@ -407,6 +427,8 @@ export interface components {
                             name: string;
                             description: string;
                             required: boolean;
+                            /** @description The value the connector uses when the env var is not set. */
+                            default?: string;
                         }[];
                     };
                 };

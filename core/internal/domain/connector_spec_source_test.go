@@ -104,3 +104,16 @@ func TestNewConnectorSpec_ChecksSectionsAgainstTheType(t *testing.T) {
 		})
 	}
 }
+
+func TestNewConnectorSpec_KeepsConfigDefaultForTheAPI(t *testing.T) {
+	manifest := strings.Replace(sourceManifest, `"config": []`,
+		`"config": [{"name": "PERSONIO_PAGE_SIZE", "description": "Page size", "required": false, "default": "50"}]`, 1)
+
+	spec, err := NewConnectorSpec([]byte(manifest))
+	require.NoError(t, err)
+
+	body, err := json.Marshal(spec)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), `"default":"50"`)
+	assert.Equal(t, 1, strings.Count(string(body), `"default"`), "a config without a default has no default key")
+}

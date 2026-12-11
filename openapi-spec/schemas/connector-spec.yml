@@ -22,6 +22,9 @@ properties:
                     type: string
                 required:
                     type: boolean
+                default:
+                    description: The value the connector uses when the env var is not set.
+                    type: string
             required: [name, description, required]
     allowedDomains:
         type: array

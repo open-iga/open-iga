@@ -23,6 +23,8 @@ type Config struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Required    *bool  `json:"required"` // pointer is used as nil is the default value unlike
+	// Default is the value the connector uses when the env var is not set.
+	Default *string `json:"default,omitempty"`
 }
 
 func (c Config) Validate() error {
