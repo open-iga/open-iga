@@ -25,7 +25,7 @@ This doc tells how to start open-iga and which configuration it needs.
    2. runs the database migrations,
    3. creates the admin identity from `ADMIN_USER_EMAIL` if no admin exists,
    4. loads the onboarded connectors,
-   5. starts the workflow engine in the background and sets the default discovery schedule,
+   5. starts the workflow engine in the background and saves the schedules of the built-in workflows,
    6. starts the HTTP server on `PORT`.
 6. Sign in to the console with the admin email.
 
