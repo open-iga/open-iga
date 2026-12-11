@@ -33,6 +33,7 @@ func (c *ConnectorRuntime) handleSendEmail(ctx context.Context, cp *extism.Curre
 }
 
 // sendEmail renders the payload and sends it to the identity of the invocation.
+// TODO: no operation has an identity since onboarding was removed as it's not part of alpha, so this always fails; fix it when OperationRef gets IdentityId back.
 func (c *ConnectorRuntime) sendEmail(ctx context.Context, raw []byte) error {
 	recipient := emailRecipientFrom(ctx)
 	if recipient == "" {
