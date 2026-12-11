@@ -144,11 +144,11 @@ var (
 	OtelTracesEndpoint      = Var[any]("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT").WithDefault("").WithDescription("OTLP traces endpoint URL; empty disables tracing").WithValidationRules(is.URL)
 	OtelMetricsEndpoint     = Var[any]("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT").WithDefault("").WithDescription("OTLP metrics endpoint URL; empty disables metrics").WithValidationRules(is.URL)
 	OtelLogsEndpoint        = Var[any]("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT").WithDefault("").WithDescription("OTLP logs endpoint URL; empty disables log export").WithValidationRules(is.URL)
-	SmtpHost                = Var[any]("SMTP_HOST").WithDefault("").WithDescription("SMTP server host for connector emails; empty disables sending").WithValidationRules(is.Host)
-	SmtpPort                = Var[any]("SMTP_PORT").WithDefault("587").WithDescription("SMTP server port (STARTTLS)").WithValidationRules(is.Port)
-	SmtpUsername            = Var[any]("SMTP_USERNAME").WithDefault("").WithDescription("SMTP username; empty skips authentication")
-	SmtpPassword            = Var[any]("SMTP_PASSWORD").WithDefault("").WithDescription("SMTP password")
-	SmtpFrom                = Var[any]("SMTP_FROM").WithDefault("").WithDescription("Sender address of connector emails; required when SMTP_HOST is set").WithValidationRules(is.Email, validation.By(requireWhenSmtpHostSet))
+	SmtpHost                = Var[any]("SMTP_HOST").WithDefault("").WithDescription("SMTP server host for connector emails; empty disables sending; not required: no connector operation sends an email for now").WithValidationRules(is.Host)
+	SmtpPort                = Var[any]("SMTP_PORT").WithDefault("587").WithDescription("SMTP server port (STARTTLS); not required: no connector operation sends an email for now").WithValidationRules(is.Port)
+	SmtpUsername            = Var[any]("SMTP_USERNAME").WithDefault("").WithDescription("SMTP username; empty skips authentication; not required: no connector operation sends an email for now")
+	SmtpPassword            = Var[any]("SMTP_PASSWORD").WithDefault("").WithDescription("SMTP password; not required: no connector operation sends an email for now")
+	SmtpFrom                = Var[any]("SMTP_FROM").WithDefault("").WithDescription("Sender address of connector emails; required when SMTP_HOST is set; not required: no connector operation sends an email for now").WithValidationRules(is.Email, validation.By(requireWhenSmtpHostSet))
 
 	configFromEnv = ConfigFromEnv{AdminUserEmail, Port, HostUrl, GoogleOauthClientId, GoogleOauthClientSecret, DatabaseUrl, OtelTracesEndpoint, OtelMetricsEndpoint, OtelLogsEndpoint, SmtpHost, SmtpPort, SmtpUsername, SmtpPassword, SmtpFrom}
 )

@@ -100,6 +100,6 @@ func TestListEnvVars(t *testing.T) {
 		assert.True(t, slices.IsSortedFunc(envVars, func(left, right EnvVar) int { return strings.Compare(left.Name, right.Name) }))
 		assert.Contains(t, envVars, EnvVar{Name: "DATABASE_URL", Description: "PostgreSQL connection string", Required: true})
 		assert.Contains(t, envVars, EnvVar{Name: "PORT", Description: "Port to listen on", Required: true, Default: "8080"})
-		assert.Contains(t, envVars, EnvVar{Name: "SMTP_HOST", Description: "SMTP server host for connector emails; empty disables sending", Required: false})
+		assert.Contains(t, envVars, EnvVar{Name: "SMTP_HOST", Description: "SMTP server host for connector emails; empty disables sending; not required: no connector operation sends an email for now", Required: false})
 	})
 }
