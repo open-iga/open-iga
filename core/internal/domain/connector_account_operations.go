@@ -98,12 +98,21 @@ type AccountListInput struct {
 	Cursor *string         `json:"cursor,omitempty"`
 }
 
+// AccountKind says if an account belongs to a person or to a workload.
+type AccountKind string
+
+const (
+	AccountKindHuman   AccountKind = "human"
+	AccountKindService AccountKind = "service"
+)
+
 type ListedAccount struct {
-	AccountID string `json:"accountId"`
-	Email     string `json:"email"`
-	Enabled   bool   `json:"enabled"`
-	Firstname string `json:"firstname,omitempty"`
-	Lastname  string `json:"lastname,omitempty"`
+	AccountID string      `json:"accountId"`
+	Email     string      `json:"email"`
+	Enabled   bool        `json:"enabled"`
+	Kind      AccountKind `json:"kind"`
+	Firstname string      `json:"firstname,omitempty"`
+	Lastname  string      `json:"lastname,omitempty"`
 }
 
 // AccountListOutput is one page; an empty NextCursor means it was the last page.
