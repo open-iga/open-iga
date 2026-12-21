@@ -5,11 +5,14 @@ erDiagram
 
     account {
         id uuid PK "not null"
-        identity_id uuid FK "not null"
         tenant_id uuid FK "not null"
+        kind account_kind "not null"
         enabled boolean "not null"
+        external_id character_varying "not null"
+        resource character_varying "not null"
         metadata jsonb "not null"
-        external_id character_varying "null"
+        last_seen_at timestamp_with_time_zone "not null"
+        email character_varying "null"
         created_at timestamp_with_time_zone "null"
         updated_at timestamp_with_time_zone "null"
     }
@@ -103,7 +106,6 @@ erDiagram
 
     account ||--o{ account_entitlement : "account_entitlement(account_id) -> account(id)"
     entitlement_catalog ||--o{ account_entitlement : "account_entitlement(entitlement_catalog_id) -> entitlement_catalog(id)"
-    identity ||--o{ account : "account(identity_id) -> identity(id)"
     identity ||--o{ identity_role : "identity_role(identity_id) -> identity(id)"
     identity ||--o{ identity_source : "identity_source(identity_id) -> identity(id)"
     identity ||--o{ session : "session(identity_id) -> identity(id)"

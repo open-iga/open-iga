@@ -2,12 +2,9 @@ package repository
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/open-iga/core/internal/domain"
 	"github.com/open-iga/core/internal/repository/db"
 )
@@ -20,19 +17,17 @@ func NewAccountRepository(queries *db.Queries) *AccountRepository {
 	return &AccountRepository{queries: queries}
 }
 
-func (a *AccountRepository) UpsertAccount(ctx context.Context, tenantId uuid.UUID, identityId uuid.UUID, externalId string) (*domain.Account, error) {
-	row, err := a.queries.UpsertAccount(ctx, db.UpsertAccountParams{
+func (a *AccountRepository) UpsertDiscoveredAccount(ctx context.Context, tenantId uuid.UUID, resource string, listed domain.ListedAccount) (*domain.Account, error) {
+	row, err := a.queries.UpsertDiscoveredAccount(ctx, db.UpsertDiscoveredAccountParams{
 		TenantID:   tenantId,
-		IdentityID: identityId,
-		ExternalID: pgtype.Text{String: externalId, Valid: true},
+		Resource:   resource,
+		ExternalID: listed.AccountID,
+		Email:      listed.Email,
+		Enabled:    listed.Enabled,
+		Kind:       db.AccountKind(listed.Kind),
 	})
 	if err != nil {
-		// No row comes back when the identity already has an account with another id: it is never overwritten.
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("%w: tenant %s, identity %s", domain.ErrAccountConflict, tenantId, identityId)
-		}
-
-		return nil, fmt.Errorf("failed to save account: %w", err)
+		return nil, fmt.Errorf("save account %q: %w", listed.AccountID, err)
 	}
 
 	return row.ToDomain(), nil

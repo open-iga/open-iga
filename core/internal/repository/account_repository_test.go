@@ -8,19 +8,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAccountRepository_UpsertAccount(t *testing.T) {
-	SetupIdentity(t)
+func TestAccountRepository_UpsertDiscoveredAccount(t *testing.T) {
 	_, tenantId := createSystemWithTenant(t, "account-test-system")
-	t.Cleanup(func() { deleteRows(t, "DELETE FROM account WHERE identity_id = $1", identity.Id) })
+	t.Cleanup(func() { deleteRows(t, "DELETE FROM account WHERE tenant_id = $1", tenantId) })
 
-	first, err := repository.AccountRepository.UpsertAccount(t.Context(), tenantId, identity.Id, "arn-1")
+	listed := domain.ListedAccount{AccountID: "arn:grace", Email: "grace@acme.com", Enabled: true, Kind: domain.AccountKindHuman}
+	first, err := repository.AccountRepository.UpsertDiscoveredAccount(t.Context(), tenantId, "iam-user", listed)
 	require.NoError(t, err)
-	assert.Equal(t, "arn-1", first.ExternalId)
 
-	second, err := repository.AccountRepository.UpsertAccount(t.Context(), tenantId, identity.Id, "arn-1")
+	listed.Enabled = false
+	second, err := repository.AccountRepository.UpsertDiscoveredAccount(t.Context(), tenantId, "iam-user", listed)
 	require.NoError(t, err)
-	assert.Equal(t, first.Id, second.Id, "saving the same account again keeps one account")
+	assert.Equal(t, first.Id, second.Id, "a run that finds the account again keeps one row")
+	assert.False(t, second.Enabled, "a run saves the new state")
 
-	_, err = repository.AccountRepository.UpsertAccount(t.Context(), tenantId, identity.Id, "arn-2")
-	assert.ErrorIs(t, err, domain.ErrAccountConflict, "another account id is never written over the stored one")
+	service, err := repository.AccountRepository.UpsertDiscoveredAccount(t.Context(), tenantId, "iam-user",
+		domain.ListedAccount{AccountID: "arn:deployer", Enabled: true, Kind: domain.AccountKindService})
+	require.NoError(t, err)
+	assert.Empty(t, service.Email, "an account without an email is saved too")
+	assert.Equal(t, domain.AccountKindService, service.Kind)
 }

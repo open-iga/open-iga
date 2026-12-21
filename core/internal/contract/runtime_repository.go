@@ -38,9 +38,8 @@ type ManagedSystemRepository interface {
 }
 
 type AccountRepository interface {
-	// UpsertAccount saves the account an identity has on a tenant with its id in the target system.
-	// An identity has one account per tenant: saving the same id again is fine, a different id returns domain.ErrAccountConflict.
-	UpsertAccount(ctx context.Context, tenantId uuid.UUID, identityId uuid.UUID, externalId string) (*domain.Account, error)
+	// UpsertDiscoveredAccount saves what account discovery found for a resource of a tenant; repeating it updates the row.
+	UpsertDiscoveredAccount(ctx context.Context, tenantId uuid.UUID, resource string, listed domain.ListedAccount) (*domain.Account, error)
 }
 
 type EntitlementCatalogRepository interface {

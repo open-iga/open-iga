@@ -16,7 +16,6 @@ var (
 	ErrManagedSystemNameExists = errors.New("managed system name already exists")
 	ErrManagedSystemNotFound   = errors.New("managed system not found")
 	ErrTenantNotFound          = errors.New("tenant not found")
-	ErrAccountConflict         = errors.New("the identity already has another account on this system")
 	ErrEmptyOutput             = errors.New("connector returned an empty output")
 	ErrUnknownOperation        = errors.New("unknown connector operation")
 	ErrMissingOperationData    = errors.New("missing data for connector operation")
@@ -69,13 +68,15 @@ func ValidateNewTenants(tenants []NewTenant) error {
 	return nil
 }
 
-// Account is an identity's managed account on a system tenant. ExternalId is empty until it is provisioned.
+// Account is an account on a system tenant, as account discovery finds it. Email is empty when the system has none.
 type Account struct {
 	Id         string
 	TenantId   string
-	IdentityId string
-	ExternalId string
+	Resource   string // the connector resource that holds it
+	ExternalId string // its id in the target system
+	Email      string
 	Enabled    bool
+	Kind       AccountKind
 }
 
 // EntitlementCatalog is one row of the catalog: something a connector resource of a tenant can grant, as found by discovery.

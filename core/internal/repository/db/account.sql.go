@@ -9,34 +9,50 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const upsertAccount = `-- name: UpsertAccount :one
-INSERT INTO account (tenant_id, identity_id, external_id)
-VALUES ($1, $2, $3)
-ON CONFLICT (tenant_id, identity_id) DO UPDATE
-SET updated_at = CURRENT_TIMESTAMP
-WHERE account.external_id = EXCLUDED.external_id
-RETURNING id, tenant_id, identity_id, external_id, enabled, metadata, created_at, updated_at
+const upsertDiscoveredAccount = `-- name: UpsertDiscoveredAccount :one
+INSERT INTO account (tenant_id, resource, external_id, email, enabled, kind)
+VALUES ($1, $2, $3, NULLIF($6::text, ''), $4, $5)
+ON CONFLICT (tenant_id, resource, external_id) DO UPDATE
+SET email        = EXCLUDED.email,
+    enabled      = EXCLUDED.enabled,
+    kind         = EXCLUDED.kind,
+    last_seen_at = CURRENT_TIMESTAMP,
+    updated_at   = CURRENT_TIMESTAMP
+RETURNING id, tenant_id, resource, external_id, email, enabled, kind, metadata, last_seen_at, created_at, updated_at
 `
 
-type UpsertAccountParams struct {
+type UpsertDiscoveredAccountParams struct {
 	TenantID   uuid.UUID
-	IdentityID uuid.UUID
-	ExternalID pgtype.Text
+	Resource   string
+	ExternalID string
+	Enabled    bool
+	Kind       AccountKind
+	Email      string
 }
 
-func (q *Queries) UpsertAccount(ctx context.Context, arg UpsertAccountParams) (Account, error) {
-	row := q.db.QueryRow(ctx, upsertAccount, arg.TenantID, arg.IdentityID, arg.ExternalID)
+// An empty email is saved as NULL, so drift does not match it to an identity.
+func (q *Queries) UpsertDiscoveredAccount(ctx context.Context, arg UpsertDiscoveredAccountParams) (Account, error) {
+	row := q.db.QueryRow(ctx, upsertDiscoveredAccount,
+		arg.TenantID,
+		arg.Resource,
+		arg.ExternalID,
+		arg.Enabled,
+		arg.Kind,
+		arg.Email,
+	)
 	var i Account
 	err := row.Scan(
 		&i.ID,
 		&i.TenantID,
-		&i.IdentityID,
+		&i.Resource,
 		&i.ExternalID,
+		&i.Email,
 		&i.Enabled,
+		&i.Kind,
 		&i.Metadata,
+		&i.LastSeenAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

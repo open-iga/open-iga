@@ -5,6 +5,7 @@ The aim of this file is to check the state of DB in a single place and check if 
 CREATE TYPE identity_type AS ENUM ('user');
 CREATE TYPE connector_type AS ENUM ('source', 'sink');
 CREATE TYPE source_identity_status AS ENUM ('pending', 'active', 'inactive');
+CREATE TYPE account_kind AS ENUM ('human', 'service');
 
 CREATE TABLE identity
 (
@@ -91,19 +92,21 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX idx_entitlement_catalog_display_name_trgm ON entitlement_catalog USING GIN (display_name gin_trgm_ops);
 CREATE INDEX idx_entitlement_catalog_external_id_trgm ON entitlement_catalog USING GIN (external_id gin_trgm_ops);
 
--- An identity's managed account on a tenant. Created before any entitlement is assigned.
+-- An account on a tenant, as account discovery finds it. Drift finds its owner by email.
 CREATE TABLE account (
-    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id   uuid REFERENCES managed_system_tenant(id) NOT NULL,
-    identity_id uuid REFERENCES identity(id) NOT NULL,
-    -- account id in the target system, set once provisioned
-    external_id VARCHAR(255),
-    enabled     BOOLEAN          NOT NULL DEFAULT TRUE,
-    metadata    JSONB            NOT NULL DEFAULT '{}',
-    created_at  TIMESTAMPTZ(6)   DEFAULT CURRENT_TIMESTAMP,
-    updated_at  TIMESTAMPTZ(6)   DEFAULT CURRENT_TIMESTAMP
+    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id    uuid REFERENCES managed_system_tenant(id) NOT NULL,
+    resource     VARCHAR(255)     NOT NULL,
+    external_id  VARCHAR(255)     NOT NULL,
+    email        VARCHAR(255),
+    enabled      BOOLEAN          NOT NULL,
+    kind         account_kind     NOT NULL,
+    metadata     JSONB            NOT NULL DEFAULT '{}',
+    last_seen_at TIMESTAMPTZ(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at   TIMESTAMPTZ(6)   DEFAULT CURRENT_TIMESTAMP,
+    updated_at   TIMESTAMPTZ(6)   DEFAULT CURRENT_TIMESTAMP
 );
-CREATE UNIQUE INDEX idx_unique_account ON account(tenant_id, identity_id);
+CREATE UNIQUE INDEX idx_unique_account ON account(tenant_id, resource, external_id);
 
 -- An entitlement assigned to an account
 CREATE TABLE account_entitlement (
