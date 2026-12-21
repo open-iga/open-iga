@@ -48,6 +48,8 @@ func (w *WorkflowService) saveResult(ctx context.Context, step domain.WorkflowSt
 		return w.saveDiscoveredEntitlements(ctx, step, output)
 	case step.Kind == domain.IdentityKind && step.Action == "list":
 		return w.saveSourceIdentities(ctx, step, output)
+	case step.Kind == domain.AccountActionKind && step.Action == "list":
+		return w.saveDiscoveredAccounts(ctx, step, output)
 	default:
 		return "", nil
 	}
@@ -93,6 +95,22 @@ func (w *WorkflowService) saveSourceIdentities(ctx context.Context, step domain.
 
 		if err != nil {
 			return "", fmt.Errorf("save source person: %w", err)
+		}
+	}
+
+	return page.NextCursor, nil
+}
+
+// saveDiscoveredAccounts saves one page of accounts of a sink tenant, also accounts without an email. A replay only updates the rows.
+func (w *WorkflowService) saveDiscoveredAccounts(ctx context.Context, step domain.WorkflowStep, output domain.ConnectorOutput) (string, error) {
+	page, ok := output.(domain.AccountListOutput)
+	if !ok {
+		return "", fmt.Errorf("unexpected output %T", output)
+	}
+
+	for _, listed := range page.Accounts {
+		if _, err := w.accountRepository.UpsertDiscoveredAccount(ctx, step.TenantId, step.Resource, listed); err != nil {
+			return "", fmt.Errorf("save account: %w", err)
 		}
 	}
 

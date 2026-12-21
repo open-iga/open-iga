@@ -1,7 +1,7 @@
 get:
     operationId: getWorkflow
     description: >-
-        Get a built-in workflow: discovery or identity-sync. Its steps are built from the managed systems at each run.
+        Get a built-in workflow: discovery, identity-sync or account-discovery. Its steps are built from the managed systems at each run.
     parameters:
         - &workflowName
           name: name

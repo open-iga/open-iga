@@ -200,7 +200,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Get a built-in workflow: discovery or identity-sync. Its steps are built from the managed systems at each run. */
+        /** @description Get a built-in workflow: discovery, identity-sync or account-discovery. Its steps are built from the managed systems at each run. */
         get: operations["getWorkflow"];
         put?: never;
         post?: never;
@@ -219,7 +219,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Start a run of a built-in workflow: discovery or identity-sync. The run goes on in the background; follow it with the run id. */
+        /** @description Start a run of a built-in workflow: discovery, identity-sync or account-discovery. The run goes on in the background; follow it with the run id. */
         post: operations["startWorkflow"];
         delete?: never;
         options?: never;

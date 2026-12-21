@@ -385,19 +385,19 @@ func (m *MockAccountRepository) EXPECT() *MockAccountRepositoryMockRecorder {
 	return m.recorder
 }
 
-// UpsertAccount mocks base method.
-func (m *MockAccountRepository) UpsertAccount(ctx context.Context, tenantId, identityId uuid.UUID, externalId string) (*domain.Account, error) {
+// UpsertDiscoveredAccount mocks base method.
+func (m *MockAccountRepository) UpsertDiscoveredAccount(ctx context.Context, tenantId uuid.UUID, resource string, listed domain.ListedAccount) (*domain.Account, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpsertAccount", ctx, tenantId, identityId, externalId)
+	ret := m.ctrl.Call(m, "UpsertDiscoveredAccount", ctx, tenantId, resource, listed)
 	ret0, _ := ret[0].(*domain.Account)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// UpsertAccount indicates an expected call of UpsertAccount.
-func (mr *MockAccountRepositoryMockRecorder) UpsertAccount(ctx, tenantId, identityId, externalId any) *gomock.Call {
+// UpsertDiscoveredAccount indicates an expected call of UpsertDiscoveredAccount.
+func (mr *MockAccountRepositoryMockRecorder) UpsertDiscoveredAccount(ctx, tenantId, resource, listed any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertAccount", reflect.TypeOf((*MockAccountRepository)(nil).UpsertAccount), ctx, tenantId, identityId, externalId)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertDiscoveredAccount", reflect.TypeOf((*MockAccountRepository)(nil).UpsertDiscoveredAccount), ctx, tenantId, resource, listed)
 }
 
 // MockEntitlementCatalogRepository is a mock of EntitlementCatalogRepository interface.

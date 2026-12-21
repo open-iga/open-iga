@@ -101,6 +101,19 @@ func TestNewConnectorOperation_IdentityListReadsPageByCursor(t *testing.T) {
 	assert.Equal(t, IdentityListInput{Tenant: ConnectorTenant{ID: "company-1"}, Cursor: &nextCursor}, nextPage)
 }
 
+func TestNewConnectorOperation_AccountListReadsPageByCursor(t *testing.T) {
+	tenant := &ManagedSystemTenant{ExternalId: "acct-1"}
+
+	firstPage, err := NewConnectorOperation(AccountActionKind, "list", OperationData{Tenant: tenant})
+	require.NoError(t, err)
+	assert.Equal(t, AccountListInput{Tenant: ConnectorTenant{ID: "acct-1"}, Cursor: nil}, firstPage)
+
+	nextCursor := "p2"
+	nextPage, err := NewConnectorOperation(AccountActionKind, "list", OperationData{Tenant: tenant, Cursor: nextCursor})
+	require.NoError(t, err)
+	assert.Equal(t, AccountListInput{Tenant: ConnectorTenant{ID: "acct-1"}, Cursor: &nextCursor}, nextPage)
+}
+
 func TestNewConnectorOperation_NeedsProvisionedAccount(t *testing.T) {
 	tenant := &ManagedSystemTenant{ExternalId: "acct-1"}
 

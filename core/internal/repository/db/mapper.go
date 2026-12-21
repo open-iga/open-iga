@@ -59,8 +59,10 @@ func (a *Account) ToDomain() *domain.Account {
 	return &domain.Account{
 		Id:         a.ID.String(),
 		TenantId:   a.TenantID.String(),
-		IdentityId: a.IdentityID.String(),
-		ExternalId: a.ExternalID.String,
+		Resource:   a.Resource,
+		ExternalId: a.ExternalID,
+		Email:      a.Email.String,
 		Enabled:    a.Enabled,
+		Kind:       domain.AccountKind(a.Kind),
 	}
 }

@@ -20,6 +20,8 @@ const (
 	WorkflowTypeDiscovery WorkflowType = "discovery"
 	// WorkflowTypeIdentitySync reads the people of the source systems into the identities.
 	WorkflowTypeIdentitySync WorkflowType = "identity-sync"
+	// WorkflowTypeAccountDiscovery reads the accounts of the sink systems.
+	WorkflowTypeAccountDiscovery WorkflowType = "account-discovery"
 	// defaultCron is every day at midnight UTC; a cron has a seconds field first.
 	defaultCron = "0 0 0 * * *"
 )
@@ -50,8 +52,9 @@ type WorkflowRun struct {
 }
 
 var workflowTypes = map[WorkflowType]WorkflowTypeSpec{
-	WorkflowTypeDiscovery:    {Action: "discover", Kind: EntitlementKind, DefaultCron: defaultCron},
-	WorkflowTypeIdentitySync: {Action: "list", Kind: IdentityKind, DefaultCron: defaultCron},
+	WorkflowTypeDiscovery:        {Action: "discover", Kind: EntitlementKind, DefaultCron: defaultCron},
+	WorkflowTypeIdentitySync:     {Action: "list", Kind: IdentityKind, DefaultCron: defaultCron},
+	WorkflowTypeAccountDiscovery: {Action: "list", Kind: AccountActionKind, DefaultCron: defaultCron},
 }
 
 // GetWorkflowType is false when no workflow type has the name.

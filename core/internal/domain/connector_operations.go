@@ -81,7 +81,7 @@ var operationBuilders = map[ConnectorKind]map[string]func(OperationData) (Connec
 		"delete":  buildAccountIDInput(func(input AccountIDInput) ConnectorOperation { return AccountDeleteInput(input) }),
 		"read":    buildAccountIDInput(func(input AccountIDInput) ConnectorOperation { return AccountReadInput(input) }),
 		"list": func(data OperationData) (ConnectorOperation, error) {
-			return AccountListInput{Tenant: data.connectorTenant(), Cursor: nil}, nil
+			return AccountListInput{Tenant: data.connectorTenant(), Cursor: data.toCursorPointer()}, nil
 		},
 	},
 	EntitlementKind: {

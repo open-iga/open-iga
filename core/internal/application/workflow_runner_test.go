@@ -55,6 +55,23 @@ func TestWorkflowService_ExecuteConnectorOperation(t *testing.T) {
 		require.NoError(t, svc.ExecuteConnectorOperation(ctx, step))
 	})
 
+	t.Run("account list saves every account of every page, also an account without an email", func(t *testing.T) {
+		svc, mocks := setupWorkflowService(t)
+		grace := domain.ListedAccount{AccountID: "arn:grace", Email: "grace@acme.com", Enabled: true, Kind: domain.AccountKindHuman}
+		deployer := domain.ListedAccount{AccountID: "arn:deployer", Enabled: true, Kind: domain.AccountKindService}
+		mocks.connectorService.EXPECT().
+			Execute(ctx, "aws", "iam-user", domain.AccountActionKind, "list", domain.OperationRef{TenantId: tenantId, Cursor: ""}).
+			Return(domain.AccountListOutput{Accounts: []domain.ListedAccount{grace}, NextCursor: "p2"}, nil)
+		mocks.connectorService.EXPECT().
+			Execute(ctx, "aws", "iam-user", domain.AccountActionKind, "list", domain.OperationRef{TenantId: tenantId, Cursor: "p2"}).
+			Return(domain.AccountListOutput{Accounts: []domain.ListedAccount{deployer}}, nil)
+		mocks.account.EXPECT().UpsertDiscoveredAccount(ctx, tenantId, "iam-user", grace).Return(&domain.Account{}, nil)
+		mocks.account.EXPECT().UpsertDiscoveredAccount(ctx, tenantId, "iam-user", deployer).Return(&domain.Account{}, nil)
+
+		step := domain.WorkflowStep{Name: "list-aws", System: "aws", TenantId: tenantId, Resource: "iam-user", Kind: domain.AccountActionKind, Action: "list"}
+		require.NoError(t, svc.ExecuteConnectorOperation(ctx, step))
+	})
+
 	t.Run("discover stops when the connector repeats a cursor", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		mocks.connectorService.EXPECT().Execute(ctx, "aws", "iam-user", domain.EntitlementKind, "discover", gomock.Any()).
