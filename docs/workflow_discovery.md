@@ -26,7 +26,7 @@ Discovery fills the entitlement catalog. The catalog is the list of entitlements
 ## Rules and limits
 
 - `discovery` is a built-in workflow. An admin cannot create, change or delete it. Only the built-in workflows exist.
-- Discovery reads only entitlements of sink connectors. The [identity sync workflow](workflow_identity_sync.md) reads identities from source connectors.
+- Discovery reads only entitlements of sink connectors. The [identity sync workflow](workflow_identity_sync.md) reads identities from source connectors, and the [account discovery workflow](workflow_account_discovery.md) reads accounts from sink connectors.
 - The schedule is every day at midnight UTC (`0 0 0 * * *`). The cron has a seconds field first and uses UTC.
 - The schedule is set in the code. open-iga saves it at each start and replaces the saved one. The API cannot change or disable it. To run discovery at another time, start it with `startWorkflow`.
 - Only one discovery run runs at a time. Other runs wait in a queue.
@@ -47,6 +47,6 @@ Discovery fills the entitlement catalog. The catalog is the list of entitlements
 | Error | Cause | What to do |
 | ----- | ----- | ---------- |
 | `204` on `startWorkflow` | No managed system has an entitlement resource with `discover`. | Onboard a sink connector first. |
-| `404` on `startWorkflow` or `getWorkflow` | The name is not a built-in workflow. | Use `discovery` or `identity-sync`. |
+| `404` on `startWorkflow` or `getWorkflow` | The name is not a built-in workflow. | Use `discovery`, `identity-sync` or `account-discovery`. |
 | `500` `workflow engine is not ready` | The workflow engine has not started yet, for example the database is not reachable. | Wait, then try again. Check the database. |
 | Step `failed` | The connector failed, or it returned the same cursor two times. | Read the step `error`. Fix the connector or the system, then start a new run. |

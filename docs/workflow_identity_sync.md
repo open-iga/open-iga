@@ -54,7 +54,7 @@ Identity sync imports the people of the HR systems into open-iga. Drift detectio
 | Error | Cause | What to do |
 | ----- | ----- | ---------- |
 | `204` on `startWorkflow` | No source system has an identity resource with `list`. | Onboard a source connector first. |
-| `404` on `startWorkflow` or `getWorkflow` | The name is not a built-in workflow. | Use `discovery` or `identity-sync`. |
+| `404` on `startWorkflow` or `getWorkflow` | The name is not a built-in workflow. | Use `discovery`, `identity-sync` or `account-discovery`. |
 | `500` `workflow engine is not ready` | The workflow engine has not started yet, for example the database is not reachable. | Wait, then try again. Check the database. |
 | Step `failed` | The connector failed, it returned the same cursor two times, or it returned a status that is not `pending`, `active` or `inactive`. | Read the step `error`. Fix the connector or the system, then start a new run. |
 | Warning log `skipped a source person ...` | The person has no email, or the person is new and another person of the tenant has the email. | Fix the record in the source system. The next run picks it up. |
