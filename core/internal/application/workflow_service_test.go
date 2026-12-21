@@ -20,6 +20,7 @@ type workflowMocks struct {
 	discovery        *testutil.MockDiscoveryService
 	entitlement      *testutil.MockEntitlementCatalogRepository
 	identity         *testutil.MockIdentityRepository
+	account          *testutil.MockAccountRepository
 }
 
 func setupWorkflowService(t *testing.T) (*WorkflowService, workflowMocks) {
@@ -30,8 +31,9 @@ func setupWorkflowService(t *testing.T) (*WorkflowService, workflowMocks) {
 		discovery:        testutil.NewMockDiscoveryService(ctrl),
 		entitlement:      testutil.NewMockEntitlementCatalogRepository(ctrl),
 		identity:         testutil.NewMockIdentityRepository(ctrl),
+		account:          testutil.NewMockAccountRepository(ctrl),
 	}
-	svc := NewWorkflowService(testutil.NewTestLogger(), mocks.engine, mocks.connectorService, mocks.discovery, mocks.entitlement, mocks.identity)
+	svc := NewWorkflowService(testutil.NewTestLogger(), mocks.engine, mocks.connectorService, mocks.discovery, mocks.entitlement, mocks.identity, mocks.account)
 	close(svc.engineReady)
 	return svc, mocks
 }

@@ -20,6 +20,7 @@ type WorkflowService struct {
 	discoveryService             contract.DiscoveryService
 	entitlementCatalogRepository contract.EntitlementCatalogRepository
 	identityRepository           contract.IdentityRepository
+	accountRepository            contract.AccountRepository
 	// engineReady is closed once the engine has launched; the calls that need the engine fail until then.
 	engineReady chan struct{}
 	// engineLaunchRetryInterval is the wait before launching the engine again after a failed launch.
@@ -28,7 +29,7 @@ type WorkflowService struct {
 
 var _ contract.WorkflowService = (*WorkflowService)(nil)
 
-func NewWorkflowService(logger *slog.Logger, workflowEngine contract.WorkflowEngine, connectorService contract.ConnectorService, discoveryService contract.DiscoveryService, entitlementCatalogRepository contract.EntitlementCatalogRepository, identityRepository contract.IdentityRepository) *WorkflowService {
+func NewWorkflowService(logger *slog.Logger, workflowEngine contract.WorkflowEngine, connectorService contract.ConnectorService, discoveryService contract.DiscoveryService, entitlementCatalogRepository contract.EntitlementCatalogRepository, identityRepository contract.IdentityRepository, accountRepository contract.AccountRepository) *WorkflowService {
 	return &WorkflowService{
 		logger,
 		workflowEngine,
@@ -36,6 +37,7 @@ func NewWorkflowService(logger *slog.Logger, workflowEngine contract.WorkflowEng
 		discoveryService,
 		entitlementCatalogRepository,
 		identityRepository,
+		accountRepository,
 		make(chan struct{}),
 		engineLaunchRetryInterval,
 	}
