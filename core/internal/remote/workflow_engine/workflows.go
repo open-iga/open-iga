@@ -15,26 +15,15 @@ type stepInput struct {
 	Step  domain.WorkflowStep `json:"step"`
 }
 
-// executeWorkflowRun runs the steps stage by stage. A failed step stops the run before the next stage.
+// executeWorkflowRun starts every step at once and waits for all of them, then finishes the run.
 func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (string, error) {
 	workflowId, err := dbos.GetWorkflowID(ctx)
 	if err != nil {
 		return "", fmt.Errorf("get run id: %w", err)
 	}
 
-	for _, stage := range run.ListStages() {
-		if err := e.executeWorkflowStage(ctx, workflowId, stage); err != nil {
-			return "", err
-		}
-	}
-
-	return "", nil
-}
-
-// executeWorkflowStage starts every step of a stage at once and waits for all of them.
-func (e *Engine) executeWorkflowStage(ctx dbos.Context, workflowId string, stage []domain.WorkflowStep) error {
-	handles := make([]dbos.WorkflowHandle[string], 0, len(stage))
-	for _, step := range stage {
+	handles := make([]dbos.WorkflowHandle[string], 0, len(run.Steps))
+	for _, step := range run.Steps {
 		handle, err := dbos.RunWorkflow(
 			ctx,
 			e.executeWorkflowStep,
@@ -42,7 +31,7 @@ func (e *Engine) executeWorkflowStage(ctx dbos.Context, workflowId string, stage
 			dbos.WithWorkflowID(buildStepWorkflowId(workflowId, step.Name)),
 		)
 		if err != nil {
-			return fmt.Errorf("start step %s: %w", step.Name, err)
+			return "", fmt.Errorf("start step %s: %w", step.Name, err)
 		}
 
 		handles = append(handles, handle)
@@ -55,7 +44,19 @@ func (e *Engine) executeWorkflowStage(ctx dbos.Context, workflowId string, stage
 		}
 	}
 
-	return errors.Join(failures...)
+	if err := errors.Join(failures...); err != nil {
+		return "", err
+	}
+
+	// The finish step runs only when every step succeeded, so it reads complete data.
+	_, err = dbos.RunAsStep(ctx, func(stepCtx context.Context) (string, error) {
+		return "", e.workflowRunFinisher(stepCtx, run)
+	}, dbos.WithStepName(finishStepName))
+	if err != nil {
+		return "", fmt.Errorf("finish run %s: %w", workflowId, err)
+	}
+
+	return "", nil
 }
 
 // executeWorkflowStep runs one step. It is a workflow of its own so each step has its own status, and a failed step stops no other.

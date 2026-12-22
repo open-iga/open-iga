@@ -116,3 +116,18 @@ func (w *WorkflowService) saveDiscoveredAccounts(ctx context.Context, step domai
 
 	return page.NextCursor, nil
 }
+
+// FinishWorkflowRun is the finisher the workflow engine launches with: it runs after all steps of a run succeeded.
+func (w *WorkflowService) FinishWorkflowRun(ctx context.Context, run domain.WorkflowRun) error {
+	if run.Type == domain.WorkflowTypeIdentityDrift {
+		return w.detectIdentityDrift(ctx)
+	}
+
+	return nil
+}
+
+// detectIdentityDrift compares the saved accounts with the saved identities.
+// TODO: find the accounts whose owner left and the accounts with no owner (M3 step 3).
+func (w *WorkflowService) detectIdentityDrift(_ context.Context) error {
+	return nil
+}

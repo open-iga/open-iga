@@ -47,6 +47,6 @@ Account discovery reads the accounts that exist in the sink systems. Drift detec
 | Error | Cause | What to do |
 | ----- | ----- | ---------- |
 | `204` on `startWorkflow` | No managed system has an account resource with `list`. | Onboard a sink connector with `list` first. |
-| `404` on `startWorkflow` or `getWorkflow` | The name is not a built-in workflow. | Use `discovery`, `identity-sync` or `account-discovery`. |
+| `404` on `startWorkflow` or `getWorkflow` | The name is not a built-in workflow. | Use `discovery`, `identity-sync`, `account-discovery` or `identity-drift`. |
 | `500` `workflow engine is not ready` | The workflow engine has not started yet, for example the database is not reachable. | Wait, then try again. Check the database. |
 | Step `failed` | The connector failed, or it returned the same cursor two times. | Read the step `error`. Fix the connector or the system, then start a new run. |

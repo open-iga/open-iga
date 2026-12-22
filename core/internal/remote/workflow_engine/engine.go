@@ -23,6 +23,7 @@ const (
 
 	runWorkflowName  = "run"
 	stepWorkflowName = "step"
+	finishStepName   = "finish"
 	// scheduledWorkflowName is the DBOS workflow every schedule fires; the schedule's context names the workflow to start.
 	scheduledWorkflowName = "scheduled"
 	// scheduleTimezone is the timezone the cron expressions are read in.
@@ -33,11 +34,12 @@ const (
 )
 
 // Engine runs workflow runs on DBOS, which keeps their state in the core's database (schema dbos).
-// A run is one DBOS workflow that starts one child workflow per step, stage by stage, so each step has its own status.
+// A run is one DBOS workflow that starts one child workflow per step, so each step has its own status.
 type Engine struct {
 	databaseUrl              string
 	logger                   *slog.Logger
 	workflowStepRunner       domain.WorkflowStepRunner
+	workflowRunFinisher      domain.WorkflowRunFinisher
 	scheduledWorkflowStarter domain.ScheduledWorkflowStarter
 	queues                   map[domain.WorkflowType]dbos.Queue
 	// mutex guards dbosCtx: Launch sets it in the background while Shutdown may read it.
@@ -48,10 +50,10 @@ type Engine struct {
 var _ contract.WorkflowEngine = (*Engine)(nil)
 
 func NewEngine(databaseUrl string, logger *slog.Logger) *Engine {
-	return &Engine{databaseUrl: databaseUrl, logger: logger, workflowStepRunner: nil, scheduledWorkflowStarter: nil, queues: nil, mutex: sync.Mutex{}, dbosCtx: nil}
+	return &Engine{databaseUrl: databaseUrl, logger: logger, workflowStepRunner: nil, workflowRunFinisher: nil, scheduledWorkflowStarter: nil, queues: nil, mutex: sync.Mutex{}, dbosCtx: nil}
 }
 
-func (e *Engine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowStepRunner, workflowTypes map[domain.WorkflowType]domain.WorkflowTypeSpec, scheduledWorkflowStarter domain.ScheduledWorkflowStarter) error {
+func (e *Engine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowStepRunner, workflowRunFinisher domain.WorkflowRunFinisher, workflowTypes map[domain.WorkflowType]domain.WorkflowTypeSpec, scheduledWorkflowStarter domain.ScheduledWorkflowStarter) error {
 	dbosCtx, err := dbos.NewContext(ctx, dbos.Config{
 		AppName:            appName,
 		DatabaseURL:        e.databaseUrl,
@@ -63,6 +65,7 @@ func (e *Engine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowS
 	}
 
 	e.workflowStepRunner = workflowStepRunner
+	e.workflowRunFinisher = workflowRunFinisher
 	e.scheduledWorkflowStarter = scheduledWorkflowStarter
 	dbos.RegisterWorkflow(dbosCtx, e.executeWorkflowRun, dbos.WithWorkflowName(runWorkflowName))
 	dbos.RegisterWorkflow(dbosCtx, e.executeWorkflowStep, dbos.WithWorkflowName(stepWorkflowName))
@@ -155,38 +158,23 @@ func (e *Engine) Get(_ context.Context, runId string) (domain.WorkflowRunState, 
 		return domain.WorkflowRunState{}, fmt.Errorf("get steps of run %s: %w", runId, err)
 	}
 
-	return domain.WorkflowRunState{
-		Id:    runId,
-		Name:  string(run.Type),
-		Steps: toWorkflowStepStates(runId, run, runs[0].Status, workflowSteps),
-	}, nil
-}
-
-// toWorkflowStepStates gives the steps in run order. A step with no workflow of its own in a stopped run never started, so it is skipped.
-func toWorkflowStepStates(runId string, run domain.WorkflowRun, runStatus dbos.WorkflowStatusType, workflowSteps []dbos.WorkflowStatus) []domain.WorkflowStepState {
 	// This additional step is to preserve ordering
 	workflowStepById := make(map[string]dbos.WorkflowStatus, len(workflowSteps))
 	for _, workflowStep := range workflowSteps {
 		workflowStepById[workflowStep.ID] = workflowStep
 	}
 
-	stepStates := make([]domain.WorkflowStepState, 0, len(run.Steps))
+	workflowRunState := domain.WorkflowRunState{
+		Id:    runId,
+		Name:  string(run.Type),
+		Steps: make([]domain.WorkflowStepState, 0, len(run.Steps)),
+	}
 	for _, step := range run.Steps {
-		workflowStep, started := workflowStepById[buildStepWorkflowId(runId, step.Name)]
-		stepState := toWorkflowStepState(workflowStep, step.Name)
-
-		if !started && isWorkflowStopped(runStatus) {
-			stepState.Status = domain.WorkflowStepSkipped
-		}
-
-		stepStates = append(stepStates, stepState)
+		workflowStep := workflowStepById[buildStepWorkflowId(runId, step.Name)]
+		workflowRunState.Steps = append(workflowRunState.Steps, toWorkflowStepState(workflowStep, step.Name))
 	}
 
-	return stepStates
-}
-
-func isWorkflowStopped(status dbos.WorkflowStatusType) bool {
-	return status == dbos.WorkflowStatusError || status == dbos.WorkflowStatusCancelled || status == dbos.WorkflowStatusMaxRecoveryAttemptsExceeded
+	return workflowRunState, nil
 }
 
 func (e *Engine) Shutdown(timeout time.Duration) {

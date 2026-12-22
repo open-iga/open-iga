@@ -200,7 +200,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Get a built-in workflow: discovery, identity-sync or account-discovery. Its steps are built from the managed systems at each run. */
+        /** @description Get a built-in workflow: discovery, identity-sync, account-discovery or identity-drift. Its steps are built from the managed systems at each run. */
         get: operations["getWorkflow"];
         put?: never;
         post?: never;
@@ -219,7 +219,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Start a run of a built-in workflow: discovery, identity-sync or account-discovery. The run goes on in the background; follow it with the run id. */
+        /** @description Start a run of a built-in workflow: discovery, identity-sync, account-discovery or identity-drift. The run goes on in the background; follow it with the run id. */
         post: operations["startWorkflow"];
         delete?: never;
         options?: never;
@@ -436,7 +436,7 @@ export interface components {
         };
         /** @description When a workflow starts on its own. */
         "workflow-schedule": {
-            /** @description Cron expression in UTC with a seconds field first, e.g. `0 0 0 * * *` for every day at midnight. */
+            /** @description Cron expression in UTC with a seconds field first, e.g. `0 0 0 * * *` for every day at midnight. Empty when the workflow has no schedule and starts only when an admin starts it. */
             cron: string;
         };
     };
@@ -1066,10 +1066,10 @@ export interface operations {
                         steps: {
                             name: string;
                             /**
-                             * @description pending: waiting in the queue or running. succeeded. failed: see error. skipped: never started, because a step of an earlier stage failed.
+                             * @description pending: waiting in the queue or running. succeeded. failed: see error.
                              * @enum {string}
                              */
-                            status: "pending" | "succeeded" | "failed" | "skipped";
+                            status: "pending" | "succeeded" | "failed";
                             error?: string;
                             /** Format: date-time */
                             createdAt: string;

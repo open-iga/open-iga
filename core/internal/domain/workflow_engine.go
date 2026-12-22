@@ -15,6 +15,9 @@ var (
 // WorkflowStepRunner runs one step of a run; the engine calls it, it knows nothing of what a step does.
 type WorkflowStepRunner func(ctx context.Context, step WorkflowStep) error
 
+// WorkflowRunFinisher finishes a run after all its steps succeeded; the engine calls it, it knows nothing of what it does.
+type WorkflowRunFinisher func(ctx context.Context, run WorkflowRun) error
+
 // ScheduledWorkflowStarter starts a run of the named workflow; the engine calls it on each tick of the workflow's schedule.
 type ScheduledWorkflowStarter func(ctx context.Context, workflowName string) error
 
@@ -30,8 +33,6 @@ const (
 	WorkflowStepPending   WorkflowStepStatus = "pending"
 	WorkflowStepSucceeded WorkflowStepStatus = "succeeded"
 	WorkflowStepFailed    WorkflowStepStatus = "failed"
-	// WorkflowStepSkipped is a step of a stage that never started, because a step of an earlier stage failed.
-	WorkflowStepSkipped WorkflowStepStatus = "skipped"
 )
 
 type WorkflowStepState struct {

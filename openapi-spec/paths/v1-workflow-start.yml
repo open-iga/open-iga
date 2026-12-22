@@ -1,7 +1,7 @@
 post:
     operationId: startWorkflow
     description: >-
-        Start a run of a built-in workflow: discovery, identity-sync or account-discovery.
+        Start a run of a built-in workflow: discovery, identity-sync, account-discovery or identity-drift.
         The run goes on in the background; follow it with the run id.
     parameters:
         - name: name

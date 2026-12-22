@@ -74,6 +74,37 @@ func TestWorkflowService_StartDiscovery(t *testing.T) {
 		assert.NotEmpty(t, runId)
 	})
 
+	t.Run("identity-drift syncs the HR source and discovers the accounts of all sinks", func(t *testing.T) {
+		svc, mocks := setupWorkflowService(t)
+		mocks.discovery.EXPECT().ListTargets(ctx, domain.IdentityKind, "list").Return([]domain.DiscoveryTarget{
+			{SystemId: "system-3", SystemName: "personio", TenantId: tenantId, TenantName: "acme", Resource: "employee"},
+		}, nil)
+		mocks.discovery.EXPECT().ListTargets(ctx, domain.AccountActionKind, "list").Return([]domain.DiscoveryTarget{
+			{SystemId: "system-2", SystemName: "aws", TenantId: awsTenantId, TenantName: "production", Resource: "iam-user"},
+		}, nil)
+		mocks.engine.EXPECT().Start(ctx, gomock.Any(), domain.WorkflowRun{Type: domain.WorkflowTypeIdentityDrift, Steps: []domain.WorkflowStep{
+			{Name: "system-3-" + tenantId.String() + "-employee", System: "personio", TenantId: tenantId, Resource: "employee", Kind: domain.IdentityKind, Action: "list"},
+			{Name: "system-2-" + awsTenantId.String() + "-iam-user", System: "aws", TenantId: awsTenantId, Resource: "iam-user", Kind: domain.AccountActionKind, Action: "list"},
+		}}).Return(nil)
+
+		runId, err := svc.StartWorkflow(ctx, "identity-drift")
+
+		require.NoError(t, err)
+		assert.NotEmpty(t, runId)
+	})
+
+	t.Run("identity-drift refuses a second identity source system", func(t *testing.T) {
+		svc, mocks := setupWorkflowService(t)
+		mocks.discovery.EXPECT().ListTargets(ctx, domain.IdentityKind, "list").Return([]domain.DiscoveryTarget{
+			{SystemId: "system-3", SystemName: "personio", TenantId: tenantId, TenantName: "acme", Resource: "employee"},
+			{SystemId: "system-4", SystemName: "workday", TenantId: awsTenantId, TenantName: "acme", Resource: "worker"},
+		}, nil)
+
+		_, err := svc.StartWorkflow(ctx, "identity-drift")
+
+		assert.ErrorIs(t, err, domain.ErrMultipleIdentitySources)
+	})
+
 	t.Run("starts nothing when there is no target", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		mocks.discovery.EXPECT().ListTargets(ctx, domain.EntitlementKind, "discover").Return(nil, nil)
@@ -110,7 +141,7 @@ func TestWorkflowService_LaunchEngine(t *testing.T) {
 	t.Run("workflow runs are refused until the engine has launched", func(t *testing.T) {
 		svc, mocks := setupWorkflowService(t)
 		svc.engineReady = make(chan struct{}) // the helper opens it; here the engine has not launched
-		mocks.engine.EXPECT().Launch(ctx, gomock.Any(), domain.ListWorkflowTypes(), gomock.Any()).Return(nil)
+		mocks.engine.EXPECT().Launch(ctx, gomock.Any(), gomock.Any(), domain.ListWorkflowTypes(), gomock.Any()).Return(nil)
 
 		_, err := svc.StartWorkflow(ctx, "discovery")
 		assert.ErrorIs(t, err, domain.ErrWorkflowEngineNotReady)
@@ -126,8 +157,8 @@ func TestWorkflowService_LaunchEngine(t *testing.T) {
 		svc.engineReady = make(chan struct{})
 		svc.engineLaunchRetryInterval = time.Millisecond
 		gomock.InOrder(
-			mocks.engine.EXPECT().Launch(ctx, gomock.Any(), domain.ListWorkflowTypes(), gomock.Any()).Return(errors.New("database down")),
-			mocks.engine.EXPECT().Launch(ctx, gomock.Any(), domain.ListWorkflowTypes(), gomock.Any()).Return(nil),
+			mocks.engine.EXPECT().Launch(ctx, gomock.Any(), gomock.Any(), domain.ListWorkflowTypes(), gomock.Any()).Return(errors.New("database down")),
+			mocks.engine.EXPECT().Launch(ctx, gomock.Any(), gomock.Any(), domain.ListWorkflowTypes(), gomock.Any()).Return(nil),
 		)
 
 		svc.LaunchEngine(ctx)

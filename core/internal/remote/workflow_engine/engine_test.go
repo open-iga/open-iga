@@ -33,6 +33,11 @@ func (c *calls) run(_ context.Context, step domain.WorkflowStep) error {
 	return nil
 }
 
+// finish records the run as a call named "finish". It fails when "finish" is in failing.
+func (c *calls) finish(_ context.Context, _ domain.WorkflowRun) error {
+	return c.run(context.Background(), domain.WorkflowStep{Name: finishStepName, System: "", TenantId: uuid.Nil, Resource: "", Kind: "", Action: ""})
+}
+
 func (c *calls) count(name string) int {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
@@ -50,21 +55,12 @@ func step(name string) domain.WorkflowStep {
 }
 
 func run(workflowType domain.WorkflowType, stepNames ...string) domain.WorkflowRun {
-	return stagedRun(workflowType, stepNames)
-}
-
-// stagedRun puts the step names of each list in the stage of the list's index.
-func stagedRun(workflowType domain.WorkflowType, stages ...[]string) domain.WorkflowRun {
-	workflowRun := domain.WorkflowRun{Type: workflowType, Steps: nil}
-	for stage, stepNames := range stages {
-		for _, stepName := range stepNames {
-			stagedStep := step(stepName)
-			stagedStep.Stage = stage
-			workflowRun.Steps = append(workflowRun.Steps, stagedStep)
-		}
+	steps := make([]domain.WorkflowStep, 0, len(stepNames))
+	for _, stepName := range stepNames {
+		steps = append(steps, step(stepName))
 	}
 
-	return workflowRun
+	return domain.WorkflowRun{Type: workflowType, Steps: steps}
 }
 
 func getStepStatuses(state domain.WorkflowRunState) map[string]domain.WorkflowStepStatus {
@@ -84,9 +80,9 @@ func TestEngine(t *testing.T) {
 	databaseUrl, err := container.ConnectionString(ctx)
 	require.NoError(t, err)
 
-	launch := func(t *testing.T, runner domain.WorkflowStepRunner) *Engine {
+	launch := func(t *testing.T, recorded *calls) *Engine {
 		engine := NewEngine(databaseUrl, testutil.NewTestLogger())
-		require.NoError(t, engine.Launch(ctx, runner, nil, nil))
+		require.NoError(t, engine.Launch(ctx, recorded.run, recorded.finish, nil, nil))
 		t.Cleanup(func() { engine.Shutdown(5 * time.Second) })
 		return engine
 	}
@@ -99,31 +95,22 @@ func TestEngine(t *testing.T) {
 
 	t.Run("a failed step stops no other step", func(t *testing.T) {
 		recorded := &calls{failing: map[string]bool{"aws": true}}
-		engine := launch(t, recorded.run)
+		engine := launch(t, recorded)
 		require.NoError(t, engine.Start(ctx, "fail-run", run(domain.WorkflowTypeDiscovery, "aws", "github")))
 
 		waitFor(t, engine, "fail-run", map[string]domain.WorkflowStepStatus{"aws": domain.WorkflowStepFailed, "github": domain.WorkflowStepSucceeded})
 		assert.Equal(t, 1, recorded.count("aws"), "a failed step is not retried")
+		assert.Never(t, func() bool { return recorded.count(finishStepName) > 0 }, time.Second, 100*time.Millisecond, "a failed step skips the finish")
 	})
 
-	t.Run("a stage starts after every step of the stage before it succeeded", func(t *testing.T) {
+	t.Run("a run finishes after all its steps succeeded", func(t *testing.T) {
 		recorded := &calls{}
-		engine := launch(t, recorded.run)
-		require.NoError(t, engine.Start(ctx, "staged-run", stagedRun(domain.WorkflowTypeDiscovery, []string{"sync-a", "sync-b"}, []string{"detect"})))
+		engine := launch(t, recorded)
+		require.NoError(t, engine.Start(ctx, "finish-run", run(domain.WorkflowTypeIdentityDrift, "personio", "aws")))
 
-		waitFor(t, engine, "staged-run", map[string]domain.WorkflowStepStatus{"sync-a": domain.WorkflowStepSucceeded, "sync-b": domain.WorkflowStepSucceeded, "detect": domain.WorkflowStepSucceeded})
-		recorded.mutex.Lock()
-		defer recorded.mutex.Unlock()
-		assert.Equal(t, "detect", recorded.names[2], "detect runs last")
-	})
-
-	t.Run("a failed step skips the next stage", func(t *testing.T) {
-		recorded := &calls{failing: map[string]bool{"sync-a": true}}
-		engine := launch(t, recorded.run)
-		require.NoError(t, engine.Start(ctx, "stopped-run", stagedRun(domain.WorkflowTypeDiscovery, []string{"sync-a", "sync-b"}, []string{"detect"})))
-
-		waitFor(t, engine, "stopped-run", map[string]domain.WorkflowStepStatus{"sync-a": domain.WorkflowStepFailed, "sync-b": domain.WorkflowStepSucceeded, "detect": domain.WorkflowStepSkipped})
-		assert.Never(t, func() bool { return recorded.count("detect") > 0 }, time.Second, 100*time.Millisecond)
+		require.Eventually(t, func() bool { return recorded.count(finishStepName) == 1 }, 15*time.Second, 50*time.Millisecond)
+		assert.Equal(t, 1, recorded.count("personio"))
+		assert.Equal(t, 1, recorded.count("aws"))
 	})
 
 	t.Run("launch saves the cron of each built-in workflow, which fires the starter", func(t *testing.T) {
@@ -134,12 +121,12 @@ func TestEngine(t *testing.T) {
 		}
 		everySecond := map[domain.WorkflowType]domain.WorkflowTypeSpec{domain.WorkflowTypeDiscovery: {Action: "discover", Kind: domain.EntitlementKind, DefaultCron: "* * * * * *"}}
 		first := NewEngine(databaseUrl, testutil.NewTestLogger())
-		require.NoError(t, first.Launch(ctx, nil, everySecond, starter))
+		require.NoError(t, first.Launch(ctx, nil, nil, everySecond, starter))
 		assert.Equal(t, string(domain.WorkflowTypeDiscovery), <-started)
 		first.Shutdown(5 * time.Second)
 
 		second := NewEngine(databaseUrl, testutil.NewTestLogger())
-		require.NoError(t, second.Launch(ctx, nil, domain.ListWorkflowTypes(), starter))
+		require.NoError(t, second.Launch(ctx, nil, nil, domain.ListWorkflowTypes(), starter))
 		t.Cleanup(func() { second.Shutdown(5 * time.Second) })
 		saved, err := dbos.GetSchedule(second.dbosCtx, string(domain.WorkflowTypeDiscovery))
 		require.NoError(t, err)
@@ -149,7 +136,7 @@ func TestEngine(t *testing.T) {
 	t.Run("launch fails for a cron that is not valid", func(t *testing.T) {
 		invalid := map[domain.WorkflowType]domain.WorkflowTypeSpec{"broken": {Action: "discover", Kind: domain.EntitlementKind, DefaultCron: "not a cron"}}
 		engine := NewEngine(databaseUrl, testutil.NewTestLogger())
-		assert.Error(t, engine.Launch(ctx, nil, invalid, nil))
+		assert.Error(t, engine.Launch(ctx, nil, nil, invalid, nil))
 	})
 
 	t.Run("a workflow runs one run at a time and does not slow other workflows", func(t *testing.T) {
@@ -169,7 +156,7 @@ func TestEngine(t *testing.T) {
 			return nil
 		}
 		engine := NewEngine(databaseUrl, testutil.NewTestLogger())
-		require.NoError(t, engine.Launch(ctx, runner, domain.ListWorkflowTypes(), nil))
+		require.NoError(t, engine.Launch(ctx, runner, (&calls{}).finish, domain.ListWorkflowTypes(), nil))
 		t.Cleanup(func() { engine.Shutdown(5 * time.Second) })
 
 		require.NoError(t, engine.Start(ctx, "queue-first", run(domain.WorkflowTypeDiscovery, "slow")))
@@ -185,13 +172,13 @@ func TestEngine(t *testing.T) {
 	})
 
 	t.Run("rejects an invalid run", func(t *testing.T) {
-		engine := launch(t, (&calls{}).run)
+		engine := launch(t, &calls{})
 		assert.ErrorIs(t, engine.Start(ctx, "bad-step-run", run(domain.WorkflowTypeDiscovery, "a/b")), domain.ErrInvalidWorkflow)
 		assert.ErrorIs(t, engine.Start(ctx, "bad-name-run", run("onboarding", "a")), domain.ErrInvalidWorkflow)
 	})
 
 	t.Run("an unknown run is not found", func(t *testing.T) {
-		engine := launch(t, (&calls{}).run)
+		engine := launch(t, &calls{})
 		_, err := engine.Get(ctx, "no-such-run")
 		assert.ErrorIs(t, err, domain.ErrWorkflowRunNotFound)
 	})
