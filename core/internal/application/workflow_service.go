@@ -86,19 +86,29 @@ func (w *WorkflowService) isEngineReady() error {
 	}
 }
 
+// getPublicWorkflowType treats a workflow type that is not public as not found.
+func getPublicWorkflowType(name string) (domain.WorkflowType, domain.WorkflowTypeSpec, error) {
+	workflowType, spec, ok := domain.GetWorkflowType(name)
+	if !ok || !spec.Public {
+		return "", domain.WorkflowTypeSpec{}, fmt.Errorf("%w: %s", domain.ErrWorkflowNotFound, name)
+	}
+
+	return workflowType, spec, nil
+}
+
 func (w *WorkflowService) GetWorkflow(_ context.Context, name string) (domain.WorkflowTypeSpec, error) {
-	_, spec, ok := domain.GetWorkflowType(name)
-	if !ok {
-		return domain.WorkflowTypeSpec{}, fmt.Errorf("get workflow: %w: %s", domain.ErrWorkflowNotFound, name)
+	_, spec, err := getPublicWorkflowType(name)
+	if err != nil {
+		return domain.WorkflowTypeSpec{}, fmt.Errorf("get workflow: %w", err)
 	}
 
 	return spec, nil
 }
 
 func (w *WorkflowService) StartWorkflow(ctx context.Context, name string) (string, error) {
-	workflowType, spec, ok := domain.GetWorkflowType(name)
-	if !ok {
-		return "", fmt.Errorf("start workflow: %w: %s", domain.ErrWorkflowNotFound, name)
+	workflowType, spec, err := getPublicWorkflowType(name)
+	if err != nil {
+		return "", fmt.Errorf("start workflow: %w", err)
 	}
 
 	if workflowType == domain.WorkflowTypeIdentityDrift {
@@ -204,10 +214,14 @@ func buildTargetStepName(target domain.DiscoveryTarget) string {
 	return fmt.Sprintf("%s-%s-%s", target.SystemId, target.TenantId, target.Resource)
 }
 
-// GetRun treats a run of another workflow as not found.
+// GetRun treats a run of another workflow, or of a workflow that is not public, as not found.
 func (w *WorkflowService) GetRun(ctx context.Context, workflowName string, runId string) (domain.WorkflowRunState, error) {
 	if err := w.isEngineReady(); err != nil {
 		return domain.WorkflowRunState{}, fmt.Errorf("get workflow run: %w", err)
+	}
+
+	if _, _, err := getPublicWorkflowType(workflowName); err != nil {
+		return domain.WorkflowRunState{}, fmt.Errorf("%w: %s", domain.ErrWorkflowRunNotFound, runId)
 	}
 
 	state, err := w.workflowEngine.Get(ctx, runId)

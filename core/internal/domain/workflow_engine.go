@@ -11,6 +11,7 @@ var (
 	ErrWorkflowEngineNotReady = errors.New("workflow engine is not ready")
 	ErrWorkflowRunNotFound    = errors.New("workflow run not found")
 	ErrWorkflowNotFound       = errors.New("workflow not found")
+	ErrWorkflowRunActive      = errors.New("a run of the workflow is already active")
 )
 
 // WorkflowStepRunner runs one step of a run; the engine calls it, it knows nothing of what a step does.

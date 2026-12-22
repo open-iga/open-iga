@@ -46,7 +46,9 @@ Identity drift finds access that should not exist: accounts of people who left t
 - Only enabled human accounts count. A disabled account gives no access. Service accounts are ignored.
 - Only rows that the run saw count. An account that is gone from the sink is not a finding. A person that is gone from HR is not present.
 - open-iga compares by email only. It does not compare entitlements.
-- Only one drift run runs at a time. Other runs wait in a queue.
+- `identity-drift` is the only workflow that the API shows and starts.
+- Only one drift run can be active. `startWorkflow` returns `409` while a drift run waits or runs.
+- Only drift runs write identity sources and accounts, so no other run changes the rows during the detection.
 - open-iga does not change any account. The report is read-only.
 - The core compares the start time of the run with the time the database saved each row. The two clocks must be in sync.
 
@@ -60,6 +62,8 @@ Identity drift finds access that should not exist: accounts of people who left t
 | Error | Cause | What to do |
 | ----- | ----- | ---------- |
 | `500` `identity drift supports only one identity source system` on `startWorkflow` | More than one source system has an identity resource with `list`. | Keep one HR source system. |
+| `409` `a run of the workflow is already active` on `startWorkflow` | A drift run waits or runs. | Wait until its `status` is `succeeded` or `failed`, then start a new run. |
+| `404` on `startWorkflow`, `getWorkflow` or `getWorkflowRun` | The name is not `identity-drift`. | Use `identity-drift`. |
 | `500` `workflow engine is not ready` | The workflow engine has not started yet, for example the database is not reachable. | Wait, then try again. Check the database. |
 | Step `failed`, run `failed`, no `output` | A connector of the HR source or of a sink failed. | Read the step `error`. Fix the connector or the system, then start a new run. |
 | Run `failed`, all steps `succeeded`, no `output` | The detection failed, for example the database is not reachable. | Read the run `error`, then start a new run. |

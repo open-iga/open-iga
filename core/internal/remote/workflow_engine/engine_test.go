@@ -156,7 +156,8 @@ func TestEngine(t *testing.T) {
 		first.Shutdown(5 * time.Second)
 
 		second := NewEngine(databaseUrl, testutil.NewTestLogger())
-		require.NoError(t, second.Launch(ctx, nil, nil, domain.ListWorkflowTypes(), starter))
+		daily := map[domain.WorkflowType]domain.WorkflowTypeSpec{domain.WorkflowTypeDiscovery: {Action: "discover", Kind: domain.EntitlementKind, DefaultCron: "0 0 0 * * *"}}
+		require.NoError(t, second.Launch(ctx, nil, nil, daily, starter))
 		t.Cleanup(func() { second.Shutdown(5 * time.Second) })
 		saved, err := dbos.GetSchedule(second.dbosCtx, string(domain.WorkflowTypeDiscovery))
 		require.NoError(t, err)
@@ -169,7 +170,7 @@ func TestEngine(t *testing.T) {
 		assert.Error(t, engine.Launch(ctx, nil, nil, invalid, nil))
 	})
 
-	t.Run("a workflow runs one run at a time and does not slow other workflows", func(t *testing.T) {
+	t.Run("a workflow has one active run and does not block other workflows", func(t *testing.T) {
 		recorded := &calls{}
 		releaseSlowStep := make(chan struct{})
 
@@ -191,13 +192,13 @@ func TestEngine(t *testing.T) {
 
 		require.NoError(t, engine.Start(ctx, "queue-first", run(domain.WorkflowTypeDiscovery, "slow")))
 		require.Eventually(t, func() bool { return recorded.count("slow") == 1 }, 15*time.Second, 50*time.Millisecond)
-		require.NoError(t, engine.Start(ctx, "queue-second", run(domain.WorkflowTypeDiscovery, "fast")))
+		assert.ErrorIs(t, engine.Start(ctx, "queue-second", run(domain.WorkflowTypeDiscovery, "fast")), domain.ErrWorkflowRunActive)
 		require.NoError(t, engine.Start(ctx, "queue-identity-sync", run(domain.WorkflowTypeIdentitySync, "personio")))
-
 		require.Eventually(t, func() bool { return recorded.count("personio") == 1 }, 15*time.Second, 50*time.Millisecond, "identity-sync has its own queue")
-		assert.Never(t, func() bool { return recorded.count("fast") > 0 }, time.Second, 100*time.Millisecond, "the second discovery run waits for the first")
 
 		release()
+		waitForRun(t, engine, "queue-first", domain.WorkflowStepSucceeded)
+		require.NoError(t, engine.Start(ctx, "queue-third", run(domain.WorkflowTypeDiscovery, "fast")), "a run can start once the active run ended")
 		require.Eventually(t, func() bool { return recorded.count("fast") == 1 }, 15*time.Second, 50*time.Millisecond)
 	})
 

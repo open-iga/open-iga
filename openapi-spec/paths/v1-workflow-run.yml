@@ -5,7 +5,7 @@ get:
         - name: name
           in: path
           required: true
-          description: Name of the workflow, e.g. discovery
+          description: Name of the workflow, e.g. identity-drift
           schema:
               type: string
         - name: id

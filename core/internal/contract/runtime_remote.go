@@ -42,7 +42,7 @@ type WorkflowEngine interface {
 	// Launch starts the engine with the step runner that executes each step, the finisher it calls after all steps of a run succeeded, and the starter it calls on each tick of a schedule.
 	// It saves the default cron of each workflow type and gives each a queue of one run. It also picks up runs left from before a restart.
 	Launch(ctx context.Context, workflowStepRunner domain.WorkflowStepRunner, workflowRunFinisher domain.WorkflowRunFinisher, workflowTypes map[domain.WorkflowType]domain.WorkflowTypeSpec, scheduledWorkflowStarter domain.ScheduledWorkflowStarter) error
-	// Start begins a run under the given id. A run waits for the run of the same workflow before it. All steps run in parallel.
+	// Start begins a run under the given id. It fails with domain.ErrWorkflowRunActive while a run of the same workflow is active. All steps run in parallel.
 	Start(ctx context.Context, runId string, run domain.WorkflowRun) error
 	Get(ctx context.Context, runId string) (domain.WorkflowRunState, error)
 	Shutdown(timeout time.Duration)

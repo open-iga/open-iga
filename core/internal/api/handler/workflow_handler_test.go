@@ -57,18 +57,18 @@ func TestHandler_GetWorkflow(t *testing.T) {
 func TestHandler_StartWorkflow(t *testing.T) {
 	t.Run("returns 201 with the run id", func(t *testing.T) {
 		router, service := setupRouterWithMockWorkflowService(t)
-		service.EXPECT().StartWorkflow(gomock.Any(), "discovery").Return("run-1", nil)
+		service.EXPECT().StartWorkflow(gomock.Any(), "identity-drift").Return("run-1", nil)
 
-		rec := sendRequest(router, http.MethodPost, "/api/v1/workflows/discovery/runs", "")
+		rec := sendRequest(router, http.MethodPost, "/api/v1/workflows/identity-drift/runs", "")
 		assert.Equal(t, http.StatusCreated, rec.Code)
 		assert.JSONEq(t, `{"id": "run-1"}`, rec.Body.String())
 	})
 
-	t.Run("returns 204 when there is nothing to run", func(t *testing.T) {
+	t.Run("returns 409 while a run is active", func(t *testing.T) {
 		router, service := setupRouterWithMockWorkflowService(t)
-		service.EXPECT().StartWorkflow(gomock.Any(), "discovery").Return("", nil)
+		service.EXPECT().StartWorkflow(gomock.Any(), "identity-drift").Return("", domain.ErrWorkflowRunActive)
 
-		assert.Equal(t, http.StatusNoContent, sendRequest(router, http.MethodPost, "/api/v1/workflows/discovery/runs", "").Code)
+		assert.Equal(t, http.StatusConflict, sendRequest(router, http.MethodPost, "/api/v1/workflows/identity-drift/runs", "").Code)
 	})
 
 	t.Run("returns 404 for an unknown workflow", func(t *testing.T) {

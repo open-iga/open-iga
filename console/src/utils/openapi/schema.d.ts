@@ -200,7 +200,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Get a built-in workflow: discovery, identity-sync, account-discovery or identity-drift. Its steps are built from the managed systems at each run. */
+        /** @description Get a built-in workflow. Only identity-drift is shown. Its steps are built from the managed systems at each run. */
         get: operations["getWorkflow"];
         put?: never;
         post?: never;
@@ -219,7 +219,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Start a run of a built-in workflow: discovery, identity-sync, account-discovery or identity-drift. The run goes on in the background; follow it with the run id. */
+        /** @description Start a run of a built-in workflow. Only identity-drift can be started. The run goes on in the background; follow it with the run id. A workflow has at most one active run. */
         post: operations["startWorkflow"];
         delete?: never;
         options?: never;
@@ -1029,7 +1029,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Name of the workflow, e.g. discovery */
+                /** @description Name of the workflow, e.g. identity-drift */
                 name: string;
             };
             cookie?: never;
@@ -1048,15 +1048,9 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing to run, so no run started. This happens when no managed system has a resource for the workflow. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             401: components["responses"]["unauthenticated-error"];
             404: components["responses"]["not-found-error"];
+            409: components["responses"]["conflict-error"];
             500: components["responses"]["internal-server-error"];
         };
     };
@@ -1065,7 +1059,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Name of the workflow, e.g. discovery */
+                /** @description Name of the workflow, e.g. identity-drift */
                 name: string;
                 /** @description Id of the run */
                 id: string;

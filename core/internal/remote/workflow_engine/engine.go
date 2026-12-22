@@ -3,6 +3,7 @@ package workflow_engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -110,10 +111,16 @@ func (e *Engine) Start(_ context.Context, runId string, run domain.WorkflowRun) 
 
 	options := []dbos.WorkflowOption{dbos.WithWorkflowID(runId)}
 	if queue, ok := e.queues[run.Type]; ok {
-		options = append(options, dbos.WithQueue(queue))
+		// DBOS refuses a second queued run with the same deduplication id until the first one ends.
+		options = append(options, dbos.WithQueue(queue), dbos.WithDeduplicationID(string(run.Type)))
 	}
 
-	if _, err := dbos.RunWorkflow(e.dbosCtx, e.executeWorkflowRun, run, options...); err != nil {
+	_, err := dbos.RunWorkflow(e.dbosCtx, e.executeWorkflowRun, run, options...)
+	if errors.Is(err, dbos.ErrQueueDeduplicated) {
+		return fmt.Errorf("start run %s: %w: %s", runId, domain.ErrWorkflowRunActive, run.Type)
+	}
+
+	if err != nil {
 		return fmt.Errorf("start run %s: %w", runId, err)
 	}
 

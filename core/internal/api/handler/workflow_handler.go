@@ -29,11 +29,11 @@ func (h *Handler) StartWorkflow(ctx context.Context, request generated.StartWork
 			return generated.StartWorkflow404JSONResponse{Message: err.Error()}, nil
 		}
 
-		return generated.StartWorkflow500JSONResponse{Message: err.Error()}, nil
-	}
+		if errors.Is(err, domain.ErrWorkflowRunActive) {
+			return generated.StartWorkflow409JSONResponse{Message: err.Error()}, nil
+		}
 
-	if runId == "" {
-		return generated.StartWorkflow204Response{}, nil
+		return generated.StartWorkflow500JSONResponse{Message: err.Error()}, nil
 	}
 
 	return generated.StartWorkflow201JSONResponse{Id: runId}, nil
