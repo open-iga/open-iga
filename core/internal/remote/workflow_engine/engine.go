@@ -140,7 +140,7 @@ func (e *Engine) Get(_ context.Context, runId string) (domain.WorkflowRunState, 
 	readCtx, cancel := dbos.WithTimeout(e.dbosCtx, requestTimeout)
 	defer cancel()
 
-	runs, err := dbos.ListWorkflows(readCtx, dbos.WithFilterWorkflowIDs(runId), dbos.WithFilterLoadInput(true))
+	runs, err := dbos.ListWorkflows(readCtx, dbos.WithFilterWorkflowIDs(runId), dbos.WithFilterLoadInput(true), dbos.WithFilterLoadOutput(true))
 	if err != nil {
 		return domain.WorkflowRunState{}, fmt.Errorf("get run %s: %w", runId, err)
 	}
@@ -165,10 +165,19 @@ func (e *Engine) Get(_ context.Context, runId string) (domain.WorkflowRunState, 
 		workflowStepById[workflowStep.ID] = workflowStep
 	}
 
+	output, err := toOutput(runs[0].Output)
+	if err != nil {
+		return domain.WorkflowRunState{}, fmt.Errorf("decode output of run %s: %w", runId, err)
+	}
+
+	runStatus, runError := toStatus(runs[0])
 	workflowRunState := domain.WorkflowRunState{
-		Id:    runId,
-		Name:  string(run.Type),
-		Steps: make([]domain.WorkflowStepState, 0, len(run.Steps)),
+		Id:     runId,
+		Name:   string(run.Type),
+		Status: runStatus,
+		Error:  runError,
+		Steps:  make([]domain.WorkflowStepState, 0, len(run.Steps)),
+		Output: output,
 	}
 	for _, step := range run.Steps {
 		workflowStep := workflowStepById[buildStepWorkflowId(runId, step.Name)]
@@ -193,34 +202,48 @@ func (e *Engine) Shutdown(timeout time.Duration) {
 }
 
 func toWorkflowStepState(workflowStatus dbos.WorkflowStatus, name string) domain.WorkflowStepState {
-	workflowStepState := domain.WorkflowStepState{
+	status, statusError := toStatus(workflowStatus)
+
+	return domain.WorkflowStepState{
 		Name:      name,
-		Status:    domain.WorkflowStepPending,
-		Error:     "",
+		Status:    status,
+		Error:     statusError,
 		CreatedAt: workflowStatus.CreatedAt,
 		UpdatedAt: workflowStatus.UpdatedAt,
 		StartedAt: workflowStatus.StartedAt,
 	}
+}
 
+// toStatus gives the status of a run or a step workflow, and its error when it failed.
+func toStatus(workflowStatus dbos.WorkflowStatus) (domain.WorkflowStepStatus, string) {
 	switch workflowStatus.Status {
 	case dbos.WorkflowStatusSuccess:
-		workflowStepState.Status = domain.WorkflowStepSucceeded
+		return domain.WorkflowStepSucceeded, ""
 	case dbos.WorkflowStatusError, dbos.WorkflowStatusCancelled, dbos.WorkflowStatusMaxRecoveryAttemptsExceeded:
-		workflowStepState.Status = domain.WorkflowStepFailed
 		if workflowStatus.Error != nil {
-			workflowStepState.Error = workflowStatus.Error.Error()
+			return domain.WorkflowStepFailed, workflowStatus.Error.Error()
 		}
-	case dbos.WorkflowStatusPending, dbos.WorkflowStatusEnqueued, dbos.WorkflowStatusDelayed:
+
+		return domain.WorkflowStepFailed, ""
+	default:
+		return domain.WorkflowStepPending, ""
+	}
+}
+
+// toOutput gives the stored run output as JSON; it is nil while the run has none.
+func toOutput(stored any) (json.RawMessage, error) {
+	if stored == nil {
+		return nil, nil
 	}
 
-	return workflowStepState
+	return decodeInput[json.RawMessage](stored)
 }
 
 func buildStepWorkflowId(runId, stepName string) string {
 	return runId + "/" + stepName
 }
 
-// decodeInput reads a stored workflow input; DBOS returns it either as generic JSON or as a JSON string.
+// decodeInput reads a stored workflow input or output; DBOS returns it either as generic JSON or as a JSON string.
 func decodeInput[T any](stored any) (T, error) {
 	var input T
 	raw, ok := stored.(string)

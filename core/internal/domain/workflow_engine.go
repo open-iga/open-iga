@@ -49,7 +49,12 @@ type WorkflowStepState struct {
 
 // WorkflowRunState is where a run stands, step by step in run order.
 type WorkflowRunState struct {
-	Id    string
-	Name  string // name of the workflow the run belongs to
-	Steps []WorkflowStepState
+	Id   string
+	Name string // name of the workflow the run belongs to
+	// Status and Error are of the whole run: a run whose steps all succeeded fails when its finish step fails.
+	Status WorkflowStepStatus
+	Error  string
+	Steps  []WorkflowStepState
+	// Output is what the finish step returned; empty until the run succeeds, and for a workflow with no output.
+	Output json.RawMessage
 }

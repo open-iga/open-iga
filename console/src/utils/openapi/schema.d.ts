@@ -439,6 +439,25 @@ export interface components {
             /** @description Cron expression in UTC with a seconds field first, e.g. `0 0 0 * * *` for every day at midnight. Empty when the workflow has no schedule and starts only when an admin starts it. */
             cron: string;
         };
+        /** @description The enabled human accounts whose owner left the HR source or that have no owner. */
+        "identity-drift-report": {
+            /** Format: date-time */
+            detectedAt: string;
+            findings: {
+                /**
+                 * @description owner_left: the owner is inactive in HR, or the identity sync of the run did not list them. no_owner: no person in HR has the email of the account.
+                 * @enum {string}
+                 */
+                type: "owner_left" | "no_owner";
+                system: string;
+                tenant: string;
+                resource: string;
+                /** @description Id of the account in the system. */
+                externalId: string;
+                /** @description Empty when the account has no email. */
+                email: string;
+            }[];
+        };
     };
     responses: {
         /** @description Internal Server error */
@@ -1063,6 +1082,14 @@ export interface operations {
                 content: {
                     "application/json": {
                         id: string;
+                        /**
+                         * @description Status of the whole run. pending: waiting in the queue or running. succeeded. failed: see error. A run whose steps all succeeded fails when its finish fails, e.g. the drift detection.
+                         * @enum {string}
+                         */
+                        status: "pending" | "succeeded" | "failed";
+                        error?: string;
+                        /** @description What the run found. Only an identity-drift run has an output, and only once it succeeded. */
+                        output?: components["schemas"]["identity-drift-report"];
                         steps: {
                             name: string;
                             /**

@@ -34,10 +34,16 @@ func (c *calls) run(_ context.Context, step domain.WorkflowStep) error {
 	return nil
 }
 
-// finish records the run as a call named "finish". It fails when "finish" is in failing.
+// finish records the run as a call named "finish" and returns finishOutput. It fails when "finish" is in failing.
 func (c *calls) finish(_ context.Context, _ domain.WorkflowRun, _ time.Time) (json.RawMessage, error) {
-	return nil, c.run(context.Background(), domain.WorkflowStep{Name: finishStepName, System: "", TenantId: uuid.Nil, Resource: "", Kind: "", Action: ""})
+	if err := c.run(context.Background(), domain.WorkflowStep{Name: finishStepName, System: "", TenantId: uuid.Nil, Resource: "", Kind: "", Action: ""}); err != nil {
+		return nil, err
+	}
+
+	return json.RawMessage(finishOutput), nil
 }
+
+const finishOutput = `{"findings":[]}`
 
 func (c *calls) count(name string) int {
 	c.mutex.Lock()
@@ -94,6 +100,13 @@ func TestEngine(t *testing.T) {
 		}, 15*time.Second, 100*time.Millisecond)
 	}
 
+	waitForRun := func(t *testing.T, engine *Engine, runId string, want domain.WorkflowStepStatus) {
+		require.Eventually(t, func() bool {
+			state, err := engine.Get(ctx, runId)
+			return err == nil && state.Status == want
+		}, 15*time.Second, 100*time.Millisecond)
+	}
+
 	t.Run("a failed step stops no other step", func(t *testing.T) {
 		recorded := &calls{failing: map[string]bool{"aws": true}}
 		engine := launch(t, recorded)
@@ -109,9 +122,25 @@ func TestEngine(t *testing.T) {
 		engine := launch(t, recorded)
 		require.NoError(t, engine.Start(ctx, "finish-run", run(domain.WorkflowTypeIdentityDrift, "personio", "aws")))
 
-		require.Eventually(t, func() bool { return recorded.count(finishStepName) == 1 }, 15*time.Second, 50*time.Millisecond)
+		waitForRun(t, engine, "finish-run", domain.WorkflowStepSucceeded)
+		state, err := engine.Get(ctx, "finish-run")
+		require.NoError(t, err)
+		assert.JSONEq(t, finishOutput, string(state.Output), "the run output is what the finish step returned")
 		assert.Equal(t, 1, recorded.count("personio"))
 		assert.Equal(t, 1, recorded.count("aws"))
+	})
+
+	t.Run("a failed finish step fails the run, though all steps succeeded", func(t *testing.T) {
+		recorded := &calls{failing: map[string]bool{finishStepName: true}}
+		engine := launch(t, recorded)
+		require.NoError(t, engine.Start(ctx, "failed-finish-run", run(domain.WorkflowTypeIdentityDrift, "personio")))
+
+		waitForRun(t, engine, "failed-finish-run", domain.WorkflowStepFailed)
+		state, err := engine.Get(ctx, "failed-finish-run")
+		require.NoError(t, err)
+		assert.Contains(t, state.Error, "boom")
+		assert.Empty(t, state.Output)
+		assert.Equal(t, map[string]domain.WorkflowStepStatus{"personio": domain.WorkflowStepSucceeded}, getStepStatuses(state))
 	})
 
 	t.Run("launch saves the cron of each built-in workflow, which fires the starter", func(t *testing.T) {
