@@ -30,6 +30,8 @@ const (
 	WorkflowStepPending   WorkflowStepStatus = "pending"
 	WorkflowStepSucceeded WorkflowStepStatus = "succeeded"
 	WorkflowStepFailed    WorkflowStepStatus = "failed"
+	// WorkflowStepSkipped is a step of a stage that never started, because a step of an earlier stage failed.
+	WorkflowStepSkipped WorkflowStepStatus = "skipped"
 )
 
 type WorkflowStepState struct {

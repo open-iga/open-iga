@@ -50,12 +50,21 @@ func step(name string) domain.WorkflowStep {
 }
 
 func run(workflowType domain.WorkflowType, stepNames ...string) domain.WorkflowRun {
-	steps := make([]domain.WorkflowStep, 0, len(stepNames))
-	for _, stepName := range stepNames {
-		steps = append(steps, step(stepName))
+	return stagedRun(workflowType, stepNames)
+}
+
+// stagedRun puts the step names of each list in the stage of the list's index.
+func stagedRun(workflowType domain.WorkflowType, stages ...[]string) domain.WorkflowRun {
+	workflowRun := domain.WorkflowRun{Type: workflowType, Steps: nil}
+	for stage, stepNames := range stages {
+		for _, stepName := range stepNames {
+			stagedStep := step(stepName)
+			stagedStep.Stage = stage
+			workflowRun.Steps = append(workflowRun.Steps, stagedStep)
+		}
 	}
 
-	return domain.WorkflowRun{Type: workflowType, Steps: steps}
+	return workflowRun
 }
 
 func getStepStatuses(state domain.WorkflowRunState) map[string]domain.WorkflowStepStatus {
@@ -95,6 +104,26 @@ func TestEngine(t *testing.T) {
 
 		waitFor(t, engine, "fail-run", map[string]domain.WorkflowStepStatus{"aws": domain.WorkflowStepFailed, "github": domain.WorkflowStepSucceeded})
 		assert.Equal(t, 1, recorded.count("aws"), "a failed step is not retried")
+	})
+
+	t.Run("a stage starts after every step of the stage before it succeeded", func(t *testing.T) {
+		recorded := &calls{}
+		engine := launch(t, recorded.run)
+		require.NoError(t, engine.Start(ctx, "staged-run", stagedRun(domain.WorkflowTypeDiscovery, []string{"sync-a", "sync-b"}, []string{"detect"})))
+
+		waitFor(t, engine, "staged-run", map[string]domain.WorkflowStepStatus{"sync-a": domain.WorkflowStepSucceeded, "sync-b": domain.WorkflowStepSucceeded, "detect": domain.WorkflowStepSucceeded})
+		recorded.mutex.Lock()
+		defer recorded.mutex.Unlock()
+		assert.Equal(t, "detect", recorded.names[2], "detect runs last")
+	})
+
+	t.Run("a failed step skips the next stage", func(t *testing.T) {
+		recorded := &calls{failing: map[string]bool{"sync-a": true}}
+		engine := launch(t, recorded.run)
+		require.NoError(t, engine.Start(ctx, "stopped-run", stagedRun(domain.WorkflowTypeDiscovery, []string{"sync-a", "sync-b"}, []string{"detect"})))
+
+		waitFor(t, engine, "stopped-run", map[string]domain.WorkflowStepStatus{"sync-a": domain.WorkflowStepFailed, "sync-b": domain.WorkflowStepSucceeded, "detect": domain.WorkflowStepSkipped})
+		assert.Never(t, func() bool { return recorded.count("detect") > 0 }, time.Second, 100*time.Millisecond)
 	})
 
 	t.Run("launch saves the cron of each built-in workflow, which fires the starter", func(t *testing.T) {

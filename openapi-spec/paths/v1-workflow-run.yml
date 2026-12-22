@@ -39,7 +39,8 @@ get:
                                             type: string
                                             description: >-
                                                 pending: waiting in the queue or running. succeeded. failed: see error.
-                                            enum: [pending, succeeded, failed]
+                                                skipped: never started, because a step of an earlier stage failed.
+                                            enum: [pending, succeeded, failed, skipped]
                                         error:
                                             type: string
                                         createdAt:

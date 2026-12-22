@@ -137,6 +137,7 @@ func buildWorkflowRun(workflowType domain.WorkflowType, spec domain.WorkflowType
 			Resource: target.Resource,
 			Kind:     spec.Kind,
 			Action:   spec.Action,
+			Stage:    0,
 		})
 	}
 

@@ -1066,10 +1066,10 @@ export interface operations {
                         steps: {
                             name: string;
                             /**
-                             * @description pending: waiting in the queue or running. succeeded. failed: see error.
+                             * @description pending: waiting in the queue or running. succeeded. failed: see error. skipped: never started, because a step of an earlier stage failed.
                              * @enum {string}
                              */
-                            status: "pending" | "succeeded" | "failed";
+                            status: "pending" | "succeeded" | "failed" | "skipped";
                             error?: string;
                             /** Format: date-time */
                             createdAt: string;

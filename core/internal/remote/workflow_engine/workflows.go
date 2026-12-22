@@ -15,16 +15,26 @@ type stepInput struct {
 	Step  domain.WorkflowStep `json:"step"`
 }
 
-// executeWorkflowRun starts every step at once and waits for all of them.
-// TODO: for now workflow fans-out to all the steps; this is linear and with workflows x steps, number of queries to check the durable steps result in a lane increases; this is a problem to check when real users notices
+// executeWorkflowRun runs the steps stage by stage. A failed step stops the run before the next stage.
 func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (string, error) {
 	workflowId, err := dbos.GetWorkflowID(ctx)
 	if err != nil {
 		return "", fmt.Errorf("get run id: %w", err)
 	}
 
-	handles := make([]dbos.WorkflowHandle[string], 0, len(run.Steps))
-	for _, step := range run.Steps {
+	for _, stage := range run.ListStages() {
+		if err := e.executeWorkflowStage(ctx, workflowId, stage); err != nil {
+			return "", err
+		}
+	}
+
+	return "", nil
+}
+
+// executeWorkflowStage starts every step of a stage at once and waits for all of them.
+func (e *Engine) executeWorkflowStage(ctx dbos.Context, workflowId string, stage []domain.WorkflowStep) error {
+	handles := make([]dbos.WorkflowHandle[string], 0, len(stage))
+	for _, step := range stage {
 		handle, err := dbos.RunWorkflow(
 			ctx,
 			e.executeWorkflowStep,
@@ -32,7 +42,7 @@ func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (s
 			dbos.WithWorkflowID(buildStepWorkflowId(workflowId, step.Name)),
 		)
 		if err != nil {
-			return "", fmt.Errorf("start step %s: %w", step.Name, err)
+			return fmt.Errorf("start step %s: %w", step.Name, err)
 		}
 
 		handles = append(handles, handle)
@@ -45,7 +55,7 @@ func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (s
 		}
 	}
 
-	return "", errors.Join(failures...)
+	return errors.Join(failures...)
 }
 
 // executeWorkflowStep runs one step. It is a workflow of its own so each step has its own status, and a failed step stops no other.

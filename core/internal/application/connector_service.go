@@ -148,9 +148,6 @@ func (c *ConnectorService) Execute(ctx context.Context, connectorName string, ma
 		return nil, fmt.Errorf("execute connector %s: %w", connectorName, err)
 	}
 
-	// TODO: save the result on the account and entitlement rows.
-	c.logger.Info("connector executed", "connector", connectorName, "resource", managedResource, "action", action, "output", output)
-
 	return output, nil
 }
 

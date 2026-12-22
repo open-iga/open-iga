@@ -33,7 +33,7 @@ const (
 )
 
 // Engine runs workflow runs on DBOS, which keeps their state in the core's database (schema dbos).
-// A run is one DBOS workflow that starts one child workflow per step, so each step has its own status.
+// A run is one DBOS workflow that starts one child workflow per step, stage by stage, so each step has its own status.
 type Engine struct {
 	databaseUrl              string
 	logger                   *slog.Logger
@@ -155,23 +155,38 @@ func (e *Engine) Get(_ context.Context, runId string) (domain.WorkflowRunState, 
 		return domain.WorkflowRunState{}, fmt.Errorf("get steps of run %s: %w", runId, err)
 	}
 
+	return domain.WorkflowRunState{
+		Id:    runId,
+		Name:  string(run.Type),
+		Steps: toWorkflowStepStates(runId, run, runs[0].Status, workflowSteps),
+	}, nil
+}
+
+// toWorkflowStepStates gives the steps in run order. A step with no workflow of its own in a stopped run never started, so it is skipped.
+func toWorkflowStepStates(runId string, run domain.WorkflowRun, runStatus dbos.WorkflowStatusType, workflowSteps []dbos.WorkflowStatus) []domain.WorkflowStepState {
 	// This additional step is to preserve ordering
 	workflowStepById := make(map[string]dbos.WorkflowStatus, len(workflowSteps))
 	for _, workflowStep := range workflowSteps {
 		workflowStepById[workflowStep.ID] = workflowStep
 	}
 
-	workflowRunState := domain.WorkflowRunState{
-		Id:    runId,
-		Name:  string(run.Type),
-		Steps: make([]domain.WorkflowStepState, 0, len(run.Steps)),
-	}
+	stepStates := make([]domain.WorkflowStepState, 0, len(run.Steps))
 	for _, step := range run.Steps {
-		workflowStep := workflowStepById[buildStepWorkflowId(runId, step.Name)]
-		workflowRunState.Steps = append(workflowRunState.Steps, toWorkflowStepState(workflowStep, step.Name))
+		workflowStep, started := workflowStepById[buildStepWorkflowId(runId, step.Name)]
+		stepState := toWorkflowStepState(workflowStep, step.Name)
+
+		if !started && isWorkflowStopped(runStatus) {
+			stepState.Status = domain.WorkflowStepSkipped
+		}
+
+		stepStates = append(stepStates, stepState)
 	}
 
-	return workflowRunState, nil
+	return stepStates
+}
+
+func isWorkflowStopped(status dbos.WorkflowStatusType) bool {
+	return status == dbos.WorkflowStatusError || status == dbos.WorkflowStatusCancelled || status == dbos.WorkflowStatusMaxRecoveryAttemptsExceeded
 }
 
 func (e *Engine) Shutdown(timeout time.Duration) {

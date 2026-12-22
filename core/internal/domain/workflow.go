@@ -43,9 +43,11 @@ type WorkflowStep struct {
 	Resource string        `json:"resource"`
 	Kind     ConnectorKind `json:"kind"`
 	Action   string        `json:"action"`
+	// Stage orders the steps: the steps of a stage start together, after every step of the lower stages succeeded.
+	Stage int `json:"stage"`
 }
 
-// WorkflowRun is one run of a workflow type. All steps start at the same time.
+// WorkflowRun is one run of a workflow type. Its steps run stage by stage, lowest stage first.
 type WorkflowRun struct {
 	Type  WorkflowType   `json:"type"`
 	Steps []WorkflowStep `json:"steps"`
@@ -70,7 +72,7 @@ func ListWorkflowTypes() map[WorkflowType]WorkflowTypeSpec {
 	return maps.Clone(workflowTypes)
 }
 
-// Validate rejects a step name that is empty, has a "/" or is used twice: the engine joins the run id and the step name with "/".
+// Validate rejects a step name that is empty, has a "/" or is used twice: the engine joins the run id and the step name with "/"; also rejects a negative stage.
 func (r WorkflowRun) Validate() error {
 	if _, ok := workflowTypes[r.Type]; !ok {
 		return fmt.Errorf("%w: type %q, use one of %v", ErrInvalidWorkflow, r.Type, slices.Sorted(maps.Keys(workflowTypes)))
@@ -78,6 +80,10 @@ func (r WorkflowRun) Validate() error {
 
 	stepNames := make([]string, 0, len(r.Steps))
 	for _, step := range r.Steps {
+		if step.Stage < 0 {
+			return fmt.Errorf("%w: step %q has the negative stage %d", ErrInvalidWorkflow, step.Name, step.Stage)
+		}
+
 		if step.Name == "" || strings.Contains(step.Name, "/") {
 			return fmt.Errorf("%w: step name %q is empty or has a /", ErrInvalidWorkflow, step.Name)
 		}
@@ -89,4 +95,19 @@ func (r WorkflowRun) Validate() error {
 	}
 
 	return nil
+}
+
+// ListStages groups the steps by stage, lowest stage first. The steps keep their order in each stage.
+func (r WorkflowRun) ListStages() [][]WorkflowStep {
+	stepsByStage := map[int][]WorkflowStep{}
+	for _, step := range r.Steps {
+		stepsByStage[step.Stage] = append(stepsByStage[step.Stage], step)
+	}
+
+	stages := make([][]WorkflowStep, 0, len(stepsByStage))
+	for _, stage := range slices.Sorted(maps.Keys(stepsByStage)) {
+		stages = append(stages, stepsByStage[stage])
+	}
+
+	return stages
 }
