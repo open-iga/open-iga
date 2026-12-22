@@ -1,7 +1,7 @@
 ---
 id: workflow-account-discovery
 title: Account discovery workflow
-summary: The built-in account-discovery workflow reads the accounts of every sink system and tenant, for example AWS IAM users, with their email, enabled state and kind, every day at midnight UTC by default, or when an admin starts it.
+summary: The built-in account-discovery workflow reads the accounts of every sink system and tenant, for example AWS IAM users, with their email, enabled state and kind, when an admin starts it.
 ---
 
 ## Purpose
@@ -16,7 +16,7 @@ Account discovery reads the accounts that exist in the sink systems. Drift detec
 
 ## How it works
 
-1. A run starts on the schedule, or when an admin calls `startWorkflow` with the name `account-discovery`.
+1. A run starts when an admin calls `startWorkflow` with the name `account-discovery`. An [identity drift](workflow_identity_drift.md) run runs the same steps.
 2. open-iga lists the targets: each account resource that declares `list`, of each managed system, once per tenant.
 3. open-iga makes one step per target. All steps start at the same time.
 4. Each step calls the `list` operation of the connector, and calls it again with the cursor until the connector returns no cursor.
@@ -27,7 +27,7 @@ Account discovery reads the accounts that exist in the sink systems. Drift detec
 
 - `account-discovery` is a built-in workflow. An admin cannot create, change or delete it. Only the built-in workflows exist.
 - Account discovery reads only the account resources of sink connectors.
-- The schedule is every day at midnight UTC (`0 0 0 * * *`). The schedule is set in the code. open-iga saves it at each start and replaces the saved one. The API cannot change or disable it. To run account discovery at another time, start it with `startWorkflow`.
+- `account-discovery` has no schedule. Only an admin starts it.
 - Only one account discovery run runs at a time. Other runs wait in a queue.
 - An account is unique per tenant, resource and id in the system.
 - open-iga saves an account also when it has no email or no owner. An empty email is saved as no email.

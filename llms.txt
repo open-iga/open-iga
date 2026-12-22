@@ -14,6 +14,7 @@ Each feature doc has a `summary` in its front matter. Read the summary to decide
 - [Discovery workflow](docs/workflow_discovery.md): read the entitlements of all managed systems into the entitlement catalog.
 - [Identity sync workflow](docs/workflow_identity_sync.md): read the people of the source systems, for example Personio, into the identities.
 - [Account discovery workflow](docs/workflow_account_discovery.md): read the accounts of the sink systems, for example AWS IAM users, with their email, enabled state and kind.
+- [Identity drift workflow](docs/workflow_identity_drift.md): find the enabled human accounts whose owner left HR or that have no owner.
 
 ## Reference
 

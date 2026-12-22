@@ -1,7 +1,7 @@
 ---
 id: workflow-identity-sync
 title: Identity sync workflow
-summary: The built-in identity-sync workflow reads the people of every source system and tenant, for example Personio, into the identities, every day at midnight UTC by default, or when an admin starts it.
+summary: The built-in identity-sync workflow reads the people of every source system and tenant, for example Personio, into the identities, when an admin starts it.
 ---
 
 ## Purpose
@@ -18,7 +18,7 @@ Identity sync imports the people of the HR systems into open-iga. Drift detectio
 
 ## How it works
 
-1. A run starts on the schedule, or when an admin calls `startWorkflow` with the name `identity-sync`.
+1. A run starts when an admin calls `startWorkflow` with the name `identity-sync`. An [identity drift](workflow_identity_drift.md) run runs the same steps.
 2. open-iga lists the targets: each identity resource that declares `list`, of each source system, once per tenant.
 3. open-iga makes one step per target. All steps start at the same time.
 4. Each step calls the `list` operation of the connector, and calls it again with the cursor until the connector returns no cursor.
@@ -33,7 +33,7 @@ Identity sync imports the people of the HR systems into open-iga. Drift detectio
 
 - `identity-sync` is a built-in workflow. An admin cannot create, change or delete it. Only the built-in workflows exist.
 - Identity sync reads only the identity resources of source connectors.
-- The schedule is every day at midnight UTC (`0 0 0 * * *`). The schedule is set in the code. open-iga saves it at each start and replaces the saved one. The API cannot change or disable it. To run identity sync at another time, start it with `startWorkflow`.
+- `identity-sync` has no schedule. Only an admin starts it.
 - Only one identity sync run runs at a time. Other runs wait in a queue.
 - An identity has at most one source person per source tenant.
 - open-iga skips a person without an email and logs a warning. Example: a new hire who has no email yet.
