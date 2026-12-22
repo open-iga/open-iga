@@ -3,8 +3,10 @@ package repository
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/open-iga/core/internal/domain"
 	"github.com/open-iga/core/internal/repository/db"
 )
@@ -31,4 +33,18 @@ func (a *AccountRepository) UpsertDiscoveredAccount(ctx context.Context, tenantI
 	}
 
 	return row.ToDomain(), nil
+}
+
+func (a *AccountRepository) ListIdentityDrift(ctx context.Context, seenSince time.Time) ([]domain.IdentityDriftFinding, error) {
+	rows, err := a.queries.ListIdentityDrift(ctx, pgtype.Timestamptz{Time: seenSince, Valid: true, InfinityModifier: pgtype.Finite})
+	if err != nil {
+		return nil, fmt.Errorf("list identity drift: %w", err)
+	}
+
+	findings := make([]domain.IdentityDriftFinding, 0, len(rows))
+	for _, row := range rows {
+		findings = append(findings, row.ToDomain())
+	}
+
+	return findings, nil
 }

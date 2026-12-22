@@ -23,6 +23,7 @@ const (
 
 	runWorkflowName  = "run"
 	stepWorkflowName = "step"
+	startStepName    = "start"
 	finishStepName   = "finish"
 	// scheduledWorkflowName is the DBOS workflow every schedule fires; the schedule's context names the workflow to start.
 	scheduledWorkflowName = "scheduled"

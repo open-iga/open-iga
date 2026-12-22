@@ -2,8 +2,10 @@ package workflow_engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 	"github.com/open-iga/core/internal/domain"
@@ -16,10 +18,17 @@ type stepInput struct {
 }
 
 // executeWorkflowRun starts every step at once and waits for all of them, then finishes the run.
-func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (string, error) {
+func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (json.RawMessage, error) {
 	workflowId, err := dbos.GetWorkflowID(ctx)
 	if err != nil {
-		return "", fmt.Errorf("get run id: %w", err)
+		return nil, fmt.Errorf("get run id: %w", err)
+	}
+
+	startedAt, err := dbos.RunAsStep(ctx, func(_ context.Context) (time.Time, error) {
+		return time.Now(), nil
+	}, dbos.WithStepName(startStepName))
+	if err != nil {
+		return nil, fmt.Errorf("start run %s: %w", workflowId, err)
 	}
 
 	handles := make([]dbos.WorkflowHandle[string], 0, len(run.Steps))
@@ -31,7 +40,7 @@ func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (s
 			dbos.WithWorkflowID(buildStepWorkflowId(workflowId, step.Name)),
 		)
 		if err != nil {
-			return "", fmt.Errorf("start step %s: %w", step.Name, err)
+			return nil, fmt.Errorf("start step %s: %w", step.Name, err)
 		}
 
 		handles = append(handles, handle)
@@ -45,18 +54,18 @@ func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (s
 	}
 
 	if err := errors.Join(failures...); err != nil {
-		return "", err
+		return nil, err
 	}
 
 	// The finish step runs only when every step succeeded, so it reads complete data.
-	_, err = dbos.RunAsStep(ctx, func(stepCtx context.Context) (string, error) {
-		return "", e.workflowRunFinisher(stepCtx, run)
+	output, err := dbos.RunAsStep(ctx, func(stepCtx context.Context) (json.RawMessage, error) {
+		return e.workflowRunFinisher(stepCtx, run, startedAt)
 	}, dbos.WithStepName(finishStepName))
 	if err != nil {
-		return "", fmt.Errorf("finish run %s: %w", workflowId, err)
+		return nil, fmt.Errorf("finish run %s: %w", workflowId, err)
 	}
 
-	return "", nil
+	return output, nil
 }
 
 // executeWorkflowStep runs one step. It is a workflow of its own so each step has its own status, and a failed step stops no other.

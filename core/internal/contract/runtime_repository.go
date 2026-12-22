@@ -2,6 +2,7 @@ package contract
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/open-iga/core/internal/domain"
@@ -40,6 +41,9 @@ type ManagedSystemRepository interface {
 type AccountRepository interface {
 	// UpsertDiscoveredAccount saves what account discovery found for a resource of a tenant; repeating it updates the row.
 	UpsertDiscoveredAccount(ctx context.Context, tenantId uuid.UUID, resource string, listed domain.ListedAccount) (*domain.Account, error)
+	// ListIdentityDrift lists the enabled human accounts seen since seenSince whose owner left the HR source or that have no owner.
+	// Rows that a sync or discovery did not find since seenSince count as gone.
+	ListIdentityDrift(ctx context.Context, seenSince time.Time) ([]domain.IdentityDriftFinding, error)
 }
 
 type EntitlementCatalogRepository interface {

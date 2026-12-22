@@ -2,6 +2,7 @@ package workflow_engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 	"testing"
@@ -34,8 +35,8 @@ func (c *calls) run(_ context.Context, step domain.WorkflowStep) error {
 }
 
 // finish records the run as a call named "finish". It fails when "finish" is in failing.
-func (c *calls) finish(_ context.Context, _ domain.WorkflowRun) error {
-	return c.run(context.Background(), domain.WorkflowStep{Name: finishStepName, System: "", TenantId: uuid.Nil, Resource: "", Kind: "", Action: ""})
+func (c *calls) finish(_ context.Context, _ domain.WorkflowRun, _ time.Time) (json.RawMessage, error) {
+	return nil, c.run(context.Background(), domain.WorkflowStep{Name: finishStepName, System: "", TenantId: uuid.Nil, Resource: "", Kind: "", Action: ""})
 }
 
 func (c *calls) count(name string) int {

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -16,7 +17,8 @@ var (
 type WorkflowStepRunner func(ctx context.Context, step WorkflowStep) error
 
 // WorkflowRunFinisher finishes a run after all its steps succeeded; the engine calls it, it knows nothing of what it does.
-type WorkflowRunFinisher func(ctx context.Context, run WorkflowRun) error
+// startedAt is when the run started. The engine saves the returned JSON as the run output.
+type WorkflowRunFinisher func(ctx context.Context, run WorkflowRun, startedAt time.Time) (json.RawMessage, error)
 
 // ScheduledWorkflowStarter starts a run of the named workflow; the engine calls it on each tick of the workflow's schedule.
 type ScheduledWorkflowStarter func(ctx context.Context, workflowName string) error

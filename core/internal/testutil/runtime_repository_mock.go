@@ -12,6 +12,7 @@ package testutil
 import (
 	context "context"
 	reflect "reflect"
+	time "time"
 
 	uuid "github.com/google/uuid"
 	domain "github.com/open-iga/core/internal/domain"
@@ -383,6 +384,21 @@ func NewMockAccountRepository(ctrl *gomock.Controller) *MockAccountRepository {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockAccountRepository) EXPECT() *MockAccountRepositoryMockRecorder {
 	return m.recorder
+}
+
+// ListIdentityDrift mocks base method.
+func (m *MockAccountRepository) ListIdentityDrift(ctx context.Context, seenSince time.Time) ([]domain.IdentityDriftFinding, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListIdentityDrift", ctx, seenSince)
+	ret0, _ := ret[0].([]domain.IdentityDriftFinding)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListIdentityDrift indicates an expected call of ListIdentityDrift.
+func (mr *MockAccountRepositoryMockRecorder) ListIdentityDrift(ctx, seenSince any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListIdentityDrift", reflect.TypeOf((*MockAccountRepository)(nil).ListIdentityDrift), ctx, seenSince)
 }
 
 // UpsertDiscoveredAccount mocks base method.

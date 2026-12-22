@@ -2,8 +2,10 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/open-iga/core/internal/domain"
 )
@@ -118,16 +120,26 @@ func (w *WorkflowService) saveDiscoveredAccounts(ctx context.Context, step domai
 }
 
 // FinishWorkflowRun is the finisher the workflow engine launches with: it runs after all steps of a run succeeded.
-func (w *WorkflowService) FinishWorkflowRun(ctx context.Context, run domain.WorkflowRun) error {
+func (w *WorkflowService) FinishWorkflowRun(ctx context.Context, run domain.WorkflowRun, startedAt time.Time) (json.RawMessage, error) {
 	if run.Type == domain.WorkflowTypeIdentityDrift {
-		return w.detectIdentityDrift(ctx)
+		return w.detectIdentityDrift(ctx, startedAt)
 	}
 
-	return nil
+	return nil, nil
 }
 
-// detectIdentityDrift compares the saved accounts with the saved identities.
-// TODO: find the accounts whose owner left and the accounts with no owner (M3 step 3).
-func (w *WorkflowService) detectIdentityDrift(_ context.Context) error {
-	return nil
+// detectIdentityDrift finds the enabled human accounts whose owner left the HR source or that have no owner.
+// Only rows the run saw count, so a deleted account or a person removed from HR does not count as present.
+func (w *WorkflowService) detectIdentityDrift(ctx context.Context, startedAt time.Time) (json.RawMessage, error) {
+	findings, err := w.accountRepository.ListIdentityDrift(ctx, startedAt)
+	if err != nil {
+		return nil, fmt.Errorf("detect identity drift: %w", err)
+	}
+
+	report, err := json.Marshal(domain.IdentityDriftReport{DetectedAt: time.Now().UTC(), Findings: findings})
+	if err != nil {
+		return nil, fmt.Errorf("encode identity drift report: %w", err)
+	}
+
+	return report, nil
 }
