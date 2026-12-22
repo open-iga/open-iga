@@ -22,17 +22,19 @@ const (
 	WorkflowTypeIdentitySync WorkflowType = "identity-sync"
 	// WorkflowTypeAccountDiscovery reads the accounts of the sink systems.
 	WorkflowTypeAccountDiscovery WorkflowType = "account-discovery"
-	// defaultCron is every day at midnight UTC; a cron has a seconds field first.
-	defaultCron = "0 0 0 * * *"
+	// WorkflowTypeIdentityDrift syncs the identities, then discovers the accounts, then finds the accounts whose owner left or that have no owner.
+	WorkflowTypeIdentityDrift WorkflowType = "identity-drift"
 )
 
 // WorkflowTypeSpec says what the runs of a type do: one step per resource of Kind that declares Action, per tenant.
-// Runs start on DefaultCron or when an admin starts them, one run at a time.
+// Runs start on DefaultCron or when an admin starts them. A type has at most one active run.
 type WorkflowTypeSpec struct {
 	Action string
 	Kind   ConnectorKind
-	// DefaultCron is the UTC schedule the engine saves at each launch.
+	// DefaultCron is the UTC schedule the engine saves at each launch. Empty means no schedule.
 	DefaultCron string
+	// Public types are the only ones the API shows and starts; the others are built into other runs.
+	Public bool
 }
 
 // WorkflowStep is one step of a run: one connector operation on a resource of a tenant of a managed system.
@@ -52,9 +54,12 @@ type WorkflowRun struct {
 }
 
 var workflowTypes = map[WorkflowType]WorkflowTypeSpec{
-	WorkflowTypeDiscovery:        {Action: "discover", Kind: EntitlementKind, DefaultCron: defaultCron},
-	WorkflowTypeIdentitySync:     {Action: "list", Kind: IdentityKind, DefaultCron: defaultCron},
-	WorkflowTypeAccountDiscovery: {Action: "list", Kind: AccountActionKind, DefaultCron: defaultCron},
+	WorkflowTypeDiscovery:        {Action: "discover", Kind: EntitlementKind, DefaultCron: "", Public: false},
+	WorkflowTypeIdentitySync:     {Action: "list", Kind: IdentityKind, DefaultCron: "", Public: false},
+	WorkflowTypeAccountDiscovery: {Action: "list", Kind: AccountActionKind, DefaultCron: "", Public: false},
+	// A drift run has the steps of identity-sync and account-discovery; its finish step detects the drift.
+	// Only drift writes identity sources and accounts, so no other run changes the rows while it detects.
+	WorkflowTypeIdentityDrift: {Action: "", Kind: "", DefaultCron: "", Public: true},
 }
 
 // GetWorkflowType is false when no workflow type has the name.

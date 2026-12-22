@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/open-iga/core/internal/api/generated"
@@ -28,11 +29,11 @@ func (h *Handler) StartWorkflow(ctx context.Context, request generated.StartWork
 			return generated.StartWorkflow404JSONResponse{Message: err.Error()}, nil
 		}
 
-		return generated.StartWorkflow500JSONResponse{Message: err.Error()}, nil
-	}
+		if errors.Is(err, domain.ErrWorkflowRunActive) {
+			return generated.StartWorkflow409JSONResponse{Message: err.Error()}, nil
+		}
 
-	if runId == "" {
-		return generated.StartWorkflow204Response{}, nil
+		return generated.StartWorkflow500JSONResponse{Message: err.Error()}, nil
 	}
 
 	return generated.StartWorkflow201JSONResponse{Id: runId}, nil
@@ -48,5 +49,20 @@ func (h *Handler) GetWorkflowRun(ctx context.Context, request generated.GetWorkf
 		return generated.GetWorkflowRun500JSONResponse{Message: err.Error()}, nil
 	}
 
-	return generated.GetWorkflowRun200JSONResponse{Id: state.Id, Steps: state.Steps}, nil
+	return generated.GetWorkflowRun200JSONResponse{
+		Id:     state.Id,
+		Status: state.Status,
+		Error:  toOptionalString(state.Error),
+		Output: toOptionalOutput(state.Output),
+		Steps:  state.Steps,
+	}, nil
+}
+
+// toOptionalOutput leaves out the output of a run that has none.
+func toOptionalOutput(output json.RawMessage) *json.RawMessage {
+	if len(output) == 0 {
+		return nil
+	}
+
+	return &output
 }

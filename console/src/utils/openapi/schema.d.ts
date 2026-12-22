@@ -200,7 +200,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Get a built-in workflow: discovery, identity-sync or account-discovery. Its steps are built from the managed systems at each run. */
+        /** @description Get a built-in workflow. Only identity-drift is shown. Its steps are built from the managed systems at each run. */
         get: operations["getWorkflow"];
         put?: never;
         post?: never;
@@ -219,7 +219,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Start a run of a built-in workflow: discovery, identity-sync or account-discovery. The run goes on in the background; follow it with the run id. */
+        /** @description Start a run of a built-in workflow. Only identity-drift can be started. The run goes on in the background; follow it with the run id. A workflow has at most one active run. */
         post: operations["startWorkflow"];
         delete?: never;
         options?: never;
@@ -436,8 +436,27 @@ export interface components {
         };
         /** @description When a workflow starts on its own. */
         "workflow-schedule": {
-            /** @description Cron expression in UTC with a seconds field first, e.g. `0 0 0 * * *` for every day at midnight. */
+            /** @description Cron expression in UTC with a seconds field first, e.g. `0 0 0 * * *` for every day at midnight. Empty when the workflow has no schedule and starts only when an admin starts it. */
             cron: string;
+        };
+        /** @description The enabled human accounts whose owner left the HR source or that have no owner. */
+        "identity-drift-report": {
+            /** Format: date-time */
+            detectedAt: string;
+            findings: {
+                /**
+                 * @description owner_left: the owner is inactive in HR, or the identity sync of the run did not list them. no_owner: no person in HR has the email of the account.
+                 * @enum {string}
+                 */
+                type: "owner_left" | "no_owner";
+                system: string;
+                tenant: string;
+                resource: string;
+                /** @description Id of the account in the system. */
+                externalId: string;
+                /** @description Empty when the account has no email. */
+                email: string;
+            }[];
         };
     };
     responses: {
@@ -1010,7 +1029,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Name of the workflow, e.g. discovery */
+                /** @description Name of the workflow, e.g. identity-drift */
                 name: string;
             };
             cookie?: never;
@@ -1029,15 +1048,9 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing to run, so no run started. This happens when no managed system has a resource for the workflow. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             401: components["responses"]["unauthenticated-error"];
             404: components["responses"]["not-found-error"];
+            409: components["responses"]["conflict-error"];
             500: components["responses"]["internal-server-error"];
         };
     };
@@ -1046,7 +1059,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Name of the workflow, e.g. discovery */
+                /** @description Name of the workflow, e.g. identity-drift */
                 name: string;
                 /** @description Id of the run */
                 id: string;
@@ -1063,6 +1076,14 @@ export interface operations {
                 content: {
                     "application/json": {
                         id: string;
+                        /**
+                         * @description Status of the whole run. pending: waiting in the queue or running. succeeded. failed: see error. A run whose steps all succeeded fails when its finish fails, e.g. the drift detection.
+                         * @enum {string}
+                         */
+                        status: "pending" | "succeeded" | "failed";
+                        error?: string;
+                        /** @description What the run found. Only an identity-drift run has an output, and only once it succeeded. */
+                        output?: components["schemas"]["identity-drift-report"];
                         steps: {
                             name: string;
                             /**

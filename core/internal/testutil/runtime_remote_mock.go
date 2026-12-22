@@ -216,17 +216,17 @@ func (mr *MockWorkflowEngineMockRecorder) Get(ctx, runId any) *gomock.Call {
 }
 
 // Launch mocks base method.
-func (m *MockWorkflowEngine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowStepRunner, workflowTypes map[domain.WorkflowType]domain.WorkflowTypeSpec, scheduledWorkflowStarter domain.ScheduledWorkflowStarter) error {
+func (m *MockWorkflowEngine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowStepRunner, workflowRunFinisher domain.WorkflowRunFinisher, workflowTypes map[domain.WorkflowType]domain.WorkflowTypeSpec, scheduledWorkflowStarter domain.ScheduledWorkflowStarter) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Launch", ctx, workflowStepRunner, workflowTypes, scheduledWorkflowStarter)
+	ret := m.ctrl.Call(m, "Launch", ctx, workflowStepRunner, workflowRunFinisher, workflowTypes, scheduledWorkflowStarter)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // Launch indicates an expected call of Launch.
-func (mr *MockWorkflowEngineMockRecorder) Launch(ctx, workflowStepRunner, workflowTypes, scheduledWorkflowStarter any) *gomock.Call {
+func (mr *MockWorkflowEngineMockRecorder) Launch(ctx, workflowStepRunner, workflowRunFinisher, workflowTypes, scheduledWorkflowStarter any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Launch", reflect.TypeOf((*MockWorkflowEngine)(nil).Launch), ctx, workflowStepRunner, workflowTypes, scheduledWorkflowStarter)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Launch", reflect.TypeOf((*MockWorkflowEngine)(nil).Launch), ctx, workflowStepRunner, workflowRunFinisher, workflowTypes, scheduledWorkflowStarter)
 }
 
 // Shutdown mocks base method.

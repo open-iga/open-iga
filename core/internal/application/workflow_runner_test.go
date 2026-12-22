@@ -2,11 +2,14 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/open-iga/core/internal/domain"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
@@ -85,5 +88,33 @@ func TestWorkflowService_ExecuteConnectorOperation(t *testing.T) {
 		mocks.connectorService.EXPECT().Execute(ctx, "aws", "iam-user", domain.EntitlementKind, "discover", gomock.Any()).Return(nil, errors.New("boom"))
 
 		require.Error(t, svc.ExecuteConnectorOperation(ctx, buildDiscoverStep(tenantId)))
+	})
+}
+
+func TestWorkflowService_FinishWorkflowRun(t *testing.T) {
+	ctx := context.Background()
+	startedAt := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+
+	t.Run("a drift run reports the accounts whose owner left or that have no owner", func(t *testing.T) {
+		svc, mocks := setupWorkflowService(t)
+		leaver := domain.IdentityDriftFinding{Type: domain.IdentityDriftOwnerLeft, System: "aws", Tenant: "production", Resource: "iam-user", ExternalId: "arn:grace", Email: "grace@acme.com"}
+		mocks.account.EXPECT().ListIdentityDrift(ctx, startedAt).Return([]domain.IdentityDriftFinding{leaver}, nil)
+
+		output, err := svc.FinishWorkflowRun(ctx, domain.WorkflowRun{Type: domain.WorkflowTypeIdentityDrift, Steps: nil}, startedAt)
+
+		require.NoError(t, err)
+		var report domain.IdentityDriftReport
+		require.NoError(t, json.Unmarshal(output, &report))
+		assert.Equal(t, []domain.IdentityDriftFinding{leaver}, report.Findings)
+		assert.False(t, report.DetectedAt.IsZero())
+	})
+
+	t.Run("another run has no output", func(t *testing.T) {
+		svc, _ := setupWorkflowService(t)
+
+		output, err := svc.FinishWorkflowRun(ctx, domain.WorkflowRun{Type: domain.WorkflowTypeDiscovery, Steps: nil}, startedAt)
+
+		require.NoError(t, err)
+		assert.Nil(t, output)
 	})
 }

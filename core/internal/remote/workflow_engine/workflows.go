@@ -2,8 +2,10 @@ package workflow_engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 	"github.com/open-iga/core/internal/domain"
@@ -15,12 +17,18 @@ type stepInput struct {
 	Step  domain.WorkflowStep `json:"step"`
 }
 
-// executeWorkflowRun starts every step at once and waits for all of them.
-// TODO: for now workflow fans-out to all the steps; this is linear and with workflows x steps, number of queries to check the durable steps result in a lane increases; this is a problem to check when real users notices
-func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (string, error) {
+// executeWorkflowRun starts every step at once and waits for all of them, then finishes the run.
+func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (json.RawMessage, error) {
 	workflowId, err := dbos.GetWorkflowID(ctx)
 	if err != nil {
-		return "", fmt.Errorf("get run id: %w", err)
+		return nil, fmt.Errorf("get run id: %w", err)
+	}
+
+	startedAt, err := dbos.RunAsStep(ctx, func(_ context.Context) (time.Time, error) {
+		return time.Now(), nil
+	}, dbos.WithStepName(startStepName))
+	if err != nil {
+		return nil, fmt.Errorf("start run %s: %w", workflowId, err)
 	}
 
 	handles := make([]dbos.WorkflowHandle[string], 0, len(run.Steps))
@@ -32,7 +40,7 @@ func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (s
 			dbos.WithWorkflowID(buildStepWorkflowId(workflowId, step.Name)),
 		)
 		if err != nil {
-			return "", fmt.Errorf("start step %s: %w", step.Name, err)
+			return nil, fmt.Errorf("start step %s: %w", step.Name, err)
 		}
 
 		handles = append(handles, handle)
@@ -45,7 +53,19 @@ func (e *Engine) executeWorkflowRun(ctx dbos.Context, run domain.WorkflowRun) (s
 		}
 	}
 
-	return "", errors.Join(failures...)
+	if err := errors.Join(failures...); err != nil {
+		return nil, err
+	}
+
+	// The finish step runs only when every step succeeded, so it reads complete data.
+	output, err := dbos.RunAsStep(ctx, func(stepCtx context.Context) (json.RawMessage, error) {
+		return e.workflowRunFinisher(stepCtx, run, startedAt)
+	}, dbos.WithStepName(finishStepName))
+	if err != nil {
+		return nil, fmt.Errorf("finish run %s: %w", workflowId, err)
+	}
+
+	return output, nil
 }
 
 // executeWorkflowStep runs one step. It is a workflow of its own so each step has its own status, and a failed step stops no other.

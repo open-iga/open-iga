@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -47,7 +48,7 @@ func NewWorkflowService(logger *slog.Logger, workflowEngine contract.WorkflowEng
 // Run it in the background so the server need not wait.
 func (w *WorkflowService) LaunchEngine(ctx context.Context) {
 	for {
-		err := w.workflowEngine.Launch(ctx, w.ExecuteConnectorOperation, domain.ListWorkflowTypes(), w.startScheduledWorkflow)
+		err := w.workflowEngine.Launch(ctx, w.ExecuteConnectorOperation, w.FinishWorkflowRun, domain.ListWorkflowTypes(), w.startScheduledWorkflow)
 		if err == nil {
 			break
 		}
@@ -85,22 +86,76 @@ func (w *WorkflowService) isEngineReady() error {
 	}
 }
 
+// getPublicWorkflowType treats a workflow type that is not public as not found.
+func getPublicWorkflowType(name string) (domain.WorkflowType, domain.WorkflowTypeSpec, error) {
+	workflowType, spec, ok := domain.GetWorkflowType(name)
+	if !ok || !spec.Public {
+		return "", domain.WorkflowTypeSpec{}, fmt.Errorf("%w: %s", domain.ErrWorkflowNotFound, name)
+	}
+
+	return workflowType, spec, nil
+}
+
 func (w *WorkflowService) GetWorkflow(_ context.Context, name string) (domain.WorkflowTypeSpec, error) {
-	_, spec, ok := domain.GetWorkflowType(name)
-	if !ok {
-		return domain.WorkflowTypeSpec{}, fmt.Errorf("get workflow: %w: %s", domain.ErrWorkflowNotFound, name)
+	_, spec, err := getPublicWorkflowType(name)
+	if err != nil {
+		return domain.WorkflowTypeSpec{}, fmt.Errorf("get workflow: %w", err)
 	}
 
 	return spec, nil
 }
 
 func (w *WorkflowService) StartWorkflow(ctx context.Context, name string) (string, error) {
-	workflowType, spec, ok := domain.GetWorkflowType(name)
-	if !ok {
-		return "", fmt.Errorf("start workflow: %w: %s", domain.ErrWorkflowNotFound, name)
+	workflowType, spec, err := getPublicWorkflowType(name)
+	if err != nil {
+		return "", fmt.Errorf("start workflow: %w", err)
+	}
+
+	if workflowType == domain.WorkflowTypeIdentityDrift {
+		return w.startIdentityDrift(ctx)
 	}
 
 	return w.startWorkflowRun(ctx, workflowType, spec)
+}
+
+// startIdentityDrift starts a drift run with the steps of identity-sync and account-discovery, also when no system has a target.
+// It supports only one identity source system.
+func (w *WorkflowService) startIdentityDrift(ctx context.Context) (string, error) {
+	if err := w.isEngineReady(); err != nil {
+		return "", fmt.Errorf("start identity drift: %w", err)
+	}
+
+	identitySync, err := w.buildTargetsRun(ctx, domain.WorkflowTypeIdentitySync)
+	if err != nil {
+		return "", fmt.Errorf("start identity drift: %w", err)
+	}
+
+	if systems := countSystems(identitySync); systems > 1 {
+		return "", fmt.Errorf("start identity drift: %w: found %d", domain.ErrMultipleIdentitySources, systems)
+	}
+
+	accountDiscovery, err := w.buildTargetsRun(ctx, domain.WorkflowTypeAccountDiscovery)
+	if err != nil {
+		return "", fmt.Errorf("start identity drift: %w", err)
+	}
+
+	runId := uuid.NewString()
+	drift := domain.WorkflowRun{Type: domain.WorkflowTypeIdentityDrift, Steps: slices.Concat(identitySync.Steps, accountDiscovery.Steps)}
+	if err := w.workflowEngine.Start(ctx, runId, drift); err != nil {
+		return "", fmt.Errorf("start identity drift: %w", err)
+	}
+
+	return runId, nil
+}
+
+// countSystems counts the managed systems the steps of a run call.
+func countSystems(run domain.WorkflowRun) int {
+	systems := map[string]bool{}
+	for _, step := range run.Steps {
+		systems[step.System] = true
+	}
+
+	return len(systems)
 }
 
 // startWorkflowRun starts a run with one step per target; it starts nothing when there is no target.
@@ -126,6 +181,17 @@ func (w *WorkflowService) startWorkflowRun(ctx context.Context, workflowType dom
 	return runId, nil
 }
 
+// buildTargetsRun lists the targets of a workflow type and makes a run with one step per target.
+func (w *WorkflowService) buildTargetsRun(ctx context.Context, workflowType domain.WorkflowType) (domain.WorkflowRun, error) {
+	_, spec, _ := domain.GetWorkflowType(string(workflowType))
+	targets, err := w.discoveryService.ListTargets(ctx, spec.Kind, spec.Action)
+	if err != nil {
+		return domain.WorkflowRun{}, fmt.Errorf("list targets of %s: %w", workflowType, err)
+	}
+
+	return buildWorkflowRun(workflowType, spec, targets), nil
+}
+
 // buildWorkflowRun makes one step per target; the steps start together.
 func buildWorkflowRun(workflowType domain.WorkflowType, spec domain.WorkflowTypeSpec, targets []domain.DiscoveryTarget) domain.WorkflowRun {
 	run := domain.WorkflowRun{Type: workflowType, Steps: make([]domain.WorkflowStep, 0, len(targets))}
@@ -148,10 +214,14 @@ func buildTargetStepName(target domain.DiscoveryTarget) string {
 	return fmt.Sprintf("%s-%s-%s", target.SystemId, target.TenantId, target.Resource)
 }
 
-// GetRun treats a run of another workflow as not found.
+// GetRun treats a run of another workflow, or of a workflow that is not public, as not found.
 func (w *WorkflowService) GetRun(ctx context.Context, workflowName string, runId string) (domain.WorkflowRunState, error) {
 	if err := w.isEngineReady(); err != nil {
 		return domain.WorkflowRunState{}, fmt.Errorf("get workflow run: %w", err)
+	}
+
+	if _, _, err := getPublicWorkflowType(workflowName); err != nil {
+		return domain.WorkflowRunState{}, fmt.Errorf("%w: %s", domain.ErrWorkflowRunNotFound, runId)
 	}
 
 	state, err := w.workflowEngine.Get(ctx, runId)

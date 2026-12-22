@@ -1,0 +1,31 @@
+type: object
+description: The enabled human accounts whose owner left the HR source or that have no owner.
+properties:
+    detectedAt:
+        type: string
+        format: date-time
+    findings:
+        type: array
+        items:
+            type: object
+            properties:
+                type:
+                    type: string
+                    description: >-
+                        owner_left: the owner is inactive in HR, or the identity sync of the run did not list them.
+                        no_owner: no person in HR has the email of the account.
+                    enum: [owner_left, no_owner]
+                system:
+                    type: string
+                tenant:
+                    type: string
+                resource:
+                    type: string
+                externalId:
+                    type: string
+                    description: Id of the account in the system.
+                email:
+                    type: string
+                    description: Empty when the account has no email.
+            required: [type, system, tenant, resource, externalId, email]
+required: [detectedAt, findings]

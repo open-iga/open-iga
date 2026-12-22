@@ -1,13 +1,13 @@
 post:
     operationId: startWorkflow
     description: >-
-        Start a run of a built-in workflow: discovery, identity-sync or account-discovery.
-        The run goes on in the background; follow it with the run id.
+        Start a run of a built-in workflow. Only identity-drift can be started.
+        The run goes on in the background; follow it with the run id. A workflow has at most one active run.
     parameters:
         - name: name
           in: path
           required: true
-          description: Name of the workflow, e.g. discovery
+          description: Name of the workflow, e.g. identity-drift
           schema:
               type: string
     responses:
@@ -22,11 +22,11 @@ post:
                                 type: string
                                 description: Id of the run
                         required: [id]
-        204:
-            description: Nothing to run, so no run started. This happens when no managed system has a resource for the workflow.
         401:
             $ref: '../components/responses/unauthenticated-error.yml'
         404:
             $ref: '../components/responses/not-found-error.yml'
+        409:
+            $ref: '../components/responses/conflict-error.yml'
         500:
             $ref: '../components/responses/internal-server-error.yml'

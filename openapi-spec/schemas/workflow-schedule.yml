@@ -8,5 +8,5 @@ properties:
     cron:
         type: string
         description: >-
-            Cron expression in UTC with a seconds field first, e.g. `0 0 0 * * *` for every day at midnight.
+            Cron expression in UTC with a seconds field first, e.g. `0 0 0 * * *` for every day at midnight. Empty when the workflow has no schedule and starts only when an admin starts it.
 required: [cron]

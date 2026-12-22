@@ -9,7 +9,69 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const listIdentityDrift = `-- name: ListIdentityDrift :many
+WITH hr_owner AS (SELECT lower(identity.email) AS email,
+                         bool_or(identity_source.status <> 'inactive' AND identity_source.last_seen_at >= $1) AS is_present
+                  FROM identity
+                           JOIN identity_source ON identity_source.identity_id = identity.id
+                  GROUP BY lower(identity.email))
+SELECT managed_system.name                                                              AS system_name,
+       managed_system_tenant.name                                                       AS tenant_name,
+       account.resource,
+       account.external_id,
+       COALESCE(account.email, '')::text                                                AS email,
+       (CASE WHEN hr_owner.email IS NULL THEN 'no_owner' ELSE 'owner_left' END)::text AS drift_type
+FROM account
+         JOIN managed_system_tenant ON managed_system_tenant.id = account.tenant_id
+         JOIN managed_system ON managed_system.id = managed_system_tenant.managed_system_id
+         LEFT JOIN hr_owner ON hr_owner.email = lower(account.email)
+WHERE account.kind = 'human'
+  AND account.enabled
+  AND account.last_seen_at >= $1
+  AND hr_owner.is_present IS NOT TRUE
+ORDER BY managed_system.name, managed_system_tenant.name, account.resource, account.external_id
+`
+
+type ListIdentityDriftRow struct {
+	SystemName string
+	TenantName string
+	Resource   string
+	ExternalID string
+	Email      string
+	DriftType  string
+}
+
+// Enabled human accounts seen since seen_since whose owner left the HR source or that have no owner.
+// hr_owner has one row per email of a person in HR. is_present is true when one of their HR records is not inactive and was listed since seen_since.
+func (q *Queries) ListIdentityDrift(ctx context.Context, seenSince pgtype.Timestamptz) ([]ListIdentityDriftRow, error) {
+	rows, err := q.db.Query(ctx, listIdentityDrift, seenSince)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIdentityDriftRow
+	for rows.Next() {
+		var i ListIdentityDriftRow
+		if err := rows.Scan(
+			&i.SystemName,
+			&i.TenantName,
+			&i.Resource,
+			&i.ExternalID,
+			&i.Email,
+			&i.DriftType,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const upsertDiscoveredAccount = `-- name: UpsertDiscoveredAccount :one
 INSERT INTO account (tenant_id, resource, external_id, email, enabled, kind)

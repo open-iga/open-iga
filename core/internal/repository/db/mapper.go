@@ -66,3 +66,14 @@ func (a *Account) ToDomain() *domain.Account {
 		Kind:       domain.AccountKind(a.Kind),
 	}
 }
+
+func (r *ListIdentityDriftRow) ToDomain() domain.IdentityDriftFinding {
+	return domain.IdentityDriftFinding{
+		Type:       domain.IdentityDriftType(r.DriftType),
+		System:     r.SystemName,
+		Tenant:     r.TenantName,
+		Resource:   r.Resource,
+		ExternalId: r.ExternalID,
+		Email:      r.Email,
+	}
+}

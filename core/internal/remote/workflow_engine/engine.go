@@ -3,6 +3,7 @@ package workflow_engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -23,6 +24,8 @@ const (
 
 	runWorkflowName  = "run"
 	stepWorkflowName = "step"
+	startStepName    = "start"
+	finishStepName   = "finish"
 	// scheduledWorkflowName is the DBOS workflow every schedule fires; the schedule's context names the workflow to start.
 	scheduledWorkflowName = "scheduled"
 	// scheduleTimezone is the timezone the cron expressions are read in.
@@ -38,6 +41,7 @@ type Engine struct {
 	databaseUrl              string
 	logger                   *slog.Logger
 	workflowStepRunner       domain.WorkflowStepRunner
+	workflowRunFinisher      domain.WorkflowRunFinisher
 	scheduledWorkflowStarter domain.ScheduledWorkflowStarter
 	queues                   map[domain.WorkflowType]dbos.Queue
 	// mutex guards dbosCtx: Launch sets it in the background while Shutdown may read it.
@@ -48,10 +52,10 @@ type Engine struct {
 var _ contract.WorkflowEngine = (*Engine)(nil)
 
 func NewEngine(databaseUrl string, logger *slog.Logger) *Engine {
-	return &Engine{databaseUrl: databaseUrl, logger: logger, workflowStepRunner: nil, scheduledWorkflowStarter: nil, queues: nil, mutex: sync.Mutex{}, dbosCtx: nil}
+	return &Engine{databaseUrl: databaseUrl, logger: logger, workflowStepRunner: nil, workflowRunFinisher: nil, scheduledWorkflowStarter: nil, queues: nil, mutex: sync.Mutex{}, dbosCtx: nil}
 }
 
-func (e *Engine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowStepRunner, workflowTypes map[domain.WorkflowType]domain.WorkflowTypeSpec, scheduledWorkflowStarter domain.ScheduledWorkflowStarter) error {
+func (e *Engine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowStepRunner, workflowRunFinisher domain.WorkflowRunFinisher, workflowTypes map[domain.WorkflowType]domain.WorkflowTypeSpec, scheduledWorkflowStarter domain.ScheduledWorkflowStarter) error {
 	dbosCtx, err := dbos.NewContext(ctx, dbos.Config{
 		AppName:            appName,
 		DatabaseURL:        e.databaseUrl,
@@ -63,6 +67,7 @@ func (e *Engine) Launch(ctx context.Context, workflowStepRunner domain.WorkflowS
 	}
 
 	e.workflowStepRunner = workflowStepRunner
+	e.workflowRunFinisher = workflowRunFinisher
 	e.scheduledWorkflowStarter = scheduledWorkflowStarter
 	dbos.RegisterWorkflow(dbosCtx, e.executeWorkflowRun, dbos.WithWorkflowName(runWorkflowName))
 	dbos.RegisterWorkflow(dbosCtx, e.executeWorkflowStep, dbos.WithWorkflowName(stepWorkflowName))
@@ -106,10 +111,16 @@ func (e *Engine) Start(_ context.Context, runId string, run domain.WorkflowRun) 
 
 	options := []dbos.WorkflowOption{dbos.WithWorkflowID(runId)}
 	if queue, ok := e.queues[run.Type]; ok {
-		options = append(options, dbos.WithQueue(queue))
+		// DBOS refuses a second queued run with the same deduplication id until the first one ends.
+		options = append(options, dbos.WithQueue(queue), dbos.WithDeduplicationID(string(run.Type)))
 	}
 
-	if _, err := dbos.RunWorkflow(e.dbosCtx, e.executeWorkflowRun, run, options...); err != nil {
+	_, err := dbos.RunWorkflow(e.dbosCtx, e.executeWorkflowRun, run, options...)
+	if errors.Is(err, dbos.ErrQueueDeduplicated) {
+		return fmt.Errorf("start run %s: %w: %s", runId, domain.ErrWorkflowRunActive, run.Type)
+	}
+
+	if err != nil {
 		return fmt.Errorf("start run %s: %w", runId, err)
 	}
 
@@ -136,7 +147,7 @@ func (e *Engine) Get(_ context.Context, runId string) (domain.WorkflowRunState, 
 	readCtx, cancel := dbos.WithTimeout(e.dbosCtx, requestTimeout)
 	defer cancel()
 
-	runs, err := dbos.ListWorkflows(readCtx, dbos.WithFilterWorkflowIDs(runId), dbos.WithFilterLoadInput(true))
+	runs, err := dbos.ListWorkflows(readCtx, dbos.WithFilterWorkflowIDs(runId), dbos.WithFilterLoadInput(true), dbos.WithFilterLoadOutput(true))
 	if err != nil {
 		return domain.WorkflowRunState{}, fmt.Errorf("get run %s: %w", runId, err)
 	}
@@ -161,10 +172,19 @@ func (e *Engine) Get(_ context.Context, runId string) (domain.WorkflowRunState, 
 		workflowStepById[workflowStep.ID] = workflowStep
 	}
 
+	output, err := toOutput(runs[0].Output)
+	if err != nil {
+		return domain.WorkflowRunState{}, fmt.Errorf("decode output of run %s: %w", runId, err)
+	}
+
+	runStatus, runError := toStatus(runs[0])
 	workflowRunState := domain.WorkflowRunState{
-		Id:    runId,
-		Name:  string(run.Type),
-		Steps: make([]domain.WorkflowStepState, 0, len(run.Steps)),
+		Id:     runId,
+		Name:   string(run.Type),
+		Status: runStatus,
+		Error:  runError,
+		Steps:  make([]domain.WorkflowStepState, 0, len(run.Steps)),
+		Output: output,
 	}
 	for _, step := range run.Steps {
 		workflowStep := workflowStepById[buildStepWorkflowId(runId, step.Name)]
@@ -189,34 +209,48 @@ func (e *Engine) Shutdown(timeout time.Duration) {
 }
 
 func toWorkflowStepState(workflowStatus dbos.WorkflowStatus, name string) domain.WorkflowStepState {
-	workflowStepState := domain.WorkflowStepState{
+	status, statusError := toStatus(workflowStatus)
+
+	return domain.WorkflowStepState{
 		Name:      name,
-		Status:    domain.WorkflowStepPending,
-		Error:     "",
+		Status:    status,
+		Error:     statusError,
 		CreatedAt: workflowStatus.CreatedAt,
 		UpdatedAt: workflowStatus.UpdatedAt,
 		StartedAt: workflowStatus.StartedAt,
 	}
+}
 
+// toStatus gives the status of a run or a step workflow, and its error when it failed.
+func toStatus(workflowStatus dbos.WorkflowStatus) (domain.WorkflowStepStatus, string) {
 	switch workflowStatus.Status {
 	case dbos.WorkflowStatusSuccess:
-		workflowStepState.Status = domain.WorkflowStepSucceeded
+		return domain.WorkflowStepSucceeded, ""
 	case dbos.WorkflowStatusError, dbos.WorkflowStatusCancelled, dbos.WorkflowStatusMaxRecoveryAttemptsExceeded:
-		workflowStepState.Status = domain.WorkflowStepFailed
 		if workflowStatus.Error != nil {
-			workflowStepState.Error = workflowStatus.Error.Error()
+			return domain.WorkflowStepFailed, workflowStatus.Error.Error()
 		}
-	case dbos.WorkflowStatusPending, dbos.WorkflowStatusEnqueued, dbos.WorkflowStatusDelayed:
+
+		return domain.WorkflowStepFailed, ""
+	default:
+		return domain.WorkflowStepPending, ""
+	}
+}
+
+// toOutput gives the stored run output as JSON; it is nil while the run has none.
+func toOutput(stored any) (json.RawMessage, error) {
+	if stored == nil {
+		return nil, nil
 	}
 
-	return workflowStepState
+	return decodeInput[json.RawMessage](stored)
 }
 
 func buildStepWorkflowId(runId, stepName string) string {
 	return runId + "/" + stepName
 }
 
-// decodeInput reads a stored workflow input; DBOS returns it either as generic JSON or as a JSON string.
+// decodeInput reads a stored workflow input or output; DBOS returns it either as generic JSON or as a JSON string.
 func decodeInput[T any](stored any) (T, error) {
 	var input T
 	raw, ok := stored.(string)

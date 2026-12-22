@@ -5,7 +5,7 @@ get:
         - name: name
           in: path
           required: true
-          description: Name of the workflow, e.g. discovery
+          description: Name of the workflow, e.g. identity-drift
           schema:
               type: string
         - name: id
@@ -24,6 +24,24 @@ get:
                         properties:
                             id:
                                 type: string
+                            status:
+                                # Already a decoded domain value, so handlers pass it as is.
+                                x-go-type: domain.WorkflowStepStatus
+                                x-go-type-import:
+                                    path: github.com/open-iga/core/internal/domain
+                                type: string
+                                description: >-
+                                    Status of the whole run. pending: waiting in the queue or running. succeeded.
+                                    failed: see error. A run whose steps all succeeded fails when its finish fails, e.g. the drift detection.
+                                enum: [pending, succeeded, failed]
+                            error:
+                                type: string
+                            output:
+                                # The engine saves the output as JSON, so handlers pass it as is. The generated code imports encoding/json already.
+                                x-go-type: json.RawMessage
+                                description: >-
+                                    What the run found. Only an identity-drift run has an output, and only once it succeeded.
+                                $ref: '../schemas/identity-drift-report.yml'
                             steps:
                                 type: array
                                 items:
@@ -53,7 +71,7 @@ get:
                                             format: date-time
                                             description: Missing until the step starts.
                                     required: [name, status, createdAt, updatedAt]
-                        required: [id, steps]
+                        required: [id, status, steps]
         401:
             $ref: '../components/responses/unauthenticated-error.yml'
         404:

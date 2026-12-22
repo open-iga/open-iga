@@ -1,7 +1,7 @@
 ---
 id: workflow-account-discovery
 title: Account discovery workflow
-summary: The built-in account-discovery workflow reads the accounts of every sink system and tenant, for example AWS IAM users, with their email, enabled state and kind, every day at midnight UTC by default, or when an admin starts it.
+summary: The built-in account-discovery workflow reads the accounts of every sink system and tenant, for example AWS IAM users, with their email, enabled state and kind. It runs only as part of an identity drift run.
 ---
 
 ## Purpose
@@ -16,19 +16,18 @@ Account discovery reads the accounts that exist in the sink systems. Drift detec
 
 ## How it works
 
-1. A run starts on the schedule, or when an admin calls `startWorkflow` with the name `account-discovery`.
+1. An [identity drift](workflow_identity_drift.md) run starts the account discovery steps. The API does not show or start `account-discovery`.
 2. open-iga lists the targets: each account resource that declares `list`, of each managed system, once per tenant.
 3. open-iga makes one step per target. All steps start at the same time.
 4. Each step calls the `list` operation of the connector, and calls it again with the cursor until the connector returns no cursor.
 5. open-iga saves each account of a page with its id in the system, email, enabled state and kind. An account that is already saved gets the new values and the time open-iga last saw it.
-6. The admin reads the result with `getWorkflowRun` and the returned run id.
+6. The admin reads the result of each step with `getWorkflowRun` of the drift run.
 
 ## Rules and limits
 
 - `account-discovery` is a built-in workflow. An admin cannot create, change or delete it. Only the built-in workflows exist.
 - Account discovery reads only the account resources of sink connectors.
-- The schedule is every day at midnight UTC (`0 0 0 * * *`). The schedule is set in the code. open-iga saves it at each start and replaces the saved one. The API cannot change or disable it. To run account discovery at another time, start it with `startWorkflow`.
-- Only one account discovery run runs at a time. Other runs wait in a queue.
+- `account-discovery` is internal. It has no schedule, and the API does not show or start it.
 - An account is unique per tenant, resource and id in the system.
 - open-iga saves an account also when it has no email or no owner. An empty email is saved as no email.
 - Account discovery does not link an account to an identity. Drift finds the owner by email.
@@ -39,14 +38,11 @@ Account discovery reads the accounts that exist in the sink systems. Drift detec
 
 ## Interfaces
 
-- API: `startWorkflow`, `getWorkflowRun`, `getWorkflow` (all with the name `account-discovery`).
+- API: `startWorkflow`, `getWorkflow` and `getWorkflowRun` with the name `identity-drift`. `getWorkflowRun` takes the id of the drift run.
 - Connector: the `list` operation of each account resource.
 
 ## Errors
 
 | Error | Cause | What to do |
 | ----- | ----- | ---------- |
-| `204` on `startWorkflow` | No managed system has an account resource with `list`. | Onboard a sink connector with `list` first. |
-| `404` on `startWorkflow` or `getWorkflow` | The name is not a built-in workflow. | Use `discovery`, `identity-sync` or `account-discovery`. |
-| `500` `workflow engine is not ready` | The workflow engine has not started yet, for example the database is not reachable. | Wait, then try again. Check the database. |
 | Step `failed` | The connector failed, or it returned the same cursor two times. | Read the step `error`. Fix the connector or the system, then start a new run. |
