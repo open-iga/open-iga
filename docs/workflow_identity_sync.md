@@ -45,7 +45,7 @@ Identity sync imports the people of the HR systems into open-iga. Drift detectio
 
 ## Interfaces
 
-- API: `startWorkflow`, `getWorkflowRun`, `getWorkflow` (all with the name `identity-sync`).
+- API: `startWorkflow`, `getWorkflow` and `getWorkflowRun` with the name `identity-drift`. `getWorkflowRun` takes the id of the drift run.
 - Connector: the `list` operation of each identity resource.
 
 ## Errors

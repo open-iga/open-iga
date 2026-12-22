@@ -38,6 +38,7 @@ Account discovery reads the accounts that exist in the sink systems. Drift detec
 
 ## Interfaces
 
+- API: `startWorkflow`, `getWorkflow` and `getWorkflowRun` with the name `identity-drift`. `getWorkflowRun` takes the id of the drift run.
 - Connector: the `list` operation of each account resource.
 
 ## Errors
