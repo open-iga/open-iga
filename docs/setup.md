@@ -47,6 +47,7 @@ This doc tells how to start open-iga and which configuration it needs.
 - CLI:
   - `open-iga serve [--env-file <path>]`: start core.
   - `open-iga env [--json]`: list the environment variables with name, required, default and description.
+  - `open-iga --version`: print the version.
 - Exit codes: `0` success, `1` error. Data goes to stdout, errors to stderr.
 - Exception: `open-iga serve` exits with `2` when a variable is not valid, the database or a migration fails, or the HTTP server cannot start. These failures cause a Go panic.
 
