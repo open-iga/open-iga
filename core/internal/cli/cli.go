@@ -12,10 +12,10 @@ const (
 )
 
 // Run runs the command named in args and returns the process exit code.
-func Run(args []string, serve func()) int {
+func Run(args []string, version string, serve func()) int {
 	printBannerOnTerminal()
 
-	rootCommand := buildRootCommand(serve)
+	rootCommand := buildRootCommand(version, serve)
 	rootCommand.SetArgs(args)
 
 	if err := rootCommand.Execute(); err != nil {
@@ -25,9 +25,10 @@ func Run(args []string, serve func()) int {
 	return exitSuccess
 }
 
-func buildRootCommand(serve func()) *cobra.Command {
+func buildRootCommand(version string, serve func()) *cobra.Command {
 	rootCommand := &cobra.Command{
 		Use:          "open-iga",
+		Version:      version,
 		Short:        "open-iga runs the core as CLI",
 		Long:         "open-iga runs the core as CLI. Data goes to stdout; Errors go to stderr. Use --json for JSON output where a command supports it. Exit codes: 0 success, 1 error.",
 		SilenceUsage: true,
