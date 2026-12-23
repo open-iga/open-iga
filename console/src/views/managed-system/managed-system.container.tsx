@@ -6,6 +6,9 @@ import { DataTable, type DataTableColumn, type DataTableProps } from '@/design-s
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from '@tanstack/react-router';
 import { match, P } from 'ts-pattern';
+import type { operations } from '@/utils/openapi/schema';
+
+type ManagedSystem = operations['listManagedSystems']['responses'][200]['content']['application/json'][number];
 
 const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-4)}`;
 
@@ -16,13 +19,12 @@ export const ManagedSystemContainer = () => {
         queryKey: ['managed-systems'],
         queryFn: async () => {
             const { data, error } = await fetchClient.GET('/api/v1/managed-systems');
-            if (error) throw error;
+            if (error) throw new Error('list managed systems failed', { cause: error });
             return { data };
         },
     });
 
-    const managedSystems = query.data?.data ?? [];
-    const columns: DataTableColumn<(typeof managedSystems)[0]>[] = [
+    const columns: DataTableColumn<ManagedSystem>[] = [
         { accessorKey: 'id', header: t('managedSystems.name'), meta: { hidden: true } },
         { accessorKey: 'name', header: t('managedSystems.name') },
         {
@@ -60,7 +62,7 @@ export const ManagedSystemContainer = () => {
         },
     ];
 
-    const props = match<typeof query, DataTableProps<(typeof managedSystems)[0]>>(query)
+    const props = match<typeof query, DataTableProps<ManagedSystem>>(query)
         .with({ isLoading: true }, () => ({ status: 'loading', columns }))
         .with({ data: { data: P.when((t) => t === undefined || t?.length === 0) } }, () => ({
             status: 'noData',
@@ -74,7 +76,9 @@ export const ManagedSystemContainer = () => {
             status: 'data',
             data: data.data,
             columns,
-            onRowClick: (row) => navigate({ to: '/managed-systems/$id', params: { id: row.id } }),
+            onRowClick: (row) => {
+                navigate({ to: '/managed-systems/$id', params: { id: row.id } }).catch(() => {});
+            },
         }))
         .otherwise(() => ({ status: 'error', columns, errorMessage: t('error.generic') }));
 

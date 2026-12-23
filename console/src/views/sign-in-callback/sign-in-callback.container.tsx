@@ -19,7 +19,7 @@ const SignInCallback = ({ state, code, provider }: SignInCallbackProps) => {
 
     useEffect(() => {
         mutate();
-    }, []);
+    }, [mutate]);
 
     return <SignIn disableProviderSelection={true} providerToHighlight={provider} />;
 };

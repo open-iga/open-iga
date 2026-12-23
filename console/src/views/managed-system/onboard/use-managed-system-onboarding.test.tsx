@@ -102,7 +102,7 @@ describe('useManagedSystemOnboarding', () => {
         let sentBody: { connectorUrl: string; connectorSha: string } | undefined;
         mockServer.use(
             mockHttpHandlers.post('/api/v1/connectors/onboarding-requests', async ({ request }) => {
-                sentBody = (await request.json()) as typeof sentBody;
+                sentBody = await request.json();
                 return HttpResponse.json({ onboardingId: 'onboard-id' }, { status: 201 });
             }),
             mockHttpHandlers.get('/api/v1/connectors/onboarding-requests/{onboarding-id}', () =>

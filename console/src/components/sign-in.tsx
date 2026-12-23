@@ -34,11 +34,14 @@ export const SignIn = (args: SignInProps) => {
     const { t } = useTranslation();
     const { disableProviderSelection } = args;
 
-    const handleProviderSelection = useCallback((providerSelection: SupportedOauthProvider) => {
-        if ('onProviderSelection' in args) {
-            args.onProviderSelection(providerSelection);
-        }
-    }, []);
+    const handleProviderSelection = useCallback(
+        (providerSelection: SupportedOauthProvider) => {
+            if ('onProviderSelection' in args) {
+                args.onProviderSelection(providerSelection);
+            }
+        },
+        [args],
+    );
 
     return (
         <div className="h-screen w-full flex items-center justify-center px-4">

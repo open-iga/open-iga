@@ -3,19 +3,17 @@
   "version": "1.0.0",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "lint": "pnpm oxlint",
+    "lint": "bun lint --no-script",
     "pretty": "bun fmt"
   },
   "license": "refer to license file",
   "type": "module",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "devDependencies": {
     "@testing-library/react": "catalog:ui-testing",
     "@types/bun": "catalog:common",
     "@vitejs/plugin-react": "catalog:ui",
     "jsdom": "catalog:ui-testing",
-    "oxlint": "1.63.0",
-    "oxlint-tsgolint": "0.22.1",
     "typescript": "catalog:common",
     "vite": "catalog:ui",
     "vitest": "catalog:ui-testing"
@@ -66,9 +64,7 @@
         "vitest": "5.0.5"
       },
       "common": {
-        "@types/bun": "1.4.5",
-        "oxlint": "1.63.0",
-        "oxlint-tsgolint": "0.22.1",
+        "@types/bun": "1.5.0",
         "typescript": "7.0.2",
         "zod": "4.6.7"
       }

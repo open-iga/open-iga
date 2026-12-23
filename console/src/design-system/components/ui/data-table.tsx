@@ -14,11 +14,13 @@ import { Skeleton } from '@/design-system/components/ui/skeleton.tsx';
 // columnMeta lets a column declare `meta: { hidden: true }` inline to start hidden.
 type ColumnMeta = { hidden?: boolean };
 
+const columnMeta: ColumnMeta = {};
+
 const features = tableFeatures({
     columnVisibilityFeature,
     columnSizingFeature,
     columnResizingFeature,
-    columnMeta: {} as ColumnMeta,
+    columnMeta,
 });
 
 export type DataTableColumn<TData extends RowData> = ColumnDef<typeof features, TData>;
