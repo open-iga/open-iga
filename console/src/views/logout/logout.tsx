@@ -11,7 +11,7 @@ export const Logout = () => {
 
     useEffect(() => {
         logout();
-    }, []);
+    }, [logout]);
 
     return (
         <div className="h-screen w-full flex items-center justify-center px-4">

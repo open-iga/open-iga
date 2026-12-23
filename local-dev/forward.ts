@@ -9,7 +9,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const forwards: Record<string, string> = await Bun.file(join(import.meta.dir, 'forwards.json')).json();
+const forwards = (await Bun.file(join(import.meta.dir, 'forwards.json')).json()) as Record<string, string>;
 const hosts = Object.keys(forwards);
 
 // ---------- platform ----------

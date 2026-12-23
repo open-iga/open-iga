@@ -166,7 +166,7 @@ export const OnboardingSheet = () => {
                     .with('input', 'validating', () => (
                         <form
                             id="onboard-form"
-                            action={form.handleSubmit}
+                            action={() => form.handleSubmit()}
                             className="grid flex-1 auto-rows-min gap-6 px-4 mt-4"
                         >
                             <FieldSet>

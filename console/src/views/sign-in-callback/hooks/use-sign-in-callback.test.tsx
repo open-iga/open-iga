@@ -19,7 +19,7 @@ describe('useSignInCallback', () => {
     beforeEach(() => {
         mockedToastError.mockReset();
         navigateMock.mockClear();
-        vi.stubGlobal('location', { href: '' } as unknown as Location);
+        vi.stubGlobal('location', { href: '' });
     });
 
     afterEach(() => {

@@ -2,7 +2,7 @@ import createFetchClient, { type Middleware } from 'openapi-fetch';
 import type { paths } from './schema';
 
 const authMiddleware: Middleware = {
-    onResponse: async ({ response }) => {
+    onResponse: ({ response }) => {
         if (response.status === 401) {
             globalThis.location.href = '/auth/sign-in';
         }

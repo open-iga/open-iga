@@ -33,7 +33,7 @@ export const ManagedSystemDetailContainer = () => {
             const { data, error } = await fetchClient.GET('/api/v1/managed-systems/{id}', {
                 params: { path: { id } },
             });
-            if (error) throw error;
+            if (error) throw new Error('get managed system failed', { cause: error });
             return data;
         },
     });
@@ -44,7 +44,7 @@ export const ManagedSystemDetailContainer = () => {
             const { data, error } = await fetchClient.GET('/api/v1/managed-systems/{id}/tenant', {
                 params: { path: { id } },
             });
-            if (error) throw error;
+            if (error) throw new Error('list managed system tenants failed', { cause: error });
             return data;
         },
     });

@@ -16,7 +16,7 @@ const ErrorComponent = () => {
     useEffect(() => {
         toast.error(t('auth.login.authCallbackError'));
         navigate({ to: '/auth/sign-in' }).catch(() => {});
-    }, []);
+    }, [navigate]);
 
     return null;
 };

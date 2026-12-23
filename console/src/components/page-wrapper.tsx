@@ -33,7 +33,7 @@ const Breadcrumbs = ({ title }: { title: string }) => {
                     return (
                         <Fragment key={path}>
                             <BreadcrumbItem>
-                                {/* @ts-ignore: error can be ignored as only the validated path can land here */}
+                                {/* @ts-expect-error: error can be ignored as only the validated path can land here */}
                                 <BreadcrumbLink render={!isLast ? <Link to={`/${path}`} /> : undefined}>
                                     {/* The current (last) crumb mirrors the page title, so dynamic segments like a uuid show their human name instead of the raw slug. */}
                                     {isLast ? title : path.split('-').map(capitalize).join(' ')}
