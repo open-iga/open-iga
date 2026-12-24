@@ -45,4 +45,9 @@ jobs:
                   install-mode: binary
                   working-directory: core
             - run: task core:build
+            # Installs Bun and extism-js, then builds the CLI test connector (task core:generate:test-connector)
+            - uses: open-iga/plugins/.github/actions/compile@d623d282b30bf22b7ea3560681dd2042585bf130
+              with:
+                  working-directory: core/internal/cli/testdata/connector
+                  command: bun run compile
             - run: task core:test
