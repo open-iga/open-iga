@@ -6,6 +6,23 @@ Open-source identity governance and administration (IGA). A serious, long-lived 
 - `console/`: TypeScript web app. The UI must always follow the designer's design. If the design is not clear, tell me and do not decide on your own.
 - `openapi-spec/`: the API contract. Go and console types are generated from it.
 
+## Setup
+
+Run `task setup` in the repository root before anything else: before `task dev`, `open-iga serve`, the tests or the build. It sets up the whole project:
+
+- core: installs the Go modules, generates the mocks and the SQL code, and builds the CLI test connector.
+- console: installs the Bun dependencies.
+
+Tools: Go, Task, Bun 1.5.0 or later, and `extism-js` 1.5.1 with Binaryen (`wasm-merge`, `wasm-opt`) for the CLI test connector. The repository and engine tests also need Docker.
+
+The CLI test connector (`core/internal/cli/testdata/connector`) is a connector built with the published connector SDK. The CLI tests run it.
+
+- Its WASM module (`.open-iga/Test.wasm`) is not in git. `task setup` builds it; `task test` does not.
+- After a change in `testdata/connector` (its code, `package.json` or `bun.lock`), run `task generate:test-connector` in `core/`. Otherwise the tests use the old module.
+- Without the module, the CLI tests fail with ``run `task generate:test-connector` first``.
+- CI builds it with the compile action of `open-iga/plugins`.
+
+
 ## How to work
 
 - One small step at a time. Keep prose short.
@@ -16,6 +33,7 @@ Open-source identity governance and administration (IGA). A serious, long-lived 
 - I review all the work, so do not commit or push unless I ask.
 - Commits: `feat:`, `fix:`, `refactor:` or `chore:` prefix, one line with a precise summary. Leave PR descriptions empty; CodeRabbit fills them in.
 - When a change affects a feature's behavior, rules, interfaces or errors, update its file in `docs/` in the same PR. When you add or remove a doc, update `llms.txt`.
+  - Update `docs/` only for feature changes, not for development setup. Development setup goes in this file.
 - Never create huge PRs. Use stacked PRs when a change has more than 1000 lines (not counting generated code) or more than 25 files.
 
 ## Code style
@@ -36,7 +54,8 @@ Use `task` (see `core/Taskfile.yml`) from `core/`. Do not run the tools by hand.
 - Lint: `task lint` (cyclop <= 10, exhaustruct, wrapcheck)
 - Format: `task pretty`
 - Build: `task build`
-- Test: `task test` (generates the mocks first; repository and engine tests need Docker for Postgres)
+- Test: `task test` (generates the mocks first; repository and engine tests need Docker for Postgres; the CLI tests need the CLI test connector, see "Setup")
+- Build the CLI test connector: `task generate:test-connector`
 - Generate the API: `task generate:oapi-codegen`, then `bun run generate:openapi-fetch` in `console/`
 - Generate SQL: `task generate:sqlc`
 - Generate mocks: `task generate:test-mocks`
