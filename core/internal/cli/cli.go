@@ -33,7 +33,7 @@ func buildRootCommand(version string, serve func()) *cobra.Command {
 		Long:         "open-iga runs the core as CLI. Data goes to stdout; Errors go to stderr. Use --json for JSON output where a command supports it. Exit codes: 0 success, 1 error.",
 		SilenceUsage: true,
 	}
-	rootCommand.AddCommand(buildServeCommand(serve), buildEnvCommand())
+	rootCommand.AddCommand(buildServeCommand(serve), buildEnvCommand(), buildConnectorCommand())
 
 	return rootCommand
 }

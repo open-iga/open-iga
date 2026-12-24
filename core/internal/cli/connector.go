@@ -1,0 +1,219 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"maps"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/joho/godotenv"
+	"github.com/open-iga/core/internal/domain"
+	"github.com/open-iga/core/internal/remote/connector_runtime/wasm"
+	"github.com/spf13/cobra"
+)
+
+type connectorTestFlags struct {
+	wasmPath       string
+	kind           string
+	resource       string
+	action         string
+	input          string
+	emailRecipient string
+	envFile        string
+	verbose        bool
+}
+
+// connectorTestResult is what connector test prints: the connector output and the emails that the connector sent.
+type connectorTestResult struct {
+	Output     json.RawMessage `json:"output"`
+	SentEmails []sentEmail     `json:"sentEmails"`
+}
+
+type sentEmail struct {
+	To      string `json:"to"`
+	Subject string `json:"subject"`
+	Body    string `json:"body"`
+}
+
+// emailRecorder keeps the emails of the connector, so connector test prints them and sends nothing.
+type emailRecorder struct {
+	sentEmails []sentEmail
+}
+
+const connectorTestLong = `Run one operation of a local connector WASM module with the same rules as "open-iga serve":
+scoped config, egress only to the declared endpoints over https, 50 MiB of memory and 60 seconds.
+No database is needed.
+
+The connector config comes from the env vars and from the file given with --env-file.
+Emails that the connector sends are not sent. They are printed in sentEmails.
+
+Output on success (exit code 0), to stdout:
+  {"output": <the JSON that the connector returned>, "sentEmails": [{"to": "...", "subject": "...", "body": "..."}]}
+
+On failure (exit code 1), stderr has the cause and what to do.`
+
+const connectorTestExample = `  open-iga connector test --wasm dist/aws.wasm --kind account-action --resource iam-user --action list \
+    --input '{"tenant":{"id":"000000000000"}}' --env-file .env
+
+  echo '{"tenant":{"id":"000000000000"},"email":"ada@example.com","firstname":"ada","lastname":"lovelace"}' | \
+    open-iga connector test --wasm dist/aws.wasm --kind account-action --resource iam-user --action create \
+    --input - --email-recipient ada@example.com`
+
+func (r *emailRecorder) Send(_ context.Context, email *domain.Email) error {
+	r.sentEmails = append(r.sentEmails, sentEmail{To: email.To, Subject: email.Subject, Body: email.Body})
+
+	return nil
+}
+
+func buildConnectorCommand() *cobra.Command {
+	connectorCommand := &cobra.Command{
+		Use:   "connector",
+		Short: "Work with a local connector WASM module",
+		Args:  cobra.NoArgs,
+	}
+	connectorCommand.AddCommand(buildConnectorTestCommand())
+
+	return connectorCommand
+}
+
+func buildConnectorTestCommand() *cobra.Command {
+	var flags connectorTestFlags
+
+	testCommand := &cobra.Command{
+		Use:     "test",
+		Short:   "Run one operation of a local connector WASM module",
+		Long:    connectorTestLong,
+		Example: connectorTestExample,
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return runConnectorTest(cmd, flags)
+		},
+	}
+
+	testFlags := testCommand.Flags()
+	testFlags.StringVar(&flags.wasmPath, "wasm", "", "path of the connector WASM module")
+	testFlags.StringVar(&flags.kind, "kind", "", "operation kind: account-action, entitlement or identity")
+	testFlags.StringVar(&flags.resource, "resource", "", "managed resource of the operation, for example iam-user")
+	testFlags.StringVar(&flags.action, "action", "", "action of the operation, for example list or create")
+	testFlags.StringVar(&flags.input, "input", "{}", `input of the operation as JSON; "-" reads it from stdin`)
+	testFlags.StringVar(&flags.emailRecipient, "email-recipient", "", "identity email that the connector can send an email to")
+	testFlags.StringVar(&flags.envFile, envFileFlag, "", "env file with the connector config")
+	testFlags.BoolVar(&flags.verbose, "verbose", false, "also print the runtime info logs to stderr")
+	for _, required := range []string{"wasm", "kind", "resource", "action"} {
+		_ = testCommand.MarkFlagRequired(required)
+	}
+
+	return testCommand
+}
+
+func runConnectorTest(cmd *cobra.Command, flags connectorTestFlags) error {
+	input, err := readInput(cmd.InOrStdin(), flags.input)
+	if err != nil {
+		return err
+	}
+
+	if err := loadEnvFile(flags.envFile); err != nil {
+		return err
+	}
+
+	wasmData, err := os.ReadFile(flags.wasmPath)
+	if err != nil {
+		return fmt.Errorf("read the --wasm file: %w", err)
+	}
+
+	recorder := &emailRecorder{sentEmails: []sentEmail{}}
+	connectorRuntime := wasm.NewConnectorRuntime(buildLogger(cmd.ErrOrStderr(), flags.verbose), recorder)
+	spec, hash, err := connectorRuntime.ValidateLocalConnector(cmd.Context(), flags.wasmPath, wasmData)
+	if err != nil {
+		return fmt.Errorf("%s is not a valid connector, build it with the connector SDK: %w", flags.wasmPath, err)
+	}
+
+	if err := checkOperation(spec, flags); err != nil {
+		return err
+	}
+
+	connectorRuntime.CompileConnector(cmd.Context(), flags.wasmPath, hash, spec)
+	output, err := connectorRuntime.Execute(cmd.Context(), flags.wasmPath, hash, domain.ConnectorInvocation{
+		Kind:            domain.ConnectorKind(flags.kind),
+		ManagedResource: flags.resource,
+		Type:            flags.action,
+		Input:           input,
+		EmailRecipient:  flags.emailRecipient,
+	})
+	if err != nil {
+		return fmt.Errorf("the operation failed: %w", err)
+	}
+
+	return printAsJSON(cmd.OutOrStdout(), connectorTestResult{Output: output, SentEmails: recorder.sentEmails})
+}
+
+// readInput returns the --input JSON; "-" reads it from stdin.
+func readInput(stdin io.Reader, input string) (json.RawMessage, error) {
+	raw := []byte(input)
+	if input == "-" {
+		var err error
+		if raw, err = io.ReadAll(stdin); err != nil {
+			return nil, fmt.Errorf("read --input from stdin: %w", err)
+		}
+	}
+
+	if !json.Valid(raw) {
+		return nil, errors.New(`--input is not valid JSON: pass a JSON object, for example --input '{"tenant":{"id":"123"}}'`)
+	}
+
+	return raw, nil
+}
+
+func loadEnvFile(envFile string) error {
+	if envFile == "" {
+		return nil
+	}
+
+	if err := godotenv.Load(envFile); err != nil {
+		return fmt.Errorf("read the --env-file file: %w", err)
+	}
+
+	return nil
+}
+
+// checkOperation fails before the run when config is missing or the connector does not declare the operation.
+func checkOperation(spec *domain.ConnectorSpec, flags connectorTestFlags) error {
+	if missing := spec.MissingRequiredEnvVars(); len(missing) > 0 {
+		return fmt.Errorf("required config %s is not set: set each one as an env var or in the --env-file file", strings.Join(missing, ", "))
+	}
+
+	operation := domain.OperationKey(domain.ConnectorKind(flags.kind), flags.resource, flags.action)
+	declared := slices.Sorted(maps.Keys(spec.ScopedConfigs()))
+	if !slices.Contains(declared, operation) {
+		return fmt.Errorf("the connector declares no operation %s: use one of these as <kind>.<resource>.<action>: %s", operation, strings.Join(declared, ", "))
+	}
+
+	return nil
+}
+
+// buildLogger logs only warnings and errors, unless verbose, so stderr has only what the caller must act on.
+func buildLogger(stderr io.Writer, verbose bool) *slog.Logger {
+	level := slog.LevelWarn
+	if verbose {
+		level = slog.LevelInfo
+	}
+
+	return slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: level}))
+}
+
+func printAsJSON(output io.Writer, value any) error {
+	encoder := json.NewEncoder(output)
+	encoder.SetIndent("", "  ")
+
+	if err := encoder.Encode(value); err != nil {
+		return fmt.Errorf("encode the result: %w", err)
+	}
+
+	return nil
+}
