@@ -45,6 +45,13 @@ tasks:
             - go get
             - task: generate:test-mocks
             - task: generate:sqlc
+            - task: generate:test-connector
+    generate:test-connector:
+        # Builds the CLI test connector with the connector SDK. Needs bun and extism-js 1.5.1: https://github.com/extism/js-pdk
+        dir: internal/cli/testdata/connector
+        cmds:
+            - bun install --frozen-lockfile
+            - bun run compile
     test:
         deps:
             - task: generate:test-mocks

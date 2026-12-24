@@ -1,0 +1,109 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// buildTestConnector copies the test connector that the connector SDK built to a new path: the runtime caches a
+// compiled connector with its config by path.
+func buildTestConnector(t *testing.T) string {
+	t.Helper()
+	wasmData, err := os.ReadFile("testdata/connector/.open-iga/Test.wasm")
+	require.NoError(t, err, "run `task generate:test-connector` first")
+
+	path := filepath.Join(t.TempDir(), "connector.wasm")
+	require.NoError(t, os.WriteFile(path, wasmData, 0o600))
+
+	return path
+}
+
+func runConnectorTestCommand(t *testing.T, stdin string, args ...string) (string, string, error) {
+	t.Helper()
+	command := buildRootCommand("dev", func() {})
+	command.SetIn(strings.NewReader(stdin))
+
+	return executeCommand(t, command, append([]string{"connector", "test"}, args...)...)
+}
+
+func buildPersonListArgs(wasmPath string, extraArgs ...string) []string {
+	return append([]string{"--wasm", wasmPath, "--kind", "identity", "--resource", "person", "--action", "list"}, extraArgs...)
+}
+
+func TestConnectorTestCommand(t *testing.T) {
+	t.Run("runs the operation and prints its output and the emails that it sent", func(t *testing.T) {
+		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
+
+		stdout, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t),
+			"--input", `{"tenant":{"id":"acme"},"cursor":"page-2"}`, "--email-recipient", "ada@example.com")...)
+
+		require.NoError(t, err, stderr)
+		assert.Contains(t, stdout, `"email": "ada@example.com"`)
+		assert.Contains(t, stdout, `"nextCursor": "page-2"`)
+		assert.Contains(t, stdout, `"to": "ada@example.com"`)
+		assert.Contains(t, stdout, `Password: S3cret!pw`)
+	})
+
+	t.Run("reads the input from stdin and the config from --env-file", func(t *testing.T) {
+		envFile := filepath.Join(t.TempDir(), "connector.env")
+		require.NoError(t, os.WriteFile(envFile, []byte("TEST_EMAIL_DOMAIN=from-file.example.com\n"), 0o600))
+		t.Cleanup(func() { _ = os.Unsetenv("TEST_EMAIL_DOMAIN") })
+
+		stdout, stderr, err := runConnectorTestCommand(t, `{"tenant":{"id":"acme"},"cursor":"from-stdin"}`,
+			buildPersonListArgs(buildTestConnector(t), "--input", "-", "--env-file", envFile)...)
+
+		require.NoError(t, err, stderr)
+		assert.Contains(t, stdout, `"email": "ada@from-file.example.com"`)
+		assert.Contains(t, stdout, `"nextCursor": "from-stdin"`)
+	})
+
+	t.Run("fails with the names of the required config that is not set", func(t *testing.T) {
+		t.Setenv("TEST_EMAIL_DOMAIN", "")
+
+		_, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t))...)
+
+		require.Error(t, err)
+		assert.Contains(t, stderr, "required config TEST_EMAIL_DOMAIN is not set")
+	})
+
+	t.Run("fails with the declared operations when the operation is not declared", func(t *testing.T) {
+		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
+
+		_, stderr, err := runConnectorTestCommand(t, "", "--wasm", buildTestConnector(t), "--kind", "account-action", "--resource", "person", "--action", "list")
+
+		require.Error(t, err)
+		assert.Contains(t, stderr, "the connector declares no operation account-action.person.list: use one of these as <kind>.<resource>.<action>: identity.person.list")
+	})
+
+	t.Run("fails when the file is not a connector", func(t *testing.T) {
+		wasmPath := filepath.Join(t.TempDir(), "plain.wasm")
+		require.NoError(t, os.WriteFile(wasmPath, []byte("not wasm"), 0o600))
+
+		_, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(wasmPath)...)
+
+		require.Error(t, err)
+		assert.Contains(t, stderr, "is not a valid connector, build it with the connector SDK")
+	})
+
+	t.Run("fails with the connector message when the input does not match the operation", func(t *testing.T) {
+		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
+
+		_, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t), "--input", `{"cursor":"page-2"}`)...)
+
+		require.Error(t, err)
+		assert.Contains(t, stderr, "the operation failed: connector dispatch failed")
+		assert.Contains(t, stderr, "tenant")
+	})
+
+	t.Run("fails when the input is not JSON", func(t *testing.T) {
+		_, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t), "--input", "{tenant")...)
+
+		require.Error(t, err)
+		assert.Contains(t, stderr, "--input is not valid JSON")
+	})
+}

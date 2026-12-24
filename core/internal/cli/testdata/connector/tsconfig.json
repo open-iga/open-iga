@@ -1,0 +1,12 @@
+{
+    "extends": "@open-iga/connector-sdk/tsconfig.connector.json",
+    "compilerOptions": {
+        "strict": true,
+        "noEmit": true,
+        "module": "preserve",
+        "moduleResolution": "bundler",
+        "allowImportingTsExtensions": true,
+        "skipLibCheck": true
+    },
+    "include": ["src"]
+}
