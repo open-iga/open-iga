@@ -1,0 +1,21 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "open-iga-cli-test-connector",
+      "devDependencies": {
+        "@open-iga/connector-sdk": "0.1.0",
+      },
+    },
+  },
+  "packages": {
+    "@extism/extism": ["@extism/extism@2.0.0-rc13", "", {}, "sha512-iQ3mrPKOC0WMZ94fuJrKbJmMyz4LQ9Abf8gd4F5ShxKWa+cRKcVzk0EqRQsp5xXsQ2dO3zJTiA6eTc4Ihf7k+A=="],
+
+    "@noble/hashes": ["@noble/hashes@2.2.0", "", {}, "sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg=="],
+
+    "@open-iga/connector-sdk": ["@open-iga/connector-sdk@0.1.0", "", { "dependencies": { "@extism/extism": "2.0.0-rc13", "@noble/hashes": "2.2.0", "zod": "4.4.3" }, "bin": { "open-iga-sdk": "lib/cli/bin.ts" } }, "sha512-WxNjypj8XYbdkcNlwTQ92G80z5uBsrSGT23oXUHkv1B+zodJRYeoQEB03dFvrgXw00bpzkZcOgnWb8HE7JdGSw=="],
+
+    "zod": ["zod@4.4.3", "", {}, "sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ=="],
+  }
+}

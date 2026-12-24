@@ -1,0 +1,11 @@
+{
+    "name": "open-iga-cli-test-connector",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "compile": "open-iga-sdk compile --entryPoint src/test-connector.ts"
+    },
+    "devDependencies": {
+        "@open-iga/connector-sdk": "0.1.0"
+    }
+}
