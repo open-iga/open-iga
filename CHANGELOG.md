@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-alpha.2 (2026-12-24)
+
+## What's Changed
+* chore: bun update and use native bun native lint over oxlint by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/59
+* feat: add the connector test command to the CLI by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/61
+
+
+**Full Changelog**: https://github.com/open-iga/open-iga/compare/v0.1.0-alpha.1...v0.1.0-alpha.2
+
 ## 0.1.0-alpha.1 (2026-12-23)
 
 ## What's Changed
