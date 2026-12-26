@@ -128,10 +128,11 @@ func runConnectorTest(cmd *cobra.Command, flags connectorTestFlags) error {
 	}
 
 	recorder := &emailRecorder{sentEmails: []sentEmail{}}
-	connectorRuntime := wasm.NewConnectorRuntime(buildLogger(cmd.ErrOrStderr(), flags.verbose), recorder)
-	spec, hash, err := connectorRuntime.ValidateLocalConnector(cmd.Context(), flags.wasmPath, wasmData)
+	logger := buildLogger(cmd.ErrOrStderr(), flags.verbose)
+	connectorRuntime := wasm.NewConnectorRuntime(logger, recorder)
+	spec, hash, err := loadOrValidateConnector(cmd.Context(), connectorRuntime, flags.wasmPath, wasmData, logger)
 	if err != nil {
-		return fmt.Errorf("%s is not a valid connector, build it with the connector SDK: %w", flags.wasmPath, err)
+		return err
 	}
 
 	if err := checkOperation(spec, flags); err != nil {

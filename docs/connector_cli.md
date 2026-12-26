@@ -15,7 +15,7 @@ Developers and LLMs test a connector before they publish it. The CLI runs the co
 ## How it works
 
 1. open-iga reads the env file given with `--env-file`. Env vars that are already set win.
-2. open-iga reads the module from `--wasm` and validates its manifest.
+2. open-iga reads the module from `--wasm` and validates its manifest. When the module's sha256 is already in the user cache (`open-iga/connector-manifests`), open-iga reuses the cached manifest and skips WASM validation.
 3. open-iga checks that the required config is set and that the connector declares the operation.
 4. open-iga compiles the module and runs the operation, the same as `open-iga serve` (see `connector-runtime`).
 5. open-iga prints the result as JSON to stdout.

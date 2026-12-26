@@ -123,6 +123,22 @@ func (mr *MockConnectorRuntimeMockRecorder) Execute(ctx, url, hash, invocation a
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Execute", reflect.TypeOf((*MockConnectorRuntime)(nil).Execute), ctx, url, hash, invocation)
 }
 
+// LoadLocalConnector mocks base method.
+func (m *MockConnectorRuntime) LoadLocalConnector(path string, wasmData, manifest []byte) (*domain.ConnectorSpec, string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LoadLocalConnector", path, wasmData, manifest)
+	ret0, _ := ret[0].(*domain.ConnectorSpec)
+	ret1, _ := ret[1].(string)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// LoadLocalConnector indicates an expected call of LoadLocalConnector.
+func (mr *MockConnectorRuntimeMockRecorder) LoadLocalConnector(path, wasmData, manifest any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LoadLocalConnector", reflect.TypeOf((*MockConnectorRuntime)(nil).LoadLocalConnector), path, wasmData, manifest)
+}
+
 // ValidateConnectorByURL mocks base method.
 func (m *MockConnectorRuntime) ValidateConnectorByURL(ctx context.Context, url, hash string) (*domain.ConnectorSpec, error) {
 	m.ctrl.T.Helper()
@@ -136,6 +152,23 @@ func (m *MockConnectorRuntime) ValidateConnectorByURL(ctx context.Context, url, 
 func (mr *MockConnectorRuntimeMockRecorder) ValidateConnectorByURL(ctx, url, hash any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ValidateConnectorByURL", reflect.TypeOf((*MockConnectorRuntime)(nil).ValidateConnectorByURL), ctx, url, hash)
+}
+
+// ValidateLocalConnector mocks base method.
+func (m *MockConnectorRuntime) ValidateLocalConnector(ctx context.Context, path string, wasmData []byte) (*domain.ConnectorSpec, []byte, string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ValidateLocalConnector", ctx, path, wasmData)
+	ret0, _ := ret[0].(*domain.ConnectorSpec)
+	ret1, _ := ret[1].([]byte)
+	ret2, _ := ret[2].(string)
+	ret3, _ := ret[3].(error)
+	return ret0, ret1, ret2, ret3
+}
+
+// ValidateLocalConnector indicates an expected call of ValidateLocalConnector.
+func (mr *MockConnectorRuntimeMockRecorder) ValidateLocalConnector(ctx, path, wasmData any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ValidateLocalConnector", reflect.TypeOf((*MockConnectorRuntime)(nil).ValidateLocalConnector), ctx, path, wasmData)
 }
 
 // MockEmailSender is a mock of EmailSender interface.

@@ -92,19 +92,39 @@ func (c *ConnectorRuntime) ValidateConnectorByURL(ctx context.Context, connector
 
 	// Validation only verifies the spec; compilation happens post-approval via CompileConnector,
 	// once the admin has confirmed and the template vars are guaranteed present.
-	return c.readConnectorSpec(ctx, connectorURL, wasmData)
+	spec, _, err := c.readConnectorSpec(ctx, connectorURL, wasmData)
+
+	return spec, err
 }
 
 // ValidateLocalConnector validates a connector from a local file, for the CLI. Its own sha256 is the hash, so
 // CompileConnector and Execute use the path and that hash without a download.
-func (c *ConnectorRuntime) ValidateLocalConnector(ctx context.Context, path string, wasmData []byte) (*domain.ConnectorSpec, string, error) {
+func (c *ConnectorRuntime) ValidateLocalConnector(ctx context.Context, path string, wasmData []byte) (*domain.ConnectorSpec, []byte, string, error) {
+	if len(wasmData) > maxConnectorSize {
+		return nil, nil, "", fmt.Errorf("connector exceeds max size of %d bytes", maxConnectorSize)
+	}
+
+	spec, customSection, err := c.readConnectorSpec(ctx, path, wasmData)
+	if err != nil {
+		return nil, nil, "", err
+	}
+
+	hash := sha256Hex(wasmData)
+	c.verifiedWasmBytes.LoadOrStore(cacheKey(path, hash), wasmData)
+
+	return spec, customSection, hash, nil
+}
+
+// LoadLocalConnector registers an already-validated local connector from its cached manifest so the CLI skips
+// compiling the WASM module a second time just to read its custom section.
+func (c *ConnectorRuntime) LoadLocalConnector(path string, wasmData []byte, manifest []byte) (*domain.ConnectorSpec, string, error) {
 	if len(wasmData) > maxConnectorSize {
 		return nil, "", fmt.Errorf("connector exceeds max size of %d bytes", maxConnectorSize)
 	}
 
-	spec, err := c.readConnectorSpec(ctx, path, wasmData)
+	spec, err := domain.NewConnectorSpec(manifest)
 	if err != nil {
-		return nil, "", err
+		return nil, "", fmt.Errorf("invalid connector spec: %w", err)
 	}
 
 	hash := sha256Hex(wasmData)
@@ -114,18 +134,18 @@ func (c *ConnectorRuntime) ValidateLocalConnector(ctx context.Context, path stri
 }
 
 // readConnectorSpec extracts the manifest from the wasm custom section and validates it.
-func (c *ConnectorRuntime) readConnectorSpec(ctx context.Context, connectorURL string, wasmData []byte) (*domain.ConnectorSpec, error) {
+func (c *ConnectorRuntime) readConnectorSpec(ctx context.Context, connectorURL string, wasmData []byte) (*domain.ConnectorSpec, []byte, error) {
 	customSection, err := c.readCustomSection(ctx, connectorURL, wasmData)
 	if err != nil {
-		return nil, fmt.Errorf("custom section is invalid: %w", err)
+		return nil, nil, fmt.Errorf("custom section is invalid: %w", err)
 	}
 
 	spec, err := domain.NewConnectorSpec(customSection)
 	if err != nil {
-		return nil, fmt.Errorf("invalid connector spec: %w", err)
+		return nil, nil, fmt.Errorf("invalid connector spec: %w", err)
 	}
 
-	return spec, nil
+	return spec, customSection, nil
 }
 
 // fetchAndVerify downloads the connector and returns its wasm bytes only when the sha256
