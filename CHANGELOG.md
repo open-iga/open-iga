@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.3 (2026-12-26)
+
+## What's Changed
+* feat: cache validated connector manifests in the CLI by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/62
+
+
+**Full Changelog**: https://github.com/open-iga/open-iga/compare/v0.1.0-alpha.2...v0.1.0-alpha.3
+
 ## 0.1.0-alpha.2 (2026-12-24)
 
 ## What's Changed
