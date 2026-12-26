@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,8 +37,16 @@ func buildPersonListArgs(wasmPath string, extraArgs ...string) []string {
 	return append([]string{"--wasm", wasmPath, "--kind", "identity", "--resource", "person", "--action", "list"}, extraArgs...)
 }
 
+func isolateValidationCache(t *testing.T) {
+	t.Helper()
+	cacheRoot := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cacheRoot)
+	t.Setenv("HOME", cacheRoot)
+}
+
 func TestConnectorTestCommand(t *testing.T) {
 	t.Run("runs the operation and prints its output and the emails that it sent", func(t *testing.T) {
+		isolateValidationCache(t)
 		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
 
 		stdout, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t),
@@ -49,7 +59,46 @@ func TestConnectorTestCommand(t *testing.T) {
 		assert.Contains(t, stdout, `Password: S3cret!pw`)
 	})
 
+	t.Run("skips wasm validation on repeat runs of an already validated module", func(t *testing.T) {
+		isolateValidationCache(t)
+		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
+
+		_, firstStderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t),
+			"--input", `{"tenant":{"id":"acme"}}`, "--verbose")...)
+		require.NoError(t, err, firstStderr)
+		assert.Contains(t, firstStderr, "reading custom section")
+
+		stdout, secondStderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t),
+			"--input", `{"tenant":{"id":"acme"}}`, "--verbose")...)
+		require.NoError(t, err, secondStderr)
+		assert.Contains(t, stdout, `"email": "ada@example.com"`)
+		assert.NotContains(t, secondStderr, "reading custom section")
+	})
+
+	t.Run("revalidates when a cached manifest is broken", func(t *testing.T) {
+		isolateValidationCache(t)
+		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
+
+		wasmPath := buildTestConnector(t)
+		wasmData, err := os.ReadFile(wasmPath)
+		require.NoError(t, err)
+
+		sum := sha256.Sum256(wasmData)
+		hash := hex.EncodeToString(sum[:])
+		cacheDir, err := getValidationCacheDir()
+		require.NoError(t, err)
+		require.NoError(t, os.MkdirAll(cacheDir, 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(cacheDir, hash+".json"), []byte("not-json"), 0o600))
+
+		stdout, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(wasmPath,
+			"--input", `{"tenant":{"id":"acme"}}`, "--verbose")...)
+		require.NoError(t, err, stderr)
+		assert.Contains(t, stdout, `"email": "ada@example.com"`)
+		assert.Contains(t, stderr, "reading custom section")
+	})
+
 	t.Run("reads the input from stdin and the config from --env-file", func(t *testing.T) {
+		isolateValidationCache(t)
 		envFile := filepath.Join(t.TempDir(), "connector.env")
 		require.NoError(t, os.WriteFile(envFile, []byte("TEST_EMAIL_DOMAIN=from-file.example.com\n"), 0o600))
 		t.Cleanup(func() { _ = os.Unsetenv("TEST_EMAIL_DOMAIN") })
@@ -63,6 +112,7 @@ func TestConnectorTestCommand(t *testing.T) {
 	})
 
 	t.Run("fails with the names of the required config that is not set", func(t *testing.T) {
+		isolateValidationCache(t)
 		t.Setenv("TEST_EMAIL_DOMAIN", "")
 
 		_, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t))...)
@@ -72,6 +122,7 @@ func TestConnectorTestCommand(t *testing.T) {
 	})
 
 	t.Run("fails with the declared operations when the operation is not declared", func(t *testing.T) {
+		isolateValidationCache(t)
 		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
 
 		_, stderr, err := runConnectorTestCommand(t, "", "--wasm", buildTestConnector(t), "--kind", "account-action", "--resource", "person", "--action", "list")
@@ -81,6 +132,7 @@ func TestConnectorTestCommand(t *testing.T) {
 	})
 
 	t.Run("fails when the file is not a connector", func(t *testing.T) {
+		isolateValidationCache(t)
 		wasmPath := filepath.Join(t.TempDir(), "plain.wasm")
 		require.NoError(t, os.WriteFile(wasmPath, []byte("not wasm"), 0o600))
 
@@ -91,6 +143,7 @@ func TestConnectorTestCommand(t *testing.T) {
 	})
 
 	t.Run("fails with the connector message when the input does not match the operation", func(t *testing.T) {
+		isolateValidationCache(t)
 		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
 
 		_, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t), "--input", `{"cursor":"page-2"}`)...)
@@ -101,6 +154,7 @@ func TestConnectorTestCommand(t *testing.T) {
 	})
 
 	t.Run("fails when the input is not JSON", func(t *testing.T) {
+		isolateValidationCache(t)
 		_, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t), "--input", "{tenant")...)
 
 		require.Error(t, err)
