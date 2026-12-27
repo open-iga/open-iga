@@ -96,6 +96,20 @@ func (m *MockConnectorRuntime) EXPECT() *MockConnectorRuntimeMockRecorder {
 	return m.recorder
 }
 
+// Close mocks base method.
+func (m *MockConnectorRuntime) Close(ctx context.Context) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Close", ctx)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Close indicates an expected call of Close.
+func (mr *MockConnectorRuntimeMockRecorder) Close(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Close", reflect.TypeOf((*MockConnectorRuntime)(nil).Close), ctx)
+}
+
 // CompileConnector mocks base method.
 func (m *MockConnectorRuntime) CompileConnector(ctx context.Context, url, hash string, spec *domain.ConnectorSpec) {
 	m.ctrl.T.Helper()

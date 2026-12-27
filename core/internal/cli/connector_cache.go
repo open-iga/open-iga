@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	validationCacheAppDir    = "open-iga"
+	cacheAppDir              = "open-iga"
 	validationCacheSubDir    = "connector-manifests"
+	compilationCacheSubDir   = "wasm-cache"
 	validationCacheDirPerms  = 0o700
 	validationCacheFilePerms = 0o600
 )
@@ -56,13 +57,28 @@ func loadCachedConnector(runtime contract.ConnectorRuntime, wasmPath string, was
 	return spec, true
 }
 
-func getValidationCacheDir() (string, error) {
+func getCacheSubDir(subDir string) (string, error) {
 	baseDir, err := os.UserCacheDir()
 	if err != nil {
 		return "", fmt.Errorf("locate user cache directory: %w", err)
 	}
 
-	return filepath.Join(baseDir, validationCacheAppDir, validationCacheSubDir), nil
+	return filepath.Join(baseDir, cacheAppDir, subDir), nil
+}
+
+func getValidationCacheDir() (string, error) {
+	return getCacheSubDir(validationCacheSubDir)
+}
+
+func getCompilationCacheDir(logger *slog.Logger) string {
+	cacheDir, err := getCacheSubDir(compilationCacheSubDir)
+	if err != nil {
+		logger.Warn("failed to locate wasm compilation cache directory", "err", err)
+
+		return ""
+	}
+
+	return cacheDir
 }
 
 func readCachedManifest(hash string) ([]byte, bool) {

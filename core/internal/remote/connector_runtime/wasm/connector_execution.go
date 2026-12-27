@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"os"
+	"sync"
 	"time"
 
 	extism "github.com/extism/go-sdk"
@@ -14,11 +16,9 @@ import (
 	"github.com/tetratelabs/wazero"
 )
 
-var _ contract.ConnectorRuntime = (*ConnectorRuntime)(nil)
+const compilationCacheDirPerms = 0o700
 
-func NewConnectorRuntime(logger *slog.Logger, emailSender contract.EmailSender) *ConnectorRuntime {
-	return &ConnectorRuntime{logger: logger, httpClient: newSecureClient(), verifiedWasmBytes: common.SyncMap[string, []byte]{}, emailSender: emailSender}
-}
+var _ contract.ConnectorRuntime = (*ConnectorRuntime)(nil)
 
 // ConnectorDispatchEnvelope is the JSON sent as the wasm `dispatch` input: an invocation plus the
 // config the runtime scoped to it. The json tags are the connector SDK dispatcher's wire contract.
@@ -44,11 +44,59 @@ type connectorEntry struct {
 	endpoints map[string][]domain.ResolvedEndpoint
 }
 
-// connectors keeps connectorEntry values keyed by url+hash so repeat invocations skip the
-// CPU-expensive wasm compile. Hash in the key means a connector upgrade compiles fresh. A
-// CompiledPlugin is safe to share; callers derive a per-invocation Instance (own linear memory)
-// from it, since its Call is not goroutine-safe.
-var connectors common.SyncMap[string, *connectorEntry]
+func NewConnectorRuntime(logger *slog.Logger, emailSender contract.EmailSender) *ConnectorRuntime {
+	return &ConnectorRuntime{
+		logger:            logger,
+		httpClient:        newSecureClient(),
+		verifiedWasmBytes: common.SyncMap[string, []byte]{},
+		connectors:        common.SyncMap[string, *connectorEntry]{},
+		compiles:          sync.WaitGroup{},
+		emailSender:       emailSender,
+		compilationCache:  nil,
+	}
+}
+
+// NewConnectorRuntimeWithCacheDir creates a runtime with an on-disk compilation cache for short-lived CLI runs.
+func NewConnectorRuntimeWithCacheDir(logger *slog.Logger, emailSender contract.EmailSender, cacheDir string) *ConnectorRuntime {
+	runtime := NewConnectorRuntime(logger, emailSender)
+	runtime.compilationCache = openCompilationCache(cacheDir, logger)
+
+	return runtime
+}
+
+func (c *ConnectorRuntime) Close(ctx context.Context) error {
+	c.compiles.Wait()
+	if c.compilationCache == nil {
+		return nil
+	}
+
+	if err := c.compilationCache.Close(ctx); err != nil {
+		return fmt.Errorf("close compilation cache: %w", err)
+	}
+
+	return nil
+}
+
+func openCompilationCache(cacheDir string, logger *slog.Logger) wazero.CompilationCache {
+	if cacheDir == "" {
+		return nil
+	}
+
+	if err := os.MkdirAll(cacheDir, compilationCacheDirPerms); err != nil {
+		logger.Warn("failed to create wasm compilation cache directory, compiling without disk cache", "dir", cacheDir, "err", err)
+
+		return nil
+	}
+
+	cache, err := wazero.NewCompilationCacheWithDir(cacheDir)
+	if err != nil {
+		logger.Warn("failed to open wasm compilation cache, compiling without disk cache", "dir", cacheDir, "err", err)
+
+		return nil
+	}
+
+	return cache
+}
 
 func cacheKey(connectorURL string, hash string) string {
 	return connectorURL + "@" + hash
@@ -66,16 +114,18 @@ func cacheKey(connectorURL string, hash string) string {
 func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL string, hash string, spec *domain.ConnectorSpec) {
 	key := cacheKey(connectorURL, hash)
 	// Execute asks for this on every call, so a cached connector must cost no more than a lookup.
-	if _, cached := connectors.Load(key); cached {
+	if _, cached := c.connectors.Load(key); cached {
 		return
 	}
 
 	entry := &connectorEntry{ready: make(chan struct{}), configs: spec.ScopedConfigs(), endpoints: spec.ResolveEndpoints(c.logger), err: nil, compiled: nil}
-	if _, loaded := connectors.LoadOrStore(key, entry); loaded {
+	if _, loaded := c.connectors.LoadOrStore(key, entry); loaded {
 		return
 	}
 
+	c.compiles.Add(1)
 	go func() {
+		defer c.compiles.Done()
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
 		defer cancel()
 
@@ -90,17 +140,42 @@ func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL st
 				Memory:       &extism.ManifestMemory{MaxPages: maxConnectorMemoryPages},
 				Timeout:      connectorExecutionTimeoutMs,
 			}
-			entry.compiled, entry.err = extism.NewCompiledPlugin(ctx, manifest, extism.PluginConfig{EnableWasi: true}, c.hostFunctions(spec))
+			entry.compiled, entry.err = c.compilePlugin(ctx, manifest, spec)
 		}
 		close(entry.ready)
 
 		if entry.err != nil {
 			c.logger.Error("failed to compile connector", "url", connectorURL, "hash", hash, "err", entry.err)
-			connectors.Delete(key)
+			c.connectors.Delete(key)
 			return
 		}
 		c.logger.Info("compiled connector into cache", "key", key)
 	}()
+}
+
+func (c *ConnectorRuntime) compilePlugin(ctx context.Context, manifest extism.Manifest, spec *domain.ConnectorSpec) (*extism.CompiledPlugin, error) {
+	hostFuncs := c.hostFunctions(spec)
+	if c.compilationCache != nil {
+		cachedConfig := extism.PluginConfig{
+			EnableWasi:    true,
+			RuntimeConfig: wazero.NewRuntimeConfig().WithCompilationCache(c.compilationCache),
+		}
+
+		compiled, err := extism.NewCompiledPlugin(ctx, manifest, cachedConfig, hostFuncs)
+		if err == nil {
+			return compiled, nil
+		}
+
+		// Fall back to uncached compilation so read-only disk cache never blocks execution
+		c.logger.Warn("compiling connector with disk cache failed, retrying without disk cache", "err", err)
+	}
+
+	compiled, err := extism.NewCompiledPlugin(ctx, manifest, extism.PluginConfig{EnableWasi: true}, hostFuncs)
+	if err != nil {
+		return nil, fmt.Errorf("compile plugin: %w", err)
+	}
+
+	return compiled, nil
 }
 
 // Execute runs one invocation on the connector cached for url+hash. It derives a fresh instance
@@ -108,7 +183,7 @@ func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL st
 // with the invocation, and returns the connector's raw JSON output.
 // TODO: Gate execution until all the connectors are complied and limit maximum number of execution
 func (c *ConnectorRuntime) Execute(ctx context.Context, connectorURL string, hash string, invocation domain.ConnectorInvocation) ([]byte, error) {
-	entry, ok := connectors.Load(cacheKey(connectorURL, hash))
+	entry, ok := c.connectors.Load(cacheKey(connectorURL, hash))
 	if !ok {
 		return nil, fmt.Errorf("connector not loaded for %s", connectorURL)
 	}

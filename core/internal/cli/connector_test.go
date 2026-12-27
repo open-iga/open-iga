@@ -59,7 +59,7 @@ func TestConnectorTestCommand(t *testing.T) {
 		assert.Contains(t, stdout, `Password: S3cret!pw`)
 	})
 
-	t.Run("skips wasm validation on repeat runs of an already validated module", func(t *testing.T) {
+	t.Run("skips wasm validation and reuses compiled wasm on repeat runs of an unchanged module", func(t *testing.T) {
 		isolateValidationCache(t)
 		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
 
@@ -95,6 +95,52 @@ func TestConnectorTestCommand(t *testing.T) {
 		require.NoError(t, err, stderr)
 		assert.Contains(t, stdout, `"email": "ada@example.com"`)
 		assert.Contains(t, stderr, "reading custom section")
+	})
+
+	t.Run("reuses compiled disk cache when read-only and falls back when entries are missing", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("root ignores read-only directory permissions")
+		}
+
+		isolateValidationCache(t)
+		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
+
+		wasmPath := buildTestConnector(t)
+		_, firstStderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(wasmPath,
+			"--input", `{"tenant":{"id":"acme"}}`)...)
+		require.NoError(t, err, firstStderr)
+
+		cacheDir, err := getCacheSubDir(compilationCacheSubDir)
+		require.NoError(t, err)
+		entries, err := os.ReadDir(cacheDir)
+		require.NoError(t, err)
+		require.NotEmpty(t, entries)
+
+		versionDir := filepath.Join(cacheDir, entries[0].Name())
+		t.Cleanup(func() { _ = os.Chmod(versionDir, 0o700) })
+
+		// Populated read-only cache proves the second run reads the disk cache instead of writing or falling back.
+		require.NoError(t, os.Chmod(versionDir, 0o500))
+		reuseStdout, reuseStderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(wasmPath,
+			"--input", `{"tenant":{"id":"acme"}}`)...)
+		require.NoError(t, err, reuseStderr)
+		assert.Contains(t, reuseStdout, `"email": "ada@example.com"`)
+		assert.NotContains(t, reuseStderr, "retrying without disk cache")
+
+		// Empty read-only cache forces a write failure and verifies fallback to uncached compilation.
+		require.NoError(t, os.Chmod(versionDir, 0o700))
+		cachedFiles, err := os.ReadDir(versionDir)
+		require.NoError(t, err)
+		for _, cachedFile := range cachedFiles {
+			require.NoError(t, os.RemoveAll(filepath.Join(versionDir, cachedFile.Name())))
+		}
+
+		require.NoError(t, os.Chmod(versionDir, 0o500))
+		stdout, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(wasmPath,
+			"--input", `{"tenant":{"id":"acme"}}`)...)
+		require.NoError(t, err, stderr)
+		assert.Contains(t, stdout, `"email": "ada@example.com"`)
+		assert.Contains(t, stderr, "retrying without disk cache")
 	})
 
 	t.Run("reads the input from stdin and the config from --env-file", func(t *testing.T) {

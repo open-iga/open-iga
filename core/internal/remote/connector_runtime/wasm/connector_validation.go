@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"sync"
 	"syscall"
 	"time"
 
@@ -26,7 +27,10 @@ type ConnectorRuntime struct {
 	logger            *slog.Logger
 	httpClient        *http.Client
 	verifiedWasmBytes common.SyncMap[string, []byte]
+	connectors        common.SyncMap[string, *connectorEntry]
+	compiles          sync.WaitGroup
 	emailSender       contract.EmailSender
+	compilationCache  wazero.CompilationCache
 }
 
 const (
