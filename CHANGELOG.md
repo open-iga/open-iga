@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0 (2026-12-27)
+
+## What's Changed
+* feat: cache compiled WASM modules in the CLI by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/64
+
+
+**Full Changelog**: https://github.com/open-iga/open-iga/compare/v0.1.0-alpha.3...v0.1.0
+
 ## 0.1.0-alpha.3 (2026-12-26)
 
 ## What's Changed
