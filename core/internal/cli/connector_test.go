@@ -97,7 +97,7 @@ func TestConnectorTestCommand(t *testing.T) {
 		assert.Contains(t, stderr, "reading custom section")
 	})
 
-	t.Run("falls back to uncached compilation when the compilation cache directory is read-only", func(t *testing.T) {
+	t.Run("reuses compiled disk cache when read-only and falls back when entries are missing", func(t *testing.T) {
 		if os.Geteuid() == 0 {
 			t.Skip("root ignores read-only directory permissions")
 		}
@@ -105,7 +105,8 @@ func TestConnectorTestCommand(t *testing.T) {
 		isolateValidationCache(t)
 		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
 
-		_, firstStderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t),
+		wasmPath := buildTestConnector(t)
+		_, firstStderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(wasmPath,
 			"--input", `{"tenant":{"id":"acme"}}`)...)
 		require.NoError(t, err, firstStderr)
 
@@ -116,6 +117,18 @@ func TestConnectorTestCommand(t *testing.T) {
 		require.NotEmpty(t, entries)
 
 		versionDir := filepath.Join(cacheDir, entries[0].Name())
+		t.Cleanup(func() { _ = os.Chmod(versionDir, 0o700) })
+
+		// Populated read-only cache proves the second run reads the disk cache instead of writing or falling back.
+		require.NoError(t, os.Chmod(versionDir, 0o500))
+		reuseStdout, reuseStderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(wasmPath,
+			"--input", `{"tenant":{"id":"acme"}}`)...)
+		require.NoError(t, err, reuseStderr)
+		assert.Contains(t, reuseStdout, `"email": "ada@example.com"`)
+		assert.NotContains(t, reuseStderr, "retrying without disk cache")
+
+		// Empty read-only cache forces a write failure and verifies fallback to uncached compilation.
+		require.NoError(t, os.Chmod(versionDir, 0o700))
 		cachedFiles, err := os.ReadDir(versionDir)
 		require.NoError(t, err)
 		for _, cachedFile := range cachedFiles {
@@ -123,9 +136,7 @@ func TestConnectorTestCommand(t *testing.T) {
 		}
 
 		require.NoError(t, os.Chmod(versionDir, 0o500))
-		t.Cleanup(func() { _ = os.Chmod(versionDir, 0o700) })
-
-		stdout, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t),
+		stdout, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(wasmPath,
 			"--input", `{"tenant":{"id":"acme"}}`)...)
 		require.NoError(t, err, stderr)
 		assert.Contains(t, stdout, `"email": "ada@example.com"`)

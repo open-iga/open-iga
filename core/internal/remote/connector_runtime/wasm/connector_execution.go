@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"sync"
 	"time"
 
 	extism "github.com/extism/go-sdk"
@@ -43,17 +44,13 @@ type connectorEntry struct {
 	endpoints map[string][]domain.ResolvedEndpoint
 }
 
-// connectors keeps connectorEntry values keyed by url+hash so repeat invocations skip the
-// CPU-expensive wasm compile. Hash in the key means a connector upgrade compiles fresh. A
-// CompiledPlugin is safe to share; callers derive a per-invocation Instance (own linear memory)
-// from it, since its Call is not goroutine-safe.
-var connectors common.SyncMap[string, *connectorEntry]
-
 func NewConnectorRuntime(logger *slog.Logger, emailSender contract.EmailSender) *ConnectorRuntime {
 	return &ConnectorRuntime{
 		logger:            logger,
 		httpClient:        newSecureClient(),
 		verifiedWasmBytes: common.SyncMap[string, []byte]{},
+		connectors:        common.SyncMap[string, *connectorEntry]{},
+		compiles:          sync.WaitGroup{},
 		emailSender:       emailSender,
 		compilationCache:  nil,
 	}
@@ -68,6 +65,7 @@ func NewConnectorRuntimeWithCacheDir(logger *slog.Logger, emailSender contract.E
 }
 
 func (c *ConnectorRuntime) Close(ctx context.Context) error {
+	c.compiles.Wait()
 	if c.compilationCache == nil {
 		return nil
 	}
@@ -116,16 +114,18 @@ func cacheKey(connectorURL string, hash string) string {
 func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL string, hash string, spec *domain.ConnectorSpec) {
 	key := cacheKey(connectorURL, hash)
 	// Execute asks for this on every call, so a cached connector must cost no more than a lookup.
-	if _, cached := connectors.Load(key); cached {
+	if _, cached := c.connectors.Load(key); cached {
 		return
 	}
 
 	entry := &connectorEntry{ready: make(chan struct{}), configs: spec.ScopedConfigs(), endpoints: spec.ResolveEndpoints(c.logger), err: nil, compiled: nil}
-	if _, loaded := connectors.LoadOrStore(key, entry); loaded {
+	if _, loaded := c.connectors.LoadOrStore(key, entry); loaded {
 		return
 	}
 
+	c.compiles.Add(1)
 	go func() {
+		defer c.compiles.Done()
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
 		defer cancel()
 
@@ -146,7 +146,7 @@ func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL st
 
 		if entry.err != nil {
 			c.logger.Error("failed to compile connector", "url", connectorURL, "hash", hash, "err", entry.err)
-			connectors.Delete(key)
+			c.connectors.Delete(key)
 			return
 		}
 		c.logger.Info("compiled connector into cache", "key", key)
@@ -183,7 +183,7 @@ func (c *ConnectorRuntime) compilePlugin(ctx context.Context, manifest extism.Ma
 // with the invocation, and returns the connector's raw JSON output.
 // TODO: Gate execution until all the connectors are complied and limit maximum number of execution
 func (c *ConnectorRuntime) Execute(ctx context.Context, connectorURL string, hash string, invocation domain.ConnectorInvocation) ([]byte, error) {
-	entry, ok := connectors.Load(cacheKey(connectorURL, hash))
+	entry, ok := c.connectors.Load(cacheKey(connectorURL, hash))
 	if !ok {
 		return nil, fmt.Errorf("connector not loaded for %s", connectorURL)
 	}
