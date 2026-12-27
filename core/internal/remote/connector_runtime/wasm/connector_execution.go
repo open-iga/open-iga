@@ -140,12 +140,7 @@ func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL st
 				Memory:       &extism.ManifestMemory{MaxPages: maxConnectorMemoryPages},
 				Timeout:      connectorExecutionTimeoutMs,
 			}
-			pluginConfig := extism.PluginConfig{EnableWasi: true}
-
-			if c.compilationCache != nil {
-				pluginConfig.RuntimeConfig = wazero.NewRuntimeConfig().WithCompilationCache(c.compilationCache)
-			}
-			entry.compiled, entry.err = extism.NewCompiledPlugin(ctx, manifest, pluginConfig, c.hostFunctions(spec))
+			entry.compiled, entry.err = c.compilePlugin(ctx, manifest, spec)
 		}
 		close(entry.ready)
 
@@ -156,6 +151,31 @@ func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL st
 		}
 		c.logger.Info("compiled connector into cache", "key", key)
 	}()
+}
+
+func (c *ConnectorRuntime) compilePlugin(ctx context.Context, manifest extism.Manifest, spec *domain.ConnectorSpec) (*extism.CompiledPlugin, error) {
+	hostFuncs := c.hostFunctions(spec)
+	if c.compilationCache != nil {
+		cachedConfig := extism.PluginConfig{
+			EnableWasi:    true,
+			RuntimeConfig: wazero.NewRuntimeConfig().WithCompilationCache(c.compilationCache),
+		}
+
+		compiled, err := extism.NewCompiledPlugin(ctx, manifest, cachedConfig, hostFuncs)
+		if err == nil {
+			return compiled, nil
+		}
+
+		// Fall back to uncached compilation so read-only disk cache never blocks execution
+		c.logger.Warn("compiling connector with disk cache failed, retrying without disk cache", "err", err)
+	}
+
+	compiled, err := extism.NewCompiledPlugin(ctx, manifest, extism.PluginConfig{EnableWasi: true}, hostFuncs)
+	if err != nil {
+		return nil, fmt.Errorf("compile plugin: %w", err)
+	}
+
+	return compiled, nil
 }
 
 // Execute runs one invocation on the connector cached for url+hash. It derives a fresh instance
