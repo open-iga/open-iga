@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"os"
 	"time"
 
 	extism "github.com/extism/go-sdk"
@@ -14,11 +15,9 @@ import (
 	"github.com/tetratelabs/wazero"
 )
 
-var _ contract.ConnectorRuntime = (*ConnectorRuntime)(nil)
+const compilationCacheDirPerms = 0o700
 
-func NewConnectorRuntime(logger *slog.Logger, emailSender contract.EmailSender) *ConnectorRuntime {
-	return &ConnectorRuntime{logger: logger, httpClient: newSecureClient(), verifiedWasmBytes: common.SyncMap[string, []byte]{}, emailSender: emailSender}
-}
+var _ contract.ConnectorRuntime = (*ConnectorRuntime)(nil)
 
 // ConnectorDispatchEnvelope is the JSON sent as the wasm `dispatch` input: an invocation plus the
 // config the runtime scoped to it. The json tags are the connector SDK dispatcher's wire contract.
@@ -49,6 +48,57 @@ type connectorEntry struct {
 // CompiledPlugin is safe to share; callers derive a per-invocation Instance (own linear memory)
 // from it, since its Call is not goroutine-safe.
 var connectors common.SyncMap[string, *connectorEntry]
+
+func NewConnectorRuntime(logger *slog.Logger, emailSender contract.EmailSender) *ConnectorRuntime {
+	return &ConnectorRuntime{
+		logger:            logger,
+		httpClient:        newSecureClient(),
+		verifiedWasmBytes: common.SyncMap[string, []byte]{},
+		emailSender:       emailSender,
+		compilationCache:  nil,
+	}
+}
+
+// NewConnectorRuntimeWithCacheDir creates a runtime with an on-disk compilation cache for short-lived CLI runs.
+func NewConnectorRuntimeWithCacheDir(logger *slog.Logger, emailSender contract.EmailSender, cacheDir string) *ConnectorRuntime {
+	runtime := NewConnectorRuntime(logger, emailSender)
+	runtime.compilationCache = openCompilationCache(cacheDir, logger)
+
+	return runtime
+}
+
+func (c *ConnectorRuntime) Close(ctx context.Context) error {
+	if c.compilationCache == nil {
+		return nil
+	}
+
+	if err := c.compilationCache.Close(ctx); err != nil {
+		return fmt.Errorf("close compilation cache: %w", err)
+	}
+
+	return nil
+}
+
+func openCompilationCache(cacheDir string, logger *slog.Logger) wazero.CompilationCache {
+	if cacheDir == "" {
+		return nil
+	}
+
+	if err := os.MkdirAll(cacheDir, compilationCacheDirPerms); err != nil {
+		logger.Warn("failed to create wasm compilation cache directory, compiling without disk cache", "dir", cacheDir, "err", err)
+
+		return nil
+	}
+
+	cache, err := wazero.NewCompilationCacheWithDir(cacheDir)
+	if err != nil {
+		logger.Warn("failed to open wasm compilation cache, compiling without disk cache", "dir", cacheDir, "err", err)
+
+		return nil
+	}
+
+	return cache
+}
 
 func cacheKey(connectorURL string, hash string) string {
 	return connectorURL + "@" + hash
@@ -90,7 +140,12 @@ func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL st
 				Memory:       &extism.ManifestMemory{MaxPages: maxConnectorMemoryPages},
 				Timeout:      connectorExecutionTimeoutMs,
 			}
-			entry.compiled, entry.err = extism.NewCompiledPlugin(ctx, manifest, extism.PluginConfig{EnableWasi: true}, c.hostFunctions(spec))
+			pluginConfig := extism.PluginConfig{EnableWasi: true}
+
+			if c.compilationCache != nil {
+				pluginConfig.RuntimeConfig = wazero.NewRuntimeConfig().WithCompilationCache(c.compilationCache)
+			}
+			entry.compiled, entry.err = extism.NewCompiledPlugin(ctx, manifest, pluginConfig, c.hostFunctions(spec))
 		}
 		close(entry.ready)
 

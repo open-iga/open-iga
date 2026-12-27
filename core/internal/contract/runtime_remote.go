@@ -34,6 +34,8 @@ type ConnectorRuntime interface {
 	CompileConnector(ctx context.Context, url string, hash string, spec *domain.ConnectorSpec)
 	// Execute runs one invocation on the connector cached for url+hash, returning its raw JSON output.
 	Execute(ctx context.Context, url string, hash string, invocation domain.ConnectorInvocation) ([]byte, error)
+	// Close releases resources held by the runtime, such as an on-disk compilation cache.
+	Close(ctx context.Context) error
 }
 
 // EmailSender delivers a rendered email. It fails with domain.ErrEmailNotConfigured when no mail server is set.

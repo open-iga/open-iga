@@ -26,7 +26,7 @@ Developers and LLMs test a connector before they publish it. The CLI runs the co
 - The runtime rules are the same as in production: scoped config, the memory and time limits, and egress only over https to the declared endpoints on public addresses (see `egress`). The CLI has no option to relax them.
 - To send the requests to a local emulator, make the hostnames resolve to it, the same as `local-dev/forward.ts` does.
 - `sendEmail` sends nothing. The CLI records the email and prints it in `sentEmails`. Give the identity email with `--email-recipient`. Without it, `sendEmail` fails, the same as in production.
-- Each call compiles the module again. A big connector takes some seconds for each call.
+- The first run caches the validated manifest and the compiled module in the user cache directory. Repeat runs on an unchanged module reuse them.
 
 ## Interfaces
 

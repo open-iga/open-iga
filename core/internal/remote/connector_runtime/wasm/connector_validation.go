@@ -27,6 +27,7 @@ type ConnectorRuntime struct {
 	httpClient        *http.Client
 	verifiedWasmBytes common.SyncMap[string, []byte]
 	emailSender       contract.EmailSender
+	compilationCache  wazero.CompilationCache
 }
 
 const (

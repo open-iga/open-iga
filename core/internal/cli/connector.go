@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/joho/godotenv"
+	"github.com/open-iga/core/internal/common"
+	"github.com/open-iga/core/internal/contract"
 	"github.com/open-iga/core/internal/domain"
 	"github.com/open-iga/core/internal/remote/connector_runtime/wasm"
 	"github.com/spf13/cobra"
@@ -129,7 +131,10 @@ func runConnectorTest(cmd *cobra.Command, flags connectorTestFlags) error {
 
 	recorder := &emailRecorder{sentEmails: []sentEmail{}}
 	logger := buildLogger(cmd.ErrOrStderr(), flags.verbose)
-	connectorRuntime := wasm.NewConnectorRuntime(logger, recorder)
+	var connectorRuntime contract.ConnectorRuntime = wasm.NewConnectorRuntimeWithCacheDir(logger, recorder, getCompilationCacheDir(logger))
+
+	defer common.WithErrorLogged(cmd.Context(), logger, connectorRuntime.Close)
+
 	spec, hash, err := loadOrValidateConnector(cmd.Context(), connectorRuntime, flags.wasmPath, wasmData, logger)
 	if err != nil {
 		return err

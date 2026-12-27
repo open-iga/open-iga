@@ -59,7 +59,7 @@ func TestConnectorTestCommand(t *testing.T) {
 		assert.Contains(t, stdout, `Password: S3cret!pw`)
 	})
 
-	t.Run("skips wasm validation on repeat runs of an already validated module", func(t *testing.T) {
+	t.Run("skips wasm validation and reuses compiled wasm on repeat runs of an unchanged module", func(t *testing.T) {
 		isolateValidationCache(t)
 		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
 
