@@ -67,6 +67,7 @@ Use `task` (see `core/Taskfile.yml`) from `core/`. Do not run the tools by hand.
 Rules:
 
 - Tests cover a use case of the feature. No tests for technical detail, no test fatigue.
+- Every CLI command must support `--json`: data as JSON on stdout, errors as `{"error": "..."}` on stderr. The root command defines the flag; read it with `isJSONRequested`. The only exception is `completion`, which prints a shell script.
 - Every connector operation must be idempotent: DBOS steps run at least once.
 - No users yet, so edit existing migrations directly.
 

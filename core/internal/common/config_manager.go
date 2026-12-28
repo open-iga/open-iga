@@ -3,6 +3,7 @@ package common
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -202,8 +203,9 @@ func (e *EnvField[T]) toEnvVar() EnvVar {
 func validateEnv() (*ConfigFromEnv, error) {
 	var validationError error
 
-	for _, value := range StructToMap(configFromEnv) {
-		envField := value.(*EnvField[any])
+	envFields := StructToMap(configFromEnv)
+	for _, fieldName := range slices.Sorted(maps.Keys(envFields)) {
+		envField := envFields[fieldName].(*EnvField[any])
 		if err := envField.Validate(); err != nil {
 			validationError = errors.Join(validationError, err)
 		}
@@ -216,10 +218,10 @@ func validateEnv() (*ConfigFromEnv, error) {
 	return &configFromEnv, nil
 }
 
-func NewAppConfig() *AppConfig {
+func NewAppConfig() (*AppConfig, error) {
 	validatedEnv, err := validateEnv()
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
 
 	return &AppConfig{
@@ -254,5 +256,5 @@ func NewAppConfig() *AppConfig {
 			MetricsEndpoint: validatedEnv.OtelMetricsEndpoint.value.(string),
 			LogsEndpoint:    validatedEnv.OtelLogsEndpoint.value.(string),
 		},
-	}
+	}, nil
 }

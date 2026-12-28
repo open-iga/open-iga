@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"strconv"
@@ -13,36 +12,20 @@ import (
 )
 
 func buildEnvCommand() *cobra.Command {
-	var asJSON bool
-
-	envCommand := &cobra.Command{
+	return &cobra.Command{
 		Use:   "env",
 		Short: "Print the env vars that core reads",
 		Long: "Print the env vars that core reads, as a table.\n" +
 			"With --json, print a JSON array instead. Each item has name, description, required (bool) and default (absent when there is none or it is empty).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if asJSON {
-				return printEnvVarsAsJSON(cmd.OutOrStdout(), common.ListEnvVars())
+			if isJSONRequested(cmd) {
+				return printAsJSON(cmd.OutOrStdout(), common.ListEnvVars())
 			}
 
 			return printEnvVarsAsTable(cmd.OutOrStdout(), common.ListEnvVars())
 		},
 	}
-	envCommand.Flags().BoolVar(&asJSON, "json", false, "print a JSON array instead of a table")
-
-	return envCommand
-}
-
-func printEnvVarsAsJSON(output io.Writer, envVars []common.EnvVar) error {
-	encoder := json.NewEncoder(output)
-	encoder.SetIndent("", "  ")
-
-	if err := encoder.Encode(envVars); err != nil {
-		return fmt.Errorf("encode env vars: %w", err)
-	}
-
-	return nil
 }
 
 func printEnvVarsAsTable(output io.Writer, envVars []common.EnvVar) error {

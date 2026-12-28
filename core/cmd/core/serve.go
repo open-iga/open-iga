@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -25,27 +26,30 @@ const (
 	serverShutdownTimeout = 10 * time.Second
 )
 
-func runServer() {
-	appConfig := common.NewAppConfig()
+func runServer() error {
+	appConfig, err := common.NewAppConfig()
+	if err != nil {
+		return fmt.Errorf("invalid configuration, run \"open-iga env\" to list the env vars:\n%w", err)
+	}
 
 	ctx := context.Background()
 	logger, shutdownOTel, err := common.SetupOTel(ctx, appConfig.Telemetry)
 	if err != nil {
-		slog.Error("failed to set up OpenTelemetry", "err", err)
-		os.Exit(1)
+		return fmt.Errorf("set up OpenTelemetry: %w", err)
 	}
 	defer func() { _ = shutdownOTel(ctx) }()
 
 	runtimeRepository, conn, err := repository.NewRepository(appConfig, logger)
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("set up the database, check DATABASE_URL: %w", err)
 	}
 
 	runtimeRemote := remote.NewRemote(appConfig, logger)
 	runtimeApplication, err := application.NewApplication(ctx, appConfig, logger, runtimeRemote, runtimeRepository)
 	if err != nil {
-		logger.Error("failed to create application", "err", err)
-		os.Exit(1)
+		conn.Close()
+
+		return fmt.Errorf("create the application: %w", err)
 	}
 
 	router := api.NewRouter(appConfig, logger, runtimeApplication)
@@ -62,11 +66,11 @@ func runServer() {
 
 	defer shutDown(logger, server, runtimeRemote.WorkflowEngine.Shutdown, conn.Close)
 
-	waitForStop(logger, server)
+	return waitForStop(logger, server)
 }
 
 // waitForStop serves until the server fails or a stop signal arrives; the deferred shutdown runs only when main returns, so the signal has to end the wait.
-func waitForStop(logger *slog.Logger, server *http.Server) {
+func waitForStop(logger *slog.Logger, server *http.Server) error {
 	stopSignal := make(chan os.Signal, 1)
 	signal.Notify(stopSignal, os.Interrupt, syscall.SIGTERM)
 
@@ -76,11 +80,13 @@ func waitForStop(logger *slog.Logger, server *http.Server) {
 	select {
 	case err := <-serverErr:
 		if !errors.Is(err, http.ErrServerClosed) {
-			panic(err)
+			return fmt.Errorf("run the HTTP server: %w", err)
 		}
 	case received := <-stopSignal:
 		logger.Info("Received a stop signal", "signal", received.String())
 	}
+
+	return nil
 }
 
 // shutDown stops taking requests first, then lets the workflow steps finish, then closes the database.

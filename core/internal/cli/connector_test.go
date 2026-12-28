@@ -3,6 +3,7 @@ package cli
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,7 +28,7 @@ func buildTestConnector(t *testing.T) string {
 
 func runConnectorTestCommand(t *testing.T, stdin string, args ...string) (string, string, error) {
 	t.Helper()
-	command := buildRootCommand("dev", func() {})
+	command := buildTestRootCommand()
 	command.SetIn(strings.NewReader(stdin))
 
 	return executeCommand(t, command, append([]string{"connector", "test"}, args...)...)
@@ -205,5 +206,31 @@ func TestConnectorTestCommand(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Contains(t, stderr, "--input is not valid JSON")
+	})
+}
+
+func TestConnectorInspectCommand(t *testing.T) {
+	t.Run("prints the operations and config of the connector without its config set", func(t *testing.T) {
+		isolateValidationCache(t)
+		t.Setenv("TEST_EMAIL_DOMAIN", "")
+
+		stdout, stderr, err := executeCommand(t, buildTestRootCommand(), "connector", "inspect", "--wasm", buildTestConnector(t))
+
+		require.NoError(t, err, stderr)
+		var result map[string]any
+		require.NoError(t, json.Unmarshal([]byte(stdout), &result))
+		assert.NotEmpty(t, result["sha256"])
+		delete(result, "sha256")
+		assert.Equal(t, map[string]any{
+			"name":           "Test",
+			"type":           "source",
+			"description":    "Connector for the open-iga CLI tests",
+			"allowedDomains": []any{"api.example.com"},
+			"config":         []any{map[string]any{"name": "TEST_EMAIL_DOMAIN", "description": "Email domain of the listed people", "required": true}},
+			"operations": []any{map[string]any{
+				"kind": "identity", "resource": "person", "action": "list", "description": "List people", "config": []any{},
+				"endpoints": []any{map[string]any{"method": "GET", "url": "https://api.example.com/people", "description": "List people"}},
+			}},
+		}, result)
 	})
 }

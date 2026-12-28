@@ -39,6 +39,8 @@ tasks:
             - mkdir -p internal/cli/embedded_docs/docs
             - cp ../llms.txt internal/cli/embedded_docs/llms.txt
             - cp ../docs/*.md internal/cli/embedded_docs/docs/
+            - cp ../HYPOTHESIS.md internal/cli/embedded_docs/HYPOTHESIS.md
+            - cp -R ../openapi-spec internal/cli/embedded_docs/openapi-spec
     generate:console:
         preconditions:
             - sh: test -f ../console/dist/index.html

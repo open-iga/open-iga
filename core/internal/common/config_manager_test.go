@@ -9,57 +9,50 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func assertPanicWithError(t *testing.T) {
-	t.Helper()
-
-	r := recover()
-	require.NotNil(t, r)
-
-	err, ok := r.(error)
-	require.Truef(t, ok, "expected error panic, got %T", r)
-	assert.NotNil(t, err)
-}
-
 func TestConfigManager(t *testing.T) {
-	t.Run("panics when HOST_URL is missing in env ", func(t *testing.T) {
-		defer assertPanicWithError(t)
+	t.Run("fails when HOST_URL is missing in env ", func(t *testing.T) {
+		_, err := NewAppConfig()
 
-		NewAppConfig()
+		require.ErrorContains(t, err, "HOST_URL: ")
 	})
 
-	t.Run("panics when GOOGLE_OAUTH_CLIENT_ID is missing in env", func(t *testing.T) {
+	t.Run("fails when GOOGLE_OAUTH_CLIENT_ID is missing in env", func(t *testing.T) {
 		t.Setenv("HOST_URL", "http://localhost:8080")
-		defer assertPanicWithError(t)
 
-		NewAppConfig()
+		_, err := NewAppConfig()
+
+		require.ErrorContains(t, err, "GOOGLE_OAUTH_CLIENT_ID: ")
 	})
 
-	t.Run("panics when GOOGLE_OAUTH_CLIENT_SECRET is missing in env", func(t *testing.T) {
+	t.Run("fails when GOOGLE_OAUTH_CLIENT_SECRET is missing in env", func(t *testing.T) {
 		t.Setenv("HOST_URL", "http://localhost:8080")
 		t.Setenv("GOOGLE_OAUTH_CLIENT_ID", "dummy-client-id")
-		defer assertPanicWithError(t)
 
-		NewAppConfig()
+		_, err := NewAppConfig()
+
+		require.ErrorContains(t, err, "GOOGLE_OAUTH_CLIENT_SECRET: ")
 	})
 
-	t.Run("panics when DB url is missing in env", func(t *testing.T) {
+	t.Run("fails when DB url is missing in env", func(t *testing.T) {
 		t.Setenv("HOST_URL", "http://localhost:8080")
 		t.Setenv("GOOGLE_OAUTH_CLIENT_ID", "dummy-client-id")
 		t.Setenv("GOOGLE_OAUTH_CLIENT_SECRET", "dummy-client-secret")
-		defer assertPanicWithError(t)
 
-		NewAppConfig()
+		_, err := NewAppConfig()
+
+		require.ErrorContains(t, err, "DATABASE_URL: ")
 	})
 
-	t.Run("panics when SMTP_HOST is set without SMTP_FROM", func(t *testing.T) {
+	t.Run("fails when SMTP_HOST is set without SMTP_FROM", func(t *testing.T) {
 		t.Setenv("HOST_URL", "http://localhost:8080")
 		t.Setenv("GOOGLE_OAUTH_CLIENT_ID", "dummy-client-id")
 		t.Setenv("GOOGLE_OAUTH_CLIENT_SECRET", "dummy-client-secret")
 		t.Setenv("DATABASE_URL", "postgres://test:test@localhost:5432/open_iga")
 		t.Setenv("SMTP_HOST", "smtp.example.com")
-		defer assertPanicWithError(t)
 
-		NewAppConfig()
+		_, err := NewAppConfig()
+
+		require.ErrorContains(t, err, "SMTP_FROM: ")
 	})
 
 	t.Run("returns AppConfig with correct values when all env variables are set", func(t *testing.T) {
@@ -68,8 +61,9 @@ func TestConfigManager(t *testing.T) {
 		t.Setenv("GOOGLE_OAUTH_CLIENT_SECRET", "dummy-client-secret")
 		t.Setenv("DATABASE_URL", "postgres://test:test@localhost:5432/open_iga")
 
-		config := NewAppConfig()
+		config, err := NewAppConfig()
 
+		require.NoError(t, err)
 		assert.Equal(t, &AppConfig{
 			Port:    ":8080",
 			HostUrl: "http://localhost:8080",

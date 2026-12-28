@@ -86,6 +86,14 @@ func (o Operation) Validate() error {
 	)
 }
 
+// DeclaredOperation is an operation with the kind, resource and action that identify it.
+type DeclaredOperation struct {
+	Kind     ConnectorKind `json:"kind"`
+	Resource string        `json:"resource"`
+	Action   string        `json:"action"`
+	Operation
+}
+
 type AccountActions struct {
 	Create  *Operation `json:"create"`
 	Enable  *Operation `json:"enable"`
@@ -356,6 +364,19 @@ func (c *ConnectorSpec) forEachOperation(visit func(kind ConnectorKind, resource
 	for resource, identities := range c.Identities {
 		visitDeclared(IdentityKind, resource, map[string]*Operation{"list": identities.List}, visit)
 	}
+}
+
+// ListOperations returns the declared operations, sorted so the same spec gives the same list.
+func (c *ConnectorSpec) ListOperations() []DeclaredOperation {
+	operations := []DeclaredOperation{}
+	c.forEachOperation(func(kind ConnectorKind, resource, action string, operation *Operation) {
+		operations = append(operations, DeclaredOperation{Kind: kind, Resource: resource, Action: action, Operation: *operation})
+	})
+	slices.SortFunc(operations, func(left, right DeclaredOperation) int {
+		return strings.Compare(OperationKey(left.Kind, left.Resource, left.Action), OperationKey(right.Kind, right.Resource, right.Action))
+	})
+
+	return operations
 }
 
 // visitDeclared visits the operations of one resource; nil means the connector does not declare it.
