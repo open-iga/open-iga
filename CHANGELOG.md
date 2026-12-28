@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0 (2026-12-28)
+
+## What's Changed
+* chore: add Renovate with weekly grouped updates by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/67
+* chore: update golangci-lint to v2.16.0 by @renovate[bot] in https://github.com/open-iga/open-iga/pull/70
+* chore: update arduino/setup-task action to v3 by @renovate[bot] in https://github.com/open-iga/open-iga/pull/71
+* chore: update dependency fast-uri to v4 by @renovate[bot] in https://github.com/open-iga/open-iga/pull/72
+* chore: update dependency i18next to v27 by @renovate[bot] in https://github.com/open-iga/open-iga/pull/73
+* chore: update dependency js-yaml to v5 by @renovate[bot] in https://github.com/open-iga/open-iga/pull/74
+* chore: update dependency jsdom to v31 by @renovate[bot] in https://github.com/open-iga/open-iga/pull/75
+* chore: update dependency react-i18next to v18 by @renovate[bot] in https://github.com/open-iga/open-iga/pull/76
+* chore: update golangci/golangci-lint-action action to v10 by @renovate[bot] in https://github.com/open-iga/open-iga/pull/77
+* chore: update postgres docker tag to v19 by @renovate[bot] in https://github.com/open-iga/open-iga/pull/79
+* feat: embed llms.txt and docs in open-iga docs CLI command by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/80
+
+## New Contributors
+* @renovate[bot] made their first contribution in https://github.com/open-iga/open-iga/pull/70
+
+**Full Changelog**: https://github.com/open-iga/open-iga/compare/v0.1.0...v0.2.0
+
 ## 0.1.0 (2026-12-27)
 
 ## What's Changed
