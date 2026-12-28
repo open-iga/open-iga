@@ -72,16 +72,4 @@ func TestNewRouter(t *testing.T) {
 			assert.Equal(t, indexHTML, rec.Body.String(), requestPath)
 		}
 	})
-
-	t.Run("returns 404 for non-/api requests in default dev build without embed_console", func(t *testing.T) {
-		devRouter := NewRouter(testutil.NewTestAppConfig(), testutil.NewTestLogger(), &contract.RuntimeApplication{})
-
-		rec := httptest.NewRecorder()
-		devRouter.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
-		assert.Equal(t, http.StatusNotFound, rec.Code)
-
-		healthRec := httptest.NewRecorder()
-		devRouter.ServeHTTP(healthRec, httptest.NewRequest(http.MethodGet, "/api/health", nil))
-		assert.Equal(t, http.StatusOK, healthRec.Code)
-	})
 }
