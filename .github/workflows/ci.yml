@@ -25,9 +25,16 @@ jobs:
             - run: task console:lint
             - run: task console:typecheck
             - run: task console:build
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: console-dist
+                  path: console/dist
+                  if-no-files-found: error
+                  retention-days: 1
             - run: task console:test
 
     core:
+        needs: console
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
@@ -39,6 +46,10 @@ jobs:
               with:
                   version: 3.x
                   repo-token: ${{ secrets.GITHUB_TOKEN }}
+            - uses: actions/download-artifact@v8
+              with:
+                  name: console-dist
+                  path: console/dist
             - run: task core:generate:docs
             - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
               with:

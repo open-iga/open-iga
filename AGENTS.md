@@ -57,6 +57,7 @@ Use `task` (see `core/Taskfile.yml`) from `core/`. Do not run the tools by hand.
 - Test: `task test` (generates the mocks first; repository and engine tests need Docker for Postgres; the CLI tests need the CLI test connector, see "Setup")
 - Build the CLI test connector: `task generate:test-connector`
 - Copy the embedded docs: `task generate:docs`
+- Copy the embedded console: `task generate:console`
 - Generate the API: `task generate:oapi-codegen`, then `bun run generate:openapi-fetch` in `console/`
 - Generate SQL: `task generate:sqlc`
 - Generate mocks: `task generate:test-mocks`

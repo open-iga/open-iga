@@ -22,7 +22,9 @@ tasks:
     pretty:
         deps: [task: core:pretty, task: console:pretty]
     build:
-        deps: [task: core:build, task: console:build]
+        cmds:
+            - task: console:build
+            - task: core:build
     hooks:install:
         desc: Use the git hooks in .githooks
         cmd: git config core.hooksPath .githooks
