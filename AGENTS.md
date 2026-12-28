@@ -10,7 +10,7 @@ Open-source identity governance and administration (IGA). A serious, long-lived 
 
 Run `task setup` in the repository root before anything else: before `task dev`, `open-iga serve`, the tests or the build. It sets up the whole project:
 
-- core: installs the Go modules, generates the mocks and the SQL code, and builds the CLI test connector.
+- core: installs the Go modules, copies the embedded docs, generates the mocks and the SQL code, and builds the CLI test connector.
 - console: installs the Bun dependencies.
 
 Tools: Go, Task, Bun 1.5.0 or later, and `extism-js` 1.5.1 with Binaryen (`wasm-merge`, `wasm-opt`) for the CLI test connector. The repository and engine tests also need Docker.
@@ -56,6 +56,7 @@ Use `task` (see `core/Taskfile.yml`) from `core/`. Do not run the tools by hand.
 - Build: `task build`
 - Test: `task test` (generates the mocks first; repository and engine tests need Docker for Postgres; the CLI tests need the CLI test connector, see "Setup")
 - Build the CLI test connector: `task generate:test-connector`
+- Copy the embedded docs: `task generate:docs`
 - Generate the API: `task generate:oapi-codegen`, then `bun run generate:openapi-fetch` in `console/`
 - Generate SQL: `task generate:sqlc`
 - Generate mocks: `task generate:test-mocks`

@@ -24,12 +24,14 @@ func executeCommand(t *testing.T, command *cobra.Command, args ...string) (strin
 }
 
 func TestCLI(t *testing.T) {
-	t.Run("help lists the serve and env commands", func(t *testing.T) {
+	t.Run("help lists the serve, env, connector and docs commands", func(t *testing.T) {
 		stdout, _, err := executeCommand(t, buildRootCommand("dev", func() {}), "help")
 
 		require.NoError(t, err)
 		assert.Regexp(t, `(?m)^\s+serve\s`, stdout)
 		assert.Regexp(t, `(?m)^\s+env\s`, stdout)
+		assert.Regexp(t, `(?m)^\s+connector\s`, stdout)
+		assert.Regexp(t, `(?m)^\s+docs\s`, stdout)
 	})
 
 	t.Run("serve starts the server when the working directory has no .env", func(t *testing.T) {
