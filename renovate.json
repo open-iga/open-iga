@@ -1,0 +1,74 @@
+{
+    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+    "extends": [
+        "config:recommended",
+        ":semanticCommits",
+        ":semanticCommitTypeAll(chore)",
+        ":semanticCommitScopeDisabled",
+        "schedule:weekly",
+        ":prHourlyLimitNone"
+    ],
+    "postUpdateOptions": ["gomodTidy"],
+    "packageRules": [
+        {
+            "description": "Match minimumReleaseAge in bunfig.toml, else bun install rejects the version",
+            "matchDatasources": ["npm"],
+            "matchPackageNames": ["!@types/bun", "!bun-types"],
+            "matchUpdateTypes": ["major", "minor", "patch"],
+            "minimumReleaseAge": "5 days"
+        },
+        {
+            "description": "Group minor and patch updates of core",
+            "matchFileNames": ["core/**"],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "core"
+        },
+        {
+            "description": "Group minor and patch updates of the console",
+            "matchFileNames": ["package.json", "console/**"],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "console"
+        },
+        {
+            "description": "Group minor and patch updates of the workflows",
+            "matchManagers": ["github-actions"],
+            "matchUpdateTypes": ["minor", "patch"],
+            "groupName": "github-actions"
+        },
+        {
+            "description": "Update all Bun versions together",
+            "matchPackageNames": ["bun", "oven-sh/bun", "@types/bun"],
+            "groupName": "bun"
+        },
+        {
+            "description": "Update golangci-lint in CI and in the Taskfile together",
+            "matchPackageNames": ["golangci/golangci-lint", "github.com/golangci/golangci-lint/v2"],
+            "groupName": "golangci-lint"
+        }
+    ],
+    "customManagers": [
+        {
+            "customType": "regex",
+            "description": "Go tools in the Taskfile",
+            "managerFilePatterns": ["/^core/Taskfile\\.yml$/"],
+            "matchStrings": [
+                "(?<depName>(?:github\\.com/[\\w.-]+/[\\w.-]+|golang\\.org/x/[\\w.-]+|go\\.uber\\.org/[\\w.-]+|mvdan\\.cc/[\\w.-]+)(?:/v\\d+)?)(?:/[\\w./-]+)?@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+            ],
+            "datasourceTemplate": "go"
+        },
+        {
+            "customType": "regex",
+            "description": "Postgres image in the Go tests",
+            "managerFilePatterns": ["/^core/.+_test\\.go$/"],
+            "matchStrings": ["\"(?<depName>postgres):(?<currentValue>\\d[\\w.-]+)\""],
+            "datasourceTemplate": "docker"
+        },
+        {
+            "customType": "regex",
+            "description": "openapi-typescript in the generate script",
+            "managerFilePatterns": ["/^console/package\\.json$/"],
+            "matchStrings": ["bunx (?<depName>openapi-typescript)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+            "datasourceTemplate": "npm"
+        }
+    ]
+}
