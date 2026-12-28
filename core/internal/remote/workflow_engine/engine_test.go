@@ -80,7 +80,7 @@ func getStepStatuses(state domain.WorkflowRunState) map[string]domain.WorkflowSt
 
 func TestEngine(t *testing.T) {
 	ctx := context.Background()
-	container, err := postgres.Run(ctx, "postgres:18.3-alpine3.23",
+	container, err := postgres.Run(ctx, "postgres:19.0-alpine3.23",
 		postgres.WithDatabase("open_iga"), postgres.WithUsername("test"), postgres.WithPassword("test"), postgres.BasicWaitStrategies())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = container.Terminate(ctx) })

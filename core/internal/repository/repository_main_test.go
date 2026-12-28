@@ -56,7 +56,7 @@ func TestMain(m *testing.M) {
 func setupDB(ctx context.Context) (*postgres.PostgresContainer, error) {
 	pgContainer, err := postgres.Run(
 		ctx,
-		"postgres:18.3-alpine3.23",
+		"postgres:19.0-alpine3.23",
 		postgres.WithDatabase("open_iga"),
 		postgres.WithUsername("test"),
 		postgres.WithPassword("test"),
