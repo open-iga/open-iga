@@ -58,7 +58,8 @@ Emails that the connector sends are not sent. They are printed in sentEmails.
 Output on success (exit code 0), to stdout:
   {"output": <the JSON that the connector returned>, "sentEmails": [{"to": "...", "subject": "...", "body": "..."}]}
 
-On failure (exit code 1), stderr has the cause and what to do.`
+On failure (exit code 1), stderr has the cause and what to do.
+Run "open-iga connector inspect" to list the operations and the config of the module.`
 
 const connectorTestExample = `  open-iga connector test --wasm dist/aws.wasm --kind account-action --resource iam-user --action list \
     --input '{"tenant":{"id":"000000000000"}}' --env-file .env
@@ -78,8 +79,12 @@ func buildConnectorCommand() *cobra.Command {
 		Use:   "connector",
 		Short: "Work with a local connector WASM module",
 		Args:  cobra.NoArgs,
+		// Cobra checks Args only on a command with a run function, so without it an unknown subcommand exits with 0
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return cmd.Help()
+		},
 	}
-	connectorCommand.AddCommand(buildConnectorTestCommand())
+	connectorCommand.AddCommand(buildConnectorInspectCommand(), buildConnectorTestCommand())
 
 	return connectorCommand
 }
@@ -130,7 +135,7 @@ func runConnectorTest(cmd *cobra.Command, flags connectorTestFlags) error {
 	}
 
 	recorder := &emailRecorder{sentEmails: []sentEmail{}}
-	logger := buildLogger(cmd.ErrOrStderr(), flags.verbose)
+	logger := buildLogger(cmd.ErrOrStderr(), flags.verbose, isJSONRequested(cmd))
 	var connectorRuntime contract.ConnectorRuntime = wasm.NewConnectorRuntimeWithCacheDir(logger, recorder, getCompilationCacheDir(logger))
 
 	defer common.WithErrorLogged(cmd.Context(), logger, connectorRuntime.Close)
@@ -204,22 +209,15 @@ func checkOperation(spec *domain.ConnectorSpec, flags connectorTestFlags) error 
 }
 
 // buildLogger logs only warnings and errors, unless verbose, so stderr has only what the caller must act on.
-func buildLogger(stderr io.Writer, verbose bool) *slog.Logger {
+func buildLogger(stderr io.Writer, verbose bool, asJSON bool) *slog.Logger {
 	level := slog.LevelWarn
 	if verbose {
 		level = slog.LevelInfo
 	}
 
-	return slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: level}))
-}
-
-func printAsJSON(output io.Writer, value any) error {
-	encoder := json.NewEncoder(output)
-	encoder.SetIndent("", "  ")
-
-	if err := encoder.Encode(value); err != nil {
-		return fmt.Errorf("encode the result: %w", err)
+	if asJSON {
+		return slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: level}))
 	}
 
-	return nil
+	return slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: level}))
 }

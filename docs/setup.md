@@ -46,16 +46,18 @@ This doc tells how to start open-iga and which configuration it needs.
 - CLI:
   - `open-iga serve [--env-file <path>]`: start core.
   - `open-iga env [--json]`: list the environment variables with name, required, default and description.
-  - `open-iga docs [path] [--json]`: print the embedded `llms.txt` index, or one doc by its relative path from `llms.txt` (for example `docs/setup.md`). With `--json`, print a JSON object with `path` and `content` (and `docs` on the index).
-  - `open-iga --version`: print the version.
-- Exit codes: `0` success, `1` error. Data goes to stdout, errors to stderr.
-- Exception: `open-iga serve` exits with `2` when a variable is not valid, the database or a migration fails, or the HTTP server cannot start. These failures cause a Go panic.
+  - `open-iga docs [path] [--json]`: print the embedded `llms.txt` index, or one file by its relative path from `llms.txt` (for example `docs/setup.md` or `openapi-spec/openapi.yml`). With `--json`, print a JSON object with `path` and `content` (and `docs` on the index).
+  - `open-iga version [--json]` or `open-iga --version [--json]`: print the version.
+  - `open-iga [command] --help [--json]`: print the help. With `--json`, print a JSON object with `command`, `description`, `usage`, `example`, `commands` and `flags`. A flag that has a short form also has `shorthand` (for example `-h`).
+- All commands accept `--json`. With it, an error is one JSON line on stderr: `{"error": "..."}`. `open-iga completion` always prints a shell script.
+- Exit codes: `0` success, `1` error. Data goes to stdout, errors to stderr. `open-iga serve` writes its logs to stdout as JSON lines.
+- `open-iga serve` prints a banner to stderr when stderr is a terminal, but not with `--json`. No other command prints it.
 
 ## Errors
 
 | Error | Cause | What to do |
 | ----- | ----- | ---------- |
-| Start fails with a validation error | A required variable is missing, or a value is not valid (for example `HOST_URL` is not a URL). | Run `open-iga env`. Set the variable. |
+| Start fails: `invalid configuration` | A required variable is missing, or a value is not valid (for example `HOST_URL` is not a URL). | Run `open-iga env`. Set the variable. |
 | Start fails: `ADMIN_USER is required` | No admin exists and `ADMIN_USER_EMAIL` is not set. | Set `ADMIN_USER_EMAIL`. |
 | Start fails: `error running migration` | open-iga cannot reach the database, or a migration failed. | Check `DATABASE_URL` and the database. |
 | Start fails: `missing required env vars` | An onboarded connector needs a variable that is not set. | Set the variable. |

@@ -20,7 +20,7 @@ func TestEnvCommand(t *testing.T) {
 	})
 
 	t.Run("prints the env vars as a JSON array with --json", func(t *testing.T) {
-		stdout, _, err := executeCommand(t, buildEnvCommand(), "--json")
+		stdout, _, err := executeCommand(t, buildTestRootCommand(), "env", "--json")
 
 		require.NoError(t, err)
 		var envVars []common.EnvVar
@@ -29,7 +29,7 @@ func TestEnvCommand(t *testing.T) {
 	})
 
 	t.Run("fails on an unknown flag", func(t *testing.T) {
-		_, stderr, err := executeCommand(t, buildEnvCommand(), "--bogus")
+		_, stderr, err := executeCommand(t, buildTestRootCommand(), "env", "--bogus")
 
 		require.Error(t, err)
 		assert.Contains(t, stderr, "unknown flag: --bogus")

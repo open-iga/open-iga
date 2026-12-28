@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"os"
 )
 
@@ -14,12 +15,17 @@ const banner = "\n" +
 	" ╚═════╝ ╚═╝     ╚══════╝╚═╝  ╚═══╝    ╚═╝ ╚═════╝ ╚═╝  ╚═╝\n" +
 	"                                                           \n"
 
-// printBannerOnTerminal prints the banner to stderr only when stderr is a terminal, so stdout stays clean for data such as JSON.
-func printBannerOnTerminal() {
-	stderrInfo, err := os.Stderr.Stat()
-	if err != nil || stderrInfo.Mode()&os.ModeCharDevice == 0 {
+// printBannerOnTerminal prints the banner only when output is a terminal, so piped output and logs stay clean.
+func printBannerOnTerminal(output io.Writer) {
+	file, isFile := output.(*os.File)
+	if !isFile {
 		return
 	}
 
-	fmt.Fprint(os.Stderr, banner)
+	fileInfo, err := file.Stat()
+	if err != nil || fileInfo.Mode()&os.ModeCharDevice == 0 {
+		return
+	}
+
+	_, _ = fmt.Fprint(output, banner)
 }
