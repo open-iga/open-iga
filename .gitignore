@@ -13,3 +13,4 @@ node_modules
 **/*.wasm
 **/.open-iga
 core/internal/cli/embedded_docs/
+core/internal/api/embedded_console/

@@ -39,6 +39,14 @@ tasks:
             - mkdir -p internal/cli/embedded_docs/docs
             - cp ../llms.txt internal/cli/embedded_docs/llms.txt
             - cp ../docs/*.md internal/cli/embedded_docs/docs/
+    generate:console:
+        preconditions:
+            - sh: test -f ../console/dist/index.html
+              msg: 'console/dist is missing. Run "task console:build" from the repo root first.'
+        cmds:
+            - rm -rf internal/api/embedded_console
+            - mkdir -p internal/api/embedded_console
+            - cp -R ../console/dist/. internal/api/embedded_console/
     lint:
         deps:
             - task: generate:docs
@@ -74,5 +82,6 @@ tasks:
     build:
         deps:
             - task: generate:docs
+            - task: generate:console
         cmds:
-            - go build -o bin/open-iga ./cmd/core
+            - go build -tags embed_console -o bin/open-iga ./cmd/core

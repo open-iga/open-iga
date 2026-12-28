@@ -6,6 +6,6 @@
         "compile": "open-iga-sdk compile --entryPoint src/test-connector.ts"
     },
     "devDependencies": {
-        "@open-iga/connector-sdk": "0.1.0"
+        "@open-iga/connector-sdk": "0.2.0"
     }
 }

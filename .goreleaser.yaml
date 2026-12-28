@@ -5,12 +5,16 @@ project_name: open-iga
 before:
     hooks:
         - task core:generate:docs
+        - task console:build
+        - task core:generate:console
 
 builds:
     - id: open-iga
       dir: core
       main: ./cmd/core
       binary: open-iga
+      tags:
+          - embed_console
       env:
           - CGO_ENABLED=0
       flags:

@@ -33,8 +33,7 @@ This doc tells how to start open-iga and which configuration it needs.
 
 - Required variables: `DATABASE_URL`, `HOST_URL`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`. `ADMIN_USER_EMAIL` is required on the first run. `PORT` has the default `8080`.
 - `HOST_URL` is the URL where users open the console. The Google callback goes to a console page.
-- The console and core must have the same origin, because the session cookie is `SameSite=Lax` and `Secure`.
-- core does not serve the console yet.
+- `open-iga serve` serves both the API (`/api` and `/api/*`) and the embedded console (all other paths, falling back to `index.html` for SPA routes) on `PORT`. Both share the same origin, which the `SameSite=Lax` and `Secure` session cookie needs.
 - `open-iga serve` reads the env file given with `--env-file` (default `.env`). A variable that is already set in the environment wins over the file. If open-iga cannot read the file, it skips it.
 - Connector variables, for example `AWS_REGION`, go in the same environment. See `connector-onboarding`.
 - SMTP is optional: no `SMTP_*` variable is required. For now no connector operation sends an email, so SMTP has no effect. Without `SMTP_HOST`, open-iga does not send emails, so connectors cannot send credentials. If `SMTP_HOST` is set, `SMTP_FROM` is required. open-iga uses STARTTLS on `SMTP_PORT` (default `587`). If the server does not support STARTTLS, open-iga does not send. The exception is an SMTP server on `localhost`, `127.0.0.1` or `::1`: open-iga then sends without TLS.
