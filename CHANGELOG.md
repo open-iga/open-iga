@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (2026-12-28)
+
+## What's Changed
+* feat: embed console frontend into binary and serve on non-/api routes by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/81
+
+
+**Full Changelog**: https://github.com/open-iga/open-iga/compare/v0.2.0...v0.3.0
+
 ## 0.2.0 (2026-12-28)
 
 ## What's Changed
