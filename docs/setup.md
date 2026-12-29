@@ -32,7 +32,7 @@ This doc tells how to start open-iga and which configuration it needs.
 ## Rules and limits
 
 - Required variables in `normal` mode: `DATABASE_URL`, `HOST_URL`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`. `ADMIN_USER_EMAIL` is required on the first run. `PORT` has the default `8080`.
-- Lean mode reads only `DATABASE_URL` (required) and `OTEL_EXPORTER_OTLP_*`. It ignores normal-only variables (`HOST_URL`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `PORT`, `ADMIN_USER_EMAIL`, `SMTP_*`). No command uses lean mode yet.
+- Lean mode reads only `DATABASE_URL` (required). It ignores normal-only variables (`HOST_URL`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `PORT`, `ADMIN_USER_EMAIL`, `OTEL_EXPORTER_OTLP_*`, `SMTP_*`). `open-iga connector add` uses lean mode. It runs database migrations and saves data in the database of `DATABASE_URL`, so an LLM must use a new, empty database.
 - `HOST_URL` is the URL where users open the console. The Google callback goes to a console page.
 - `open-iga serve` serves both the API (`/api` and `/api/*`) and the embedded console (all other paths, falling back to `index.html` for SPA routes) on `PORT`. Both share the same origin, which the `SameSite=Lax` and `Secure` session cookie needs.
 - `open-iga serve` reads the env file given with `--env-file` (default `.env`). A variable that is already set in the environment wins over the file. If open-iga cannot read the file, it skips it.
@@ -46,6 +46,7 @@ This doc tells how to start open-iga and which configuration it needs.
 
 - CLI:
   - `open-iga serve [--env-file <path>]`: start core.
+  - `open-iga connector add --url <url> --sha <sha256> --tenant <externalId>[=<name>] [--env-file <path>] [--json]`: validate a remote connector and add it as a managed system without a server. See `connector_onboarding.md`.
   - `open-iga env [--json]`: list the environment variables with name, modes, required, default and description.
   - `open-iga docs [path] [--json]`: print the embedded `llms.txt` index, or one file by its relative path from `llms.txt` (for example `docs/setup.md` or `openapi-spec/openapi.yml`). With `--json`, print a JSON object with `path` and `content` (and `docs` on the index).
   - `open-iga version [--json]` or `open-iga --version [--json]`: print the version.

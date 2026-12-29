@@ -123,35 +123,7 @@ func TestNewLeanAppConfig(t *testing.T) {
 		require.EqualError(t, err, "DATABASE_URL: cannot be blank. Details: PostgreSQL connection string")
 	})
 
-	t.Run("reads DATABASE_URL and OTEL env vars", func(t *testing.T) {
-		t.Setenv("DATABASE_URL", leanDBURL)
-		t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://localhost:4318/v1/traces")
-		t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "http://localhost:4318/v1/metrics")
-		t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "http://localhost:4318/v1/logs")
-
-		config, err := NewLeanAppConfig()
-
-		require.NoError(t, err)
-		assert.Equal(t, &AppConfig{
-			Database: Database{URL: leanDBURL},
-			Telemetry: Telemetry{
-				TracesEndpoint:  "http://localhost:4318/v1/traces",
-				MetricsEndpoint: "http://localhost:4318/v1/metrics",
-				LogsEndpoint:    "http://localhost:4318/v1/logs",
-			},
-		}, config)
-	})
-
-	t.Run("reports an invalid OTEL env var", func(t *testing.T) {
-		t.Setenv("DATABASE_URL", leanDBURL)
-		t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "not-a-url")
-
-		_, err := NewLeanAppConfig()
-
-		require.ErrorContains(t, err, "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: ")
-	})
-
-	t.Run("ignores normal-only env vars, including invalid values", func(t *testing.T) {
+	t.Run("reads only DATABASE_URL and ignores normal-only env vars, including invalid values", func(t *testing.T) {
 		t.Setenv("DATABASE_URL", leanDBURL)
 		t.Setenv("PORT", "not-a-port")
 		t.Setenv("HOST_URL", "not-a-url")
@@ -160,6 +132,9 @@ func TestNewLeanAppConfig(t *testing.T) {
 		t.Setenv("GOOGLE_OAUTH_CLIENT_SECRET", "ignored-secret")
 		t.Setenv("SMTP_HOST", "smtp.example.com")
 		t.Setenv("SMTP_PORT", "not-a-port")
+		t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "not-a-url")
+		t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "not-a-url")
+		t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "not-a-url")
 
 		config, err := NewLeanAppConfig()
 

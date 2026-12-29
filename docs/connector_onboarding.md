@@ -56,6 +56,7 @@ Use the open-iga connector SDK (`@open-iga/connector-sdk`) to build connectors. 
 ## Interfaces
 
 - API: `onboardConnector`, `getConnectorOnboardingRequestDetails`, `onboardManagedSystem`. All need the role `admin`, except `getConnectorOnboardingRequestDetails`, which also allows `member`.
+- CLI (core): `open-iga connector add --url <url> --sha <sha256> --tenant <externalId>[=<name>] [--env-file <path>] [--json]`. It validates the connector and onboards the managed system without a server. Repeat `--tenant` for multiple tenants; the name defaults to the external id, and a value splits at the first `=`. It prints `added <name> <id>` on stdout (or `{"id":"...","name":"..."}` with `--json`). Logs go to stderr (warnings and errors only). The command reads `DATABASE_URL` (and connector config from the environment or `--env-file`), runs database migrations, and saves data in that database, so an LLM must use a new, empty database.
 - CLI (plugins repo): `open-iga-sdk compile`.
 - Config: the environment variables that the manifest declares in `config`.
 
@@ -73,4 +74,5 @@ Use the open-iga connector SDK (`@open-iga/connector-sdk`) to build connectors. 
 | `404` on `onboardManagedSystem` | The onboarding id does not exist, validation did not succeed, or an environment variable is missing. | Read the message. Fix the cause, then try again. |
 | `409` on `onboardManagedSystem` | A managed system with the same name exists. | Change the name in the manifest. |
 | `400` on `onboardManagedSystem` | The tenants are not valid. | Give at least one tenant with `externalId` and `name`. |
+| `open-iga connector add`: `required config <vars> is not set` | The connector needs environment variables that are not set. | Set each variable in the environment or in the `--env-file` file. |
 | Start fails: `missing required env vars` | An onboarded connector needs an environment variable that is not set. | Set the variable, then start again. |

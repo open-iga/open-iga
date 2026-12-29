@@ -10,15 +10,15 @@ import (
 )
 
 func NewApplication(ctx context.Context, appConfig *common.AppConfig, logger *slog.Logger, remotes *contract.RuntimeRemote, repository *contract.Repository) (*contract.RuntimeApplication, error) {
-	return newApplication(ctx, appConfig, logger, remotes, repository, true)
-}
-
-// NewLeanApplication creates the application for lean mode without ensuring an admin user.
-func NewLeanApplication(ctx context.Context, appConfig *common.AppConfig, logger *slog.Logger, remotes *contract.RuntimeRemote, repository *contract.Repository) (*contract.RuntimeApplication, error) {
 	return newApplication(ctx, appConfig, logger, remotes, repository, false)
 }
 
-func newApplication(ctx context.Context, appConfig *common.AppConfig, logger *slog.Logger, remotes *contract.RuntimeRemote, repository *contract.Repository, ensureAdmin bool) (*contract.RuntimeApplication, error) {
+// NewLeanApplication creates the application for lean mode without ensuring an admin user or launching the workflow engine.
+func NewLeanApplication(ctx context.Context, appConfig *common.AppConfig, logger *slog.Logger, remotes *contract.RuntimeRemote, repository *contract.Repository) (*contract.RuntimeApplication, error) {
+	return newApplication(ctx, appConfig, logger, remotes, repository, true)
+}
+
+func newApplication(ctx context.Context, appConfig *common.AppConfig, logger *slog.Logger, remotes *contract.RuntimeRemote, repository *contract.Repository, lean bool) (*contract.RuntimeApplication, error) {
 	connectorService := NewConnectorService(remotes.ConnectorRuntime, repository.ManagedSystemRepository, logger)
 	discoveryService := NewDiscoveryService(repository.ManagedSystemRepository, repository.EntitlementCatalogRepository)
 	workflowService := NewWorkflowService(logger, remotes.WorkflowEngine, connectorService, discoveryService, repository.EntitlementCatalogRepository, repository.IdentityRepository, repository.AccountRepository)
@@ -31,7 +31,7 @@ func newApplication(ctx context.Context, appConfig *common.AppConfig, logger *sl
 		WorkflowService:      workflowService,
 	}
 
-	if ensureAdmin {
+	if !lean {
 		if err := application.AuthService.EnsureAdmin(ctx, appConfig.AdminUser.Email); err != nil {
 			return nil, fmt.Errorf("ensure admin: %w", err)
 		}
@@ -42,9 +42,11 @@ func newApplication(ctx context.Context, appConfig *common.AppConfig, logger *sl
 		return nil, fmt.Errorf("load connectors: %w", err)
 	}
 
-	// Launching resumes the runs left from before a restart, and they need the connectors loaded above.
-	// It runs in the background so the server starts at once; workflow runs are refused until it is done.
-	go workflowService.LaunchEngine(ctx)
+	if !lean {
+		// Launching resumes the runs left from before a restart, and they need the connectors loaded above.
+		// It runs in the background so the server starts at once; workflow runs are refused until it is done.
+		go workflowService.LaunchEngine(ctx)
+	}
 
 	return application, nil
 }

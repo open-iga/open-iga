@@ -2,13 +2,16 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/open-iga/core/internal/contract"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,8 +33,12 @@ func serveNothing() error {
 	return nil
 }
 
+func openNoLeanApp(context.Context, *slog.Logger) (*contract.RuntimeApplication, func(), error) {
+	return nil, nil, errors.New("unexpected openLeanApplication call")
+}
+
 func buildTestRootCommand() *cobra.Command {
-	return buildRootCommand("dev", serveNothing)
+	return buildRootCommand("dev", serveNothing, openNoLeanApp)
 }
 
 func runWithExitCode(rootCommand *cobra.Command, args ...string) (string, string, int) {
@@ -45,7 +52,7 @@ func runWithExitCode(rootCommand *cobra.Command, args ...string) (string, string
 
 func TestCLI(t *testing.T) {
 	t.Run("a failed serve exits with 1 and prints the cause", func(t *testing.T) {
-		rootCommand := buildRootCommand("dev", func() error { return errors.New("DATABASE_URL: cannot be blank") })
+		rootCommand := buildRootCommand("dev", func() error { return errors.New("DATABASE_URL: cannot be blank") }, openNoLeanApp)
 
 		_, stderr, exitCode := runWithExitCode(rootCommand, "serve")
 
@@ -89,7 +96,7 @@ func TestCLI(t *testing.T) {
 
 	t.Run("prints the version as JSON with --json", func(t *testing.T) {
 		for _, versionArg := range []string{"version", "--version"} {
-			stdout, _, exitCode := runWithExitCode(buildRootCommand("0.1.0\a", serveNothing), versionArg, "--json")
+			stdout, _, exitCode := runWithExitCode(buildRootCommand("0.1.0\a", serveNothing, openNoLeanApp), versionArg, "--json")
 
 			assert.Equal(t, 0, exitCode)
 			assert.Equal(t, "{\n  \"version\": \"0.1.0\\u0007\"\n}\n", stdout)
@@ -147,7 +154,7 @@ func TestCLI(t *testing.T) {
 			{args: []string{"serve", "--env-file", "--json", "--json"}, asJSON: true},
 			{args: []string{"serve", "--env-file=x", "--json"}, asJSON: true},
 		} {
-			rootCommand := buildRootCommand("dev", func() error { return errors.New("serve failed") })
+			rootCommand := buildRootCommand("dev", func() error { return errors.New("serve failed") }, openNoLeanApp)
 
 			_, stderr, exitCode := runWithExitCode(rootCommand, testCase.args...)
 
@@ -169,7 +176,7 @@ func TestCLI(t *testing.T) {
 	t.Run("serve starts the server when the working directory has no .env", func(t *testing.T) {
 		served := false
 
-		_, _, err := executeCommand(t, buildRootCommand("dev", func() error { served = true; return nil }), "serve")
+		_, _, err := executeCommand(t, buildRootCommand("dev", func() error { served = true; return nil }, openNoLeanApp), "serve")
 
 		require.NoError(t, err)
 		assert.True(t, served)
@@ -181,7 +188,7 @@ func TestCLI(t *testing.T) {
 		t.Cleanup(func() { _ = os.Unsetenv("OPEN_IGA_TEST_ENV_FILE") })
 		valueSeenByServer := ""
 
-		_, _, err := executeCommand(t, buildRootCommand("dev", func() error { valueSeenByServer = os.Getenv("OPEN_IGA_TEST_ENV_FILE"); return nil }), "serve", "--env-file", envFile)
+		_, _, err := executeCommand(t, buildRootCommand("dev", func() error { valueSeenByServer = os.Getenv("OPEN_IGA_TEST_ENV_FILE"); return nil }, openNoLeanApp), "serve", "--env-file", envFile)
 
 		require.NoError(t, err)
 		assert.Equal(t, "from-file", valueSeenByServer)
@@ -191,7 +198,7 @@ func TestCLI(t *testing.T) {
 		missingEnvFile := filepath.Join(t.TempDir(), "missing.env")
 		served := false
 
-		_, stderr, err := executeCommand(t, buildRootCommand("dev", func() error { served = true; return nil }), "serve", "--env-file", missingEnvFile)
+		_, stderr, err := executeCommand(t, buildRootCommand("dev", func() error { served = true; return nil }, openNoLeanApp), "serve", "--env-file", missingEnvFile)
 
 		require.NoError(t, err)
 		assert.Empty(t, stderr)
@@ -214,7 +221,7 @@ func TestCLI(t *testing.T) {
 	})
 
 	t.Run("--version prints the injected version", func(t *testing.T) {
-		stdout, stderr, err := executeCommand(t, buildRootCommand("0.1.0", serveNothing), "--version")
+		stdout, stderr, err := executeCommand(t, buildRootCommand("0.1.0", serveNothing, openNoLeanApp), "--version")
 
 		require.NoError(t, err)
 		assert.Equal(t, "open-iga version 0.1.0\n", stdout)

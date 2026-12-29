@@ -170,9 +170,9 @@ var (
 	GoogleOauthClientId     = Var[any]("GOOGLE_OAUTH_CLIENT_ID").WithDescription("Google Client ID for Oauth2 flow").WithModes(ModeNormal).IsRequired()
 	GoogleOauthClientSecret = Var[any]("GOOGLE_OAUTH_CLIENT_SECRET").WithDescription("Google Client Secret for Oauth2 flow").WithModes(ModeNormal).IsRequired()
 	DatabaseUrl             = Var[any]("DATABASE_URL").WithDescription("PostgreSQL connection string").WithModes(ModeNormal, ModeLean).IsRequired()
-	OtelTracesEndpoint      = Var[any]("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT").WithDefault("").WithDescription("OTLP traces endpoint URL; empty disables tracing").WithModes(ModeNormal, ModeLean).WithValidationRules(is.URL)
-	OtelMetricsEndpoint     = Var[any]("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT").WithDefault("").WithDescription("OTLP metrics endpoint URL; empty disables metrics").WithModes(ModeNormal, ModeLean).WithValidationRules(is.URL)
-	OtelLogsEndpoint        = Var[any]("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT").WithDefault("").WithDescription("OTLP logs endpoint URL; empty disables log export").WithModes(ModeNormal, ModeLean).WithValidationRules(is.URL)
+	OtelTracesEndpoint      = Var[any]("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT").WithDefault("").WithDescription("OTLP traces endpoint URL; empty disables tracing").WithModes(ModeNormal).WithValidationRules(is.URL)
+	OtelMetricsEndpoint     = Var[any]("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT").WithDefault("").WithDescription("OTLP metrics endpoint URL; empty disables metrics").WithModes(ModeNormal).WithValidationRules(is.URL)
+	OtelLogsEndpoint        = Var[any]("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT").WithDefault("").WithDescription("OTLP logs endpoint URL; empty disables log export").WithModes(ModeNormal).WithValidationRules(is.URL)
 	SmtpHost                = Var[any]("SMTP_HOST").WithDefault("").WithDescription("SMTP server host for connector emails; empty disables sending; not required: no connector operation sends an email for now").WithModes(ModeNormal).WithValidationRules(is.Host)
 	SmtpPort                = Var[any]("SMTP_PORT").WithDefault("587").WithDescription("SMTP server port (STARTTLS); not required: no connector operation sends an email for now").WithModes(ModeNormal).WithValidationRules(is.Port)
 	SmtpUsername            = Var[any]("SMTP_USERNAME").WithDefault("").WithDescription("SMTP username; empty skips authentication; not required: no connector operation sends an email for now").WithModes(ModeNormal)
@@ -306,7 +306,7 @@ func NewAppConfig() (*AppConfig, error) {
 	}, nil
 }
 
-// NewLeanAppConfig builds an AppConfig for lean mode. It reads and validates only lean-mode env vars.
+// NewLeanAppConfig builds an AppConfig for lean mode. It reads and validates only DATABASE_URL.
 func NewLeanAppConfig() (*AppConfig, error) {
 	values, err := validateEnv(ModeLean)
 	if err != nil {
@@ -315,7 +315,6 @@ func NewLeanAppConfig() (*AppConfig, error) {
 
 	var config AppConfig
 	config.Database = Database{URL: values[DatabaseUrl.envKey]}
-	config.Telemetry = toTelemetry(values)
 
 	return &config, nil
 }
