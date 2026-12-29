@@ -10,6 +10,15 @@ import (
 )
 
 func NewApplication(ctx context.Context, appConfig *common.AppConfig, logger *slog.Logger, remotes *contract.RuntimeRemote, repository *contract.Repository) (*contract.RuntimeApplication, error) {
+	return newApplication(ctx, appConfig, logger, remotes, repository, true)
+}
+
+// NewLeanApplication creates the application for lean mode without ensuring an admin user.
+func NewLeanApplication(ctx context.Context, appConfig *common.AppConfig, logger *slog.Logger, remotes *contract.RuntimeRemote, repository *contract.Repository) (*contract.RuntimeApplication, error) {
+	return newApplication(ctx, appConfig, logger, remotes, repository, false)
+}
+
+func newApplication(ctx context.Context, appConfig *common.AppConfig, logger *slog.Logger, remotes *contract.RuntimeRemote, repository *contract.Repository, ensureAdmin bool) (*contract.RuntimeApplication, error) {
 	connectorService := NewConnectorService(remotes.ConnectorRuntime, repository.ManagedSystemRepository, logger)
 	discoveryService := NewDiscoveryService(repository.ManagedSystemRepository, repository.EntitlementCatalogRepository)
 	workflowService := NewWorkflowService(logger, remotes.WorkflowEngine, connectorService, discoveryService, repository.EntitlementCatalogRepository, repository.IdentityRepository, repository.AccountRepository)
@@ -22,8 +31,10 @@ func NewApplication(ctx context.Context, appConfig *common.AppConfig, logger *sl
 		WorkflowService:      workflowService,
 	}
 
-	if err := application.AuthService.EnsureAdmin(ctx, appConfig.AdminUser.Email); err != nil {
-		return nil, fmt.Errorf("ensure admin: %w", err)
+	if ensureAdmin {
+		if err := application.AuthService.EnsureAdmin(ctx, appConfig.AdminUser.Email); err != nil {
+			return nil, fmt.Errorf("ensure admin: %w", err)
+		}
 	}
 
 	// TODO: for now the server will not start if the required env variable is missing; one better option is to start and prevent executing. For now stopping is preferred as this is a simpler solution

@@ -13,10 +13,22 @@ import (
 
 // NewRemote creates runtime remotes that could be injected into the application layer
 func NewRemote(appConfig *common.AppConfig, logger *slog.Logger) *contract.RuntimeRemote {
+	remotes := newBaseRemote(appConfig, logger)
+	remotes.Oauth2Clients = contract.Oauth2Clients{
+		contract.Google: oauth2_client.NewGoogleOauth2Client(appConfig, logger),
+	}
+
+	return remotes
+}
+
+// NewLeanRemote creates runtime remotes for lean mode, without OAuth2 clients.
+func NewLeanRemote(appConfig *common.AppConfig, logger *slog.Logger) *contract.RuntimeRemote {
+	return newBaseRemote(appConfig, logger)
+}
+
+func newBaseRemote(appConfig *common.AppConfig, logger *slog.Logger) *contract.RuntimeRemote {
 	return &contract.RuntimeRemote{
-		Oauth2Clients: contract.Oauth2Clients{
-			contract.Google: oauth2_client.NewGoogleOauth2Client(appConfig, logger),
-		},
+		Oauth2Clients:    nil,
 		ConnectorRuntime: wasm.NewConnectorRuntime(logger, email_sender.NewSmtpEmailSender(appConfig.Smtp)),
 		WorkflowEngine:   workflow_engine.NewEngine(appConfig.Database.URL, logger),
 	}

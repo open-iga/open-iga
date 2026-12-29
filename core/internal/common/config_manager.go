@@ -66,22 +66,25 @@ type (
 )
 
 type (
+	ConfigMode string
+
 	EnvField[T any] struct {
 		envKey       string
 		defaultValue T
-		value        T
 		// This description will be used to inform the users on why this is required and other details
 		description string
 		required    bool
+		modes       []ConfigMode
 		rules       []validation.Rule
 	}
 
 	// EnvVar describes one env var that core reads, for the `open-iga env` command.
 	EnvVar struct {
-		Name        string `json:"name"`
-		Description string `json:"description"`
-		Required    bool   `json:"required"`
-		Default     string `json:"default,omitempty"`
+		Name        string   `json:"name"`
+		Description string   `json:"description"`
+		Required    bool     `json:"required"`
+		Default     string   `json:"default,omitempty"`
+		Modes       []string `json:"modes"`
 	}
 
 	ConfigFromEnv struct {
@@ -90,6 +93,13 @@ type (
 		SmtpHost, SmtpPort, SmtpUsername, SmtpPassword, SmtpFrom                                 *EnvField[any]
 	}
 )
+
+const (
+	ModeNormal ConfigMode = "normal"
+	ModeLean   ConfigMode = "lean"
+)
+
+var modeOrder = []ConfigMode{ModeNormal, ModeLean}
 
 func (e *EnvField[T]) IsRequired() *EnvField[T] {
 	e.required = true
@@ -107,12 +117,18 @@ func (e *EnvField[T]) WithDescription(desc string) *EnvField[T] {
 	return e
 }
 
+func (e *EnvField[T]) WithModes(modes ...ConfigMode) *EnvField[T] {
+	e.modes = orderModes(modes)
+
+	return e
+}
+
 func (e *EnvField[T]) WithValidationRules(rules ...validation.Rule) *EnvField[T] {
 	e.rules = append(e.rules, rules...)
 	return e
 }
 
-func (e *EnvField[T]) Validate() error {
+func (e *EnvField[T]) Validate() (T, error) {
 	var valueToParse any
 
 	raw, ok := os.LookupEnv(e.envKey)
@@ -124,11 +140,23 @@ func (e *EnvField[T]) Validate() error {
 
 	err := validation.Validate(valueToParse, e.rules...)
 	if err != nil {
-		return fmt.Errorf("%s: %v. Details: %s", e.envKey, err, e.description)
+		var zero T
+
+		return zero, fmt.Errorf("%s: %v. Details: %s", e.envKey, err, e.description)
 	}
 
-	e.value = valueToParse.(T)
-	return nil
+	return valueToParse.(T), nil
+}
+
+func orderModes(modes []ConfigMode) []ConfigMode {
+	ordered := make([]ConfigMode, 0, len(modes))
+	for _, mode := range modeOrder {
+		if slices.Contains(modes, mode) {
+			ordered = append(ordered, mode)
+		}
+	}
+
+	return ordered
 }
 
 func Var[T any](key string) *EnvField[T] {
@@ -136,20 +164,20 @@ func Var[T any](key string) *EnvField[T] {
 }
 
 var (
-	AdminUserEmail          = Var[any]("ADMIN_USER_EMAIL").WithDefault("").WithDescription("Admin user email. This is required during the first run").WithValidationRules(is.Email)
-	Port                    = Var[any]("PORT").WithDefault("8080").WithDescription("Port to listen on").WithValidationRules(is.Port).IsRequired()
-	HostUrl                 = Var[any]("HOST_URL").WithDescription("URL at which this server is running. This is used for Oauth callback").WithValidationRules(is.URL).IsRequired()
-	GoogleOauthClientId     = Var[any]("GOOGLE_OAUTH_CLIENT_ID").WithDescription("Google Client ID for Oauth2 flow").IsRequired()
-	GoogleOauthClientSecret = Var[any]("GOOGLE_OAUTH_CLIENT_SECRET").WithDescription("Google Client Secret for Oauth2 flow").IsRequired()
-	DatabaseUrl             = Var[any]("DATABASE_URL").WithDescription("PostgreSQL connection string").IsRequired()
-	OtelTracesEndpoint      = Var[any]("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT").WithDefault("").WithDescription("OTLP traces endpoint URL; empty disables tracing").WithValidationRules(is.URL)
-	OtelMetricsEndpoint     = Var[any]("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT").WithDefault("").WithDescription("OTLP metrics endpoint URL; empty disables metrics").WithValidationRules(is.URL)
-	OtelLogsEndpoint        = Var[any]("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT").WithDefault("").WithDescription("OTLP logs endpoint URL; empty disables log export").WithValidationRules(is.URL)
-	SmtpHost                = Var[any]("SMTP_HOST").WithDefault("").WithDescription("SMTP server host for connector emails; empty disables sending; not required: no connector operation sends an email for now").WithValidationRules(is.Host)
-	SmtpPort                = Var[any]("SMTP_PORT").WithDefault("587").WithDescription("SMTP server port (STARTTLS); not required: no connector operation sends an email for now").WithValidationRules(is.Port)
-	SmtpUsername            = Var[any]("SMTP_USERNAME").WithDefault("").WithDescription("SMTP username; empty skips authentication; not required: no connector operation sends an email for now")
-	SmtpPassword            = Var[any]("SMTP_PASSWORD").WithDefault("").WithDescription("SMTP password; not required: no connector operation sends an email for now")
-	SmtpFrom                = Var[any]("SMTP_FROM").WithDefault("").WithDescription("Sender address of connector emails; required when SMTP_HOST is set; not required: no connector operation sends an email for now").WithValidationRules(is.Email, validation.By(requireWhenSmtpHostSet))
+	AdminUserEmail          = Var[any]("ADMIN_USER_EMAIL").WithDefault("").WithDescription("Admin user email. This is required during the first run").WithModes(ModeNormal).WithValidationRules(is.Email)
+	Port                    = Var[any]("PORT").WithDefault("8080").WithDescription("Port to listen on").WithModes(ModeNormal).WithValidationRules(is.Port).IsRequired()
+	HostUrl                 = Var[any]("HOST_URL").WithDescription("URL at which this server is running. This is used for Oauth callback").WithModes(ModeNormal).WithValidationRules(is.URL).IsRequired()
+	GoogleOauthClientId     = Var[any]("GOOGLE_OAUTH_CLIENT_ID").WithDescription("Google Client ID for Oauth2 flow").WithModes(ModeNormal).IsRequired()
+	GoogleOauthClientSecret = Var[any]("GOOGLE_OAUTH_CLIENT_SECRET").WithDescription("Google Client Secret for Oauth2 flow").WithModes(ModeNormal).IsRequired()
+	DatabaseUrl             = Var[any]("DATABASE_URL").WithDescription("PostgreSQL connection string").WithModes(ModeNormal, ModeLean).IsRequired()
+	OtelTracesEndpoint      = Var[any]("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT").WithDefault("").WithDescription("OTLP traces endpoint URL; empty disables tracing").WithModes(ModeNormal, ModeLean).WithValidationRules(is.URL)
+	OtelMetricsEndpoint     = Var[any]("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT").WithDefault("").WithDescription("OTLP metrics endpoint URL; empty disables metrics").WithModes(ModeNormal, ModeLean).WithValidationRules(is.URL)
+	OtelLogsEndpoint        = Var[any]("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT").WithDefault("").WithDescription("OTLP logs endpoint URL; empty disables log export").WithModes(ModeNormal, ModeLean).WithValidationRules(is.URL)
+	SmtpHost                = Var[any]("SMTP_HOST").WithDefault("").WithDescription("SMTP server host for connector emails; empty disables sending; not required: no connector operation sends an email for now").WithModes(ModeNormal).WithValidationRules(is.Host)
+	SmtpPort                = Var[any]("SMTP_PORT").WithDefault("587").WithDescription("SMTP server port (STARTTLS); not required: no connector operation sends an email for now").WithModes(ModeNormal).WithValidationRules(is.Port)
+	SmtpUsername            = Var[any]("SMTP_USERNAME").WithDefault("").WithDescription("SMTP username; empty skips authentication; not required: no connector operation sends an email for now").WithModes(ModeNormal)
+	SmtpPassword            = Var[any]("SMTP_PASSWORD").WithDefault("").WithDescription("SMTP password; not required: no connector operation sends an email for now").WithModes(ModeNormal)
+	SmtpFrom                = Var[any]("SMTP_FROM").WithDefault("").WithDescription("Sender address of connector emails; required when SMTP_HOST is set; not required: no connector operation sends an email for now").WithModes(ModeNormal).WithValidationRules(is.Email, validation.By(requireWhenSmtpHostSet))
 
 	configFromEnv = ConfigFromEnv{AdminUserEmail, Port, HostUrl, GoogleOauthClientId, GoogleOauthClientSecret, DatabaseUrl, OtelTracesEndpoint, OtelMetricsEndpoint, OtelLogsEndpoint, SmtpHost, SmtpPort, SmtpUsername, SmtpPassword, SmtpFrom}
 )
@@ -197,47 +225,70 @@ func (e *EnvField[T]) toEnvVar() EnvVar {
 		defaultValue = fmt.Sprint(e.defaultValue)
 	}
 
-	return EnvVar{Name: e.envKey, Description: e.description, Required: e.required, Default: defaultValue}
+	modes := make([]string, len(e.modes))
+	for i, mode := range e.modes {
+		modes[i] = string(mode)
+	}
+
+	return EnvVar{Name: e.envKey, Description: e.description, Required: e.required, Default: defaultValue, Modes: modes}
 }
 
-func validateEnv() (*ConfigFromEnv, error) {
+func validateEnv(mode ConfigMode) (map[string]string, error) {
 	var validationError error
 
 	envFields := StructToMap(configFromEnv)
+	values := make(map[string]string, len(envFields))
 	for _, fieldName := range slices.Sorted(maps.Keys(envFields)) {
 		envField := envFields[fieldName].(*EnvField[any])
-		if err := envField.Validate(); err != nil {
-			validationError = errors.Join(validationError, err)
+		if !slices.Contains(envField.modes, mode) {
+			continue
 		}
+
+		value, err := envField.Validate()
+		if err != nil {
+			validationError = errors.Join(validationError, err)
+
+			continue
+		}
+
+		values[envField.envKey] = value.(string)
 	}
 
 	if validationError != nil {
 		return nil, validationError
 	}
 
-	return &configFromEnv, nil
+	return values, nil
+}
+
+func toTelemetry(values map[string]string) Telemetry {
+	return Telemetry{
+		TracesEndpoint:  values[OtelTracesEndpoint.envKey],
+		MetricsEndpoint: values[OtelMetricsEndpoint.envKey],
+		LogsEndpoint:    values[OtelLogsEndpoint.envKey],
+	}
 }
 
 func NewAppConfig() (*AppConfig, error) {
-	validatedEnv, err := validateEnv()
+	values, err := validateEnv(ModeNormal)
 	if err != nil {
 		return nil, err
 	}
 
 	return &AppConfig{
 		AdminUser: AdminUser{
-			Email: validatedEnv.AdminUserEmail.value.(string),
+			Email: values[AdminUserEmail.envKey],
 		},
-		Port:    ":" + validatedEnv.Port.value.(string),
-		HostUrl: validatedEnv.HostUrl.value.(string),
+		Port:    ":" + values[Port.envKey],
+		HostUrl: values[HostUrl.envKey],
 		Oauth: Oauth{
 			Google: OauthConfig{
-				ClientId:     validatedEnv.GoogleOauthClientId.value.(string),
-				ClientSecret: validatedEnv.GoogleOauthClientSecret.value.(string),
+				ClientId:     values[GoogleOauthClientId.envKey],
+				ClientSecret: values[GoogleOauthClientSecret.envKey],
 			},
 		},
 		Database: Database{
-			URL: validatedEnv.DatabaseUrl.value.(string),
+			URL: values[DatabaseUrl.envKey],
 		},
 		Redirect: Redirect{
 			Home:               "/",
@@ -245,16 +296,26 @@ func NewAppConfig() (*AppConfig, error) {
 			GoogleAuthCallback: "/auth/google/callback",
 		},
 		Smtp: Smtp{
-			Host:     validatedEnv.SmtpHost.value.(string),
-			Port:     validatedEnv.SmtpPort.value.(string),
-			Username: validatedEnv.SmtpUsername.value.(string),
-			Password: validatedEnv.SmtpPassword.value.(string),
-			From:     validatedEnv.SmtpFrom.value.(string),
+			Host:     values[SmtpHost.envKey],
+			Port:     values[SmtpPort.envKey],
+			Username: values[SmtpUsername.envKey],
+			Password: values[SmtpPassword.envKey],
+			From:     values[SmtpFrom.envKey],
 		},
-		Telemetry: Telemetry{
-			TracesEndpoint:  validatedEnv.OtelTracesEndpoint.value.(string),
-			MetricsEndpoint: validatedEnv.OtelMetricsEndpoint.value.(string),
-			LogsEndpoint:    validatedEnv.OtelLogsEndpoint.value.(string),
-		},
+		Telemetry: toTelemetry(values),
 	}, nil
+}
+
+// NewLeanAppConfig builds an AppConfig for lean mode. It reads and validates only lean-mode env vars.
+func NewLeanAppConfig() (*AppConfig, error) {
+	values, err := validateEnv(ModeLean)
+	if err != nil {
+		return nil, err
+	}
+
+	var config AppConfig
+	config.Database = Database{URL: values[DatabaseUrl.envKey]}
+	config.Telemetry = toTelemetry(values)
+
+	return &config, nil
 }
