@@ -16,7 +16,7 @@ func buildEnvCommand() *cobra.Command {
 		Use:   "env",
 		Short: "Print the env vars that core reads",
 		Long: "Print the env vars that core reads, as a table.\n" +
-			"With --json, print a JSON array instead. Each item has name, description, required (bool) and default (absent when there is none or it is empty).",
+			"With --json, print a JSON array instead. Each item has name, description, required (bool), modes (array of strings: \"normal\", \"lean\") and default (absent when there is none or it is empty).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if isJSONRequested(cmd) {
@@ -30,9 +30,9 @@ func buildEnvCommand() *cobra.Command {
 
 func printEnvVarsAsTable(output io.Writer, envVars []common.EnvVar) error {
 	var rows strings.Builder
-	rows.WriteString("NAME\tREQUIRED\tDEFAULT\tDESCRIPTION\n")
+	rows.WriteString("NAME\tMODES\tREQUIRED\tDEFAULT\tDESCRIPTION\n")
 	for _, envVar := range envVars {
-		fmt.Fprintf(&rows, "%s\t%s\t%s\t%s\n", envVar.Name, strconv.FormatBool(envVar.Required), toTableDefault(envVar.Default), envVar.Description)
+		fmt.Fprintf(&rows, "%s\t%s\t%s\t%s\t%s\n", envVar.Name, strings.Join(envVar.Modes, ","), strconv.FormatBool(envVar.Required), toTableDefault(envVar.Default), envVar.Description)
 	}
 
 	table := tabwriter.NewWriter(output, 0, 0, 2, ' ', 0)

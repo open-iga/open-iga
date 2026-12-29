@@ -14,9 +14,10 @@ func TestEnvCommand(t *testing.T) {
 		stdout, _, err := executeCommand(t, buildEnvCommand())
 
 		require.NoError(t, err)
-		assert.Regexp(t, `^NAME\s+REQUIRED\s+DEFAULT\s+DESCRIPTION\n`, stdout)
-		assert.Regexp(t, `(?m)^DATABASE_URL\s+true\s+-\s+PostgreSQL connection string$`, stdout)
-		assert.Regexp(t, `(?m)^PORT\s+true\s+8080\s+Port to listen on$`, stdout)
+		assert.Regexp(t, `^NAME\s+MODES\s+REQUIRED\s+DEFAULT\s+DESCRIPTION\n`, stdout)
+		assert.Regexp(t, `(?m)^DATABASE_URL\s+normal,lean\s+true\s+-\s+PostgreSQL connection string$`, stdout)
+		assert.Regexp(t, `(?m)^PORT\s+normal\s+true\s+8080\s+Port to listen on$`, stdout)
+		assert.Regexp(t, `(?m)^SMTP_PORT\s+normal\s+false\s+587\s+SMTP server port \(STARTTLS\); not required: no connector operation sends an email for now$`, stdout)
 	})
 
 	t.Run("prints the env vars as a JSON array with --json", func(t *testing.T) {
