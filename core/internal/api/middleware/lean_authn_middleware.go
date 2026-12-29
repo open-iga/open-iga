@@ -11,7 +11,7 @@ import (
 	"github.com/open-iga/core/internal/domain"
 )
 
-const bearerPrefix = "Bearer "
+const bearerScheme = "bearer"
 
 type leanAuthErrorResponse struct {
 	Message string `json:"message"`
@@ -54,15 +54,26 @@ func isValidLeanToken(configured string, expectedHash [sha256.Size]byte, present
 }
 
 func parseBearerToken(header string) (string, bool) {
-	if !strings.HasPrefix(header, bearerPrefix) {
+	if len(header) <= len(bearerScheme) || !strings.EqualFold(header[:len(bearerScheme)], bearerScheme) {
 		return "", false
 	}
 
-	return strings.TrimPrefix(header, bearerPrefix), true
+	rest := header[len(bearerScheme):]
+	if !strings.HasPrefix(rest, " ") {
+		return "", false
+	}
+
+	token := strings.TrimLeft(rest, " ")
+	if token == "" {
+		return "", false
+	}
+
+	return token, true
 }
 
 func (m *Middleware) writeLeanUnauthorized(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("WWW-Authenticate", `Bearer realm="api"`)
 	w.WriteHeader(http.StatusUnauthorized)
 	if err := json.NewEncoder(w).Encode(leanAuthErrorResponse{Message: "Invalid or missing bearer token"}); err != nil {
 		m.logger.Error("failed to respond with 401 from lean auth middleware", "error", err)

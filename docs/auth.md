@@ -65,7 +65,8 @@ Lean mode does not use Google OAuth, identities, or session cookies. No command 
 - The server compares the SHA-256 hash of the token in constant time.
 - An empty configured token always denies access.
 - A valid token gets the role `admin`. The same role checks apply to each API operation.
-- A missing, malformed, or wrong token returns `401` with `{"message": "Invalid or missing bearer token"}`.
+- A missing, malformed, or wrong token returns `401` with `WWW-Authenticate: Bearer realm="api"` and `{"message": "Invalid or missing bearer token"}`.
+- Request validation runs before the token check, the same as in normal mode. A request that fails validation returns `400` before the token check, and no handler runs.
 - `/api/health` does not need a token.
 - Session cookies give no access.
 - The console, `/api/v1/auth/*`, and `/api/v1/users` return `404` with or without a token.

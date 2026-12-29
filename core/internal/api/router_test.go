@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -89,28 +90,36 @@ func TestNewLeanRouter(t *testing.T) {
 	}
 
 	t.Run("starts a workflow with a valid bearer token", func(t *testing.T) {
-		ctrl := gomock.NewController(t)
-		t.Cleanup(ctrl.Finish)
+		for _, header := range []string{"Bearer " + token, "bearer " + token, "Bearer  " + token} {
+			ctrl := gomock.NewController(t)
+			workflowService := testutil.NewMockWorkflowService(ctrl)
+			workflowService.EXPECT().StartWorkflow(gomock.Any(), "identity-drift").Return("run-1", nil)
+			router := NewLeanRouter(newLeanConfig(t), testutil.NewTestLogger(), &contract.RuntimeApplication{
+				WorkflowService: workflowService,
+			}, token)
 
-		workflowService := testutil.NewMockWorkflowService(ctrl)
-		workflowService.EXPECT().StartWorkflow(gomock.Any(), "identity-drift").Return("run-1", nil)
-		router := NewLeanRouter(newLeanConfig(t), testutil.NewTestLogger(), &contract.RuntimeApplication{
-			WorkflowService: workflowService,
-		}, token)
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/workflows/identity-drift/runs", nil)
+			req.Header.Set("Authorization", header)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
 
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/workflows/identity-drift/runs", nil)
-		req.Header.Set("Authorization", "Bearer "+token)
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		assert.Equal(t, http.StatusCreated, rec.Code)
-		assert.JSONEq(t, `{"id": "run-1"}`, rec.Body.String())
+			assert.Equal(t, http.StatusCreated, rec.Code, header)
+			assert.JSONEq(t, `{"id": "run-1"}`, rec.Body.String(), header)
+			ctrl.Finish()
+		}
 	})
 
 	t.Run("rejects missing and wrong bearer tokens with 401 and no redirect", func(t *testing.T) {
 		router := NewLeanRouter(newLeanConfig(t), testutil.NewTestLogger(), &contract.RuntimeApplication{}, token)
 
-		for _, header := range []string{"", "Bearer wrong-token", "Basic " + token, "bearer " + token} {
+		for _, header := range []string{
+			"",
+			"Bearer",
+			"Bearer" + token,
+			"Bearer wrong-token",
+			"Bearer " + strings.ToUpper(token),
+			"Basic " + token,
+		} {
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/workflows/identity-drift/runs", nil)
 			if header != "" {
 				req.Header.Set("Authorization", header)
@@ -119,6 +128,7 @@ func TestNewLeanRouter(t *testing.T) {
 			router.ServeHTTP(rec, req)
 
 			assert.Equal(t, http.StatusUnauthorized, rec.Code, header)
+			assert.Equal(t, `Bearer realm="api"`, rec.Header().Get("WWW-Authenticate"), header)
 			assert.JSONEq(t, `{"message": "Invalid or missing bearer token"}`, rec.Body.String(), header)
 		}
 	})
@@ -160,6 +170,17 @@ func TestNewLeanRouter(t *testing.T) {
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/health", nil))
 
 		assert.Equal(t, http.StatusOK, rec.Code)
+	})
+
+	t.Run("returns 400 for an invalid request without a token", func(t *testing.T) {
+		router := NewLeanRouter(newLeanConfig(t), testutil.NewTestLogger(), &contract.RuntimeApplication{}, token)
+
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/managed-systems", strings.NewReader("{}"))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
 	})
 
 	t.Run("returns 404 for the console, auth routes, and /api/v1/users", func(t *testing.T) {
