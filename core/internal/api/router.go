@@ -3,7 +3,6 @@ package api
 import (
 	"log/slog"
 	"net/http"
-	"path"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -21,25 +20,8 @@ func NewRouter(appConfig *common.AppConfig, logger *slog.Logger, application *co
 	return newRouter(appConfig, logger, application, newEmbeddedConsoleHandler())
 }
 
-// NewLeanRouter builds a router that serves /api with bearer-token auth and returns 404 for the console, auth routes, and /api/v1/users.
-func NewLeanRouter(appConfig *common.AppConfig, logger *slog.Logger, application *contract.RuntimeApplication, token string) http.Handler {
-	reqMiddleware := middleware.NewMiddleware(appConfig, logger, application)
-	apiRouter := buildAPIRouter(appConfig, logger, application, reqMiddleware, reqMiddleware.LeanAuthnMiddleware(token))
-
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !isAPIPath(r.URL.Path) || isLeanBlockedPath(r.URL.Path) {
-			http.NotFound(w, r)
-
-			return
-		}
-
-		apiRouter.ServeHTTP(w, r)
-	})
-}
-
 func newRouter(appConfig *common.AppConfig, logger *slog.Logger, application *contract.RuntimeApplication, consoleHandler http.Handler) http.Handler {
-	reqMiddleware := middleware.NewMiddleware(appConfig, logger, application)
-	apiRouter := buildAPIRouter(appConfig, logger, application, reqMiddleware, reqMiddleware.AuthnMiddleware)
+	apiRouter := buildAPIRouter(appConfig, logger, application)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isAPIPath(r.URL.Path) {
@@ -52,7 +34,8 @@ func newRouter(appConfig *common.AppConfig, logger *slog.Logger, application *co
 	})
 }
 
-func buildAPIRouter(appConfig *common.AppConfig, logger *slog.Logger, application *contract.RuntimeApplication, reqMiddleware *middleware.Middleware, authnMiddleware func(http.Handler) http.Handler) *chi.Mux {
+func buildAPIRouter(appConfig *common.AppConfig, logger *slog.Logger, application *contract.RuntimeApplication) *chi.Mux {
+	reqMiddleware := middleware.NewMiddleware(appConfig, logger, application)
 	reqHandler := handler.NewHandler(appConfig, logger, application)
 
 	spec, err := generated.GetSpec()
@@ -63,7 +46,7 @@ func buildAPIRouter(appConfig *common.AppConfig, logger *slog.Logger, applicatio
 	router := chi.NewRouter()
 
 	router.Use(codegenMiddleware.OapiRequestValidator(spec))
-	router.Use(authnMiddleware)
+	router.Use(reqMiddleware.AuthnMiddleware)
 	serverInterface := generated.NewStrictHandler(reqHandler, []generated.StrictMiddlewareFunc{
 		reqMiddleware.AuthzStrictMiddleware,
 	})
@@ -74,13 +57,4 @@ func buildAPIRouter(appConfig *common.AppConfig, logger *slog.Logger, applicatio
 
 func isAPIPath(requestPath string) bool {
 	return requestPath == apiPrefix || strings.HasPrefix(requestPath, apiPrefix+"/")
-}
-
-func isLeanBlockedPath(requestPath string) bool {
-	cleaned := path.Clean(requestPath)
-
-	return cleaned == "/api/v1/auth" ||
-		strings.HasPrefix(cleaned, "/api/v1/auth/") ||
-		cleaned == "/api/v1/users" ||
-		strings.HasPrefix(cleaned, "/api/v1/users/")
 }

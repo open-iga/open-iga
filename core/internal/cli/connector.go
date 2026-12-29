@@ -86,7 +86,7 @@ func (r *emailRecorder) Send(_ context.Context, email *domain.Email) error {
 	return nil
 }
 
-func buildConnectorCommand() *cobra.Command {
+func buildConnectorCommand(openLeanApp OpenLeanApplicationFunc) *cobra.Command {
 	connectorCommand := &cobra.Command{
 		Use:   "connector",
 		Short: "Work with a connector WASM module",
@@ -96,7 +96,7 @@ func buildConnectorCommand() *cobra.Command {
 			return cmd.Help()
 		},
 	}
-	connectorCommand.AddCommand(buildConnectorInspectCommand(), buildConnectorTestCommand())
+	connectorCommand.AddCommand(buildConnectorInspectCommand(), buildConnectorTestCommand(), buildConnectorAddCommand(openLeanApp))
 
 	return connectorCommand
 }

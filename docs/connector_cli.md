@@ -28,7 +28,7 @@ For `--url`, pass `--sha` with the 64-character hex sha256 from the publisher (f
 
 ## Rules and limits
 
-- No database and no core env vars are needed.
+- `connector inspect` and `connector test` need no database and no core env vars. `connector add` saves the connector as a managed system and needs `DATABASE_URL` (see `connector-onboarding`).
 - Both `connector inspect` and `connector test` accept either `--wasm` or `--url`, not both. `--url` requires `--sha` (bare 64-character hex sha256 from the publisher), HTTPS on a public address, and a module up to 32 MiB. `--sha` cannot be used with `--wasm`.
 - On a sha256 mismatch, open-iga rejects the module before reading, caching or running it, and does not print the calculated sha256.
 - The runtime rules are the same as in production: scoped config, the memory and time limits, and egress only over https to the declared endpoints on public addresses (see `egress`). The CLI has no option to relax them.

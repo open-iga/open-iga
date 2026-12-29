@@ -1,12 +1,17 @@
 package cli
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/joho/godotenv"
+	"github.com/open-iga/core/internal/contract"
 	"github.com/spf13/cobra"
 )
+
+type OpenLeanApplicationFunc func(ctx context.Context, logger *slog.Logger) (*contract.RuntimeApplication, func(), error)
 
 type versionOutput struct {
 	Version string `json:"version"`
@@ -26,8 +31,8 @@ LLMs: run "open-iga docs" for the index of the embedded documentation.`
 )
 
 // Run runs the command named in args and returns the process exit code.
-func Run(args []string, version string, serve func() error) int {
-	return runRootCommand(buildRootCommand(version, serve), args)
+func Run(args []string, version string, serve func() error, openLeanApp OpenLeanApplicationFunc) int {
+	return runRootCommand(buildRootCommand(version, serve, openLeanApp), args)
 }
 
 func runRootCommand(rootCommand *cobra.Command, args []string) int {
@@ -47,7 +52,7 @@ func runRootCommand(rootCommand *cobra.Command, args []string) int {
 	return exitFailed
 }
 
-func buildRootCommand(version string, serve func() error) *cobra.Command {
+func buildRootCommand(version string, serve func() error, openLeanApp OpenLeanApplicationFunc) *cobra.Command {
 	rootCommand := &cobra.Command{
 		Use:          "open-iga",
 		Version:      version,
@@ -61,7 +66,7 @@ func buildRootCommand(version string, serve func() error) *cobra.Command {
 	cobra.AddTemplateFunc("toVersionJSON", toVersionJSON)
 	rootCommand.SetVersionTemplate(versionTemplate)
 	setHelpWithJSON(rootCommand)
-	rootCommand.AddCommand(buildServeCommand(serve), buildEnvCommand(), buildConnectorCommand(), buildDocsCommand(), buildVersionCommand(version))
+	rootCommand.AddCommand(buildServeCommand(serve), buildEnvCommand(), buildConnectorCommand(openLeanApp), buildDocsCommand(), buildVersionCommand(version))
 
 	return rootCommand
 }

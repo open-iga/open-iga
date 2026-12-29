@@ -10,5 +10,5 @@ import (
 var version = "dev"
 
 func main() {
-	os.Exit(cli.Run(os.Args[1:], version, runServer))
+	os.Exit(cli.Run(os.Args[1:], version, runServer, openLeanApplication))
 }

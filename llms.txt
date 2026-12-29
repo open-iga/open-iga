@@ -8,7 +8,7 @@ Each feature doc has a `summary` in its front matter. Read the summary to decide
 
 - [Setup and configuration](docs/setup.md): run `open-iga serve`, the required environment variables, PostgreSQL, the Google OAuth2 client, SMTP and OpenTelemetry.
 - [Authentication and authorization](docs/auth.md): Google sign-in, sessions, and the roles admin and member.
-- [Connector onboarding](docs/connector_onboarding.md): validate a connector WASM module, approve its manifest and onboard it as a managed system with tenants.
+- [Connector onboarding](docs/connector_onboarding.md): validate a connector WASM module, approve its manifest and onboard it as a managed system with tenants, via the API or `open-iga connector add`.
 - [Connector runtime](docs/connector_runtime.md): how a connector runs, its memory and time limits, and the host functions fetch and sendEmail.
 - [Connector CLI](docs/connector_cli.md): list what a connector WASM module (local file or verified HTTPS URL) declares with `open-iga connector inspect`, and run one operation with `open-iga connector test`, without a database.
 - [Connector egress](docs/egress.md): which HTTPS requests a connector can send.

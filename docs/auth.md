@@ -56,19 +56,3 @@ Auth controls who can use open-iga and what they can do. Users sign in with Goog
 | `401` with redirect to `/auth/sign-in` | No session, or the session is expired or inactive. | Sign in again. |
 | `403` forbidden | The roles of the user do not allow the operation. | Use a user with the required role. |
 | `400` session not found on `logout` | The session does not exist. | No action. |
-
-## Lean mode authentication
-
-Lean mode does not use Google OAuth, identities, or session cookies. No command uses it yet.
-
-- Clients send `Authorization: Bearer <token>` on each API request.
-- The server compares the SHA-256 hash of the token in constant time.
-- An empty configured token always denies access.
-- A valid token gets the role `admin`. The same role checks apply to each API operation.
-- A missing, malformed, or wrong token returns `401` with `WWW-Authenticate: Bearer realm="api"` and `{"message": "Invalid or missing bearer token"}`.
-- Request validation runs before the token check, the same as in normal mode. A request that fails validation returns `400` before the token check, and no handler runs.
-- `/api/health` does not need a token.
-- Session cookies give no access.
-- The console, `/api/v1/auth/*`, and `/api/v1/users` return `404` with or without a token.
-- The token is not stored in `AppConfig`, logged, or returned.
-- Lean mode ignores normal-only environment variables (`HOST_URL`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `PORT`, `ADMIN_USER_EMAIL`, `SMTP_*`). It reads only `DATABASE_URL` (required) and `OTEL_EXPORTER_OTLP_*`.
