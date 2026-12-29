@@ -151,10 +151,6 @@ func printDriftReport(cmd *cobra.Command, rawOutput json.RawMessage) error {
 		return fmt.Errorf("decode identity drift report: %w", err)
 	}
 
-	if report.Findings == nil {
-		report.Findings = []domain.IdentityDriftFinding{}
-	}
-
 	if isJSONRequested(cmd) {
 		return printAsJSON(cmd.OutOrStdout(), report)
 	}

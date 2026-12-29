@@ -73,6 +73,27 @@ func TestWorkflowService_StartWorkflow(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrMultipleIdentitySources)
 	})
 
+	t.Run("identity-drift refuses to start without an identity source system", func(t *testing.T) {
+		svc, mocks := setupWorkflowService(t)
+		mocks.discovery.EXPECT().ListTargets(ctx, domain.IdentityKind, "list").Return(nil, nil)
+
+		_, err := svc.StartWorkflow(ctx, "identity-drift")
+
+		assert.ErrorIs(t, err, domain.ErrNoIdentitySource)
+	})
+
+	t.Run("identity-drift refuses to start without a system with accounts", func(t *testing.T) {
+		svc, mocks := setupWorkflowService(t)
+		mocks.discovery.EXPECT().ListTargets(ctx, domain.IdentityKind, "list").Return([]domain.DiscoveryTarget{
+			{SystemId: "system-3", SystemName: "personio", TenantId: tenantId, TenantName: "acme", Resource: "employee"},
+		}, nil)
+		mocks.discovery.EXPECT().ListTargets(ctx, domain.AccountActionKind, "list").Return(nil, nil)
+
+		_, err := svc.StartWorkflow(ctx, "identity-drift")
+
+		assert.ErrorIs(t, err, domain.ErrNoAccountSystem)
+	})
+
 	t.Run("fails for a workflow that is not built in or not public", func(t *testing.T) {
 		svc, _ := setupWorkflowService(t)
 

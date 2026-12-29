@@ -128,8 +128,8 @@ func (w *WorkflowService) StartWorkflow(ctx context.Context, name string) (strin
 	return w.startWorkflowRun(ctx, workflowType, spec)
 }
 
-// startIdentityDrift starts a drift run with the steps of identity-sync and account-discovery, also when no system has a target.
-// It supports only one identity source system.
+// startIdentityDrift starts a drift run with the steps of identity-sync and account-discovery.
+// It needs exactly one identity source system and at least one system with accounts. Otherwise the report is wrong: all accounts have no owner, or there are no findings.
 func (w *WorkflowService) startIdentityDrift(ctx context.Context) (string, error) {
 	if err := w.isEngineReady(); err != nil {
 		return "", fmt.Errorf("start identity drift: %w", err)
@@ -140,13 +140,22 @@ func (w *WorkflowService) startIdentityDrift(ctx context.Context) (string, error
 		return "", fmt.Errorf("start identity drift: %w", err)
 	}
 
-	if systems := countSystems(identitySync); systems > 1 {
+	systems := countSystems(identitySync)
+	if systems == 0 {
+		return "", fmt.Errorf("start identity drift: %w", domain.ErrNoIdentitySource)
+	}
+
+	if systems > 1 {
 		return "", fmt.Errorf("start identity drift: %w: found %d", domain.ErrMultipleIdentitySources, systems)
 	}
 
 	accountDiscovery, err := w.buildTargetsRun(ctx, domain.WorkflowTypeAccountDiscovery)
 	if err != nil {
 		return "", fmt.Errorf("start identity drift: %w", err)
+	}
+
+	if len(accountDiscovery.Steps) == 0 {
+		return "", fmt.Errorf("start identity drift: %w", domain.ErrNoAccountSystem)
 	}
 
 	runId := uuid.NewString()

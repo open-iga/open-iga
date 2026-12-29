@@ -5,14 +5,6 @@ import (
 	"github.com/open-iga/core/internal/domain"
 )
 
-func WithOauthUser(oauthUser domain.OauthUser) func(identity *domain.Identity) {
-	return func(identity *domain.Identity) {
-		identity.Email = oauthUser.Email
-		identity.FirstName = oauthUser.FirstName
-		identity.LastName = oauthUser.LastName
-	}
-}
-
 func NewIdentity(overwrite ...func(identity *domain.Identity)) domain.Identity {
 	identity := domain.Identity{
 		Id:        uuid.New(),

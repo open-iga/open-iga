@@ -17,7 +17,7 @@ import (
 
 func TestDriftRunCommand(t *testing.T) {
 	findingsOutput := json.RawMessage(`{"detectedAt":"2026-12-29T10:00:00Z","findings":[{"type":"owner_left","system":"aws","tenant":"production","resource":"iam-user","externalId":"arn:aws:iam::123:user/bob","email":"bob@acme.com"},{"type":"no_owner","system":"aws","tenant":"production","resource":"iam-user","externalId":"arn:aws:iam::123:user/ops","email":""}]}`)
-	emptyOutput := json.RawMessage(`{"detectedAt":"2026-12-29T10:00:00Z","findings":null}`)
+	emptyOutput := json.RawMessage(`{"detectedAt":"2026-12-29T10:00:00Z","findings":[]}`)
 
 	openMockApp := func(workflowService *testutil.MockWorkflowService, closed *bool) OpenLeanApplicationFunc {
 		return func(context.Context, *slog.Logger) (*contract.RuntimeApplication, func(), error) {
