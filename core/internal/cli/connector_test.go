@@ -1,17 +1,55 @@
 package cli
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/open-iga/core/internal/contract"
+	"github.com/open-iga/core/internal/remote/connector_runtime/wasm"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// testFetchRuntime delegates validation and execution to the real wasm runtime while fetching from the test server
+// and running the real wasm.VerifyConnectorHash check.
+type testFetchRuntime struct {
+	contract.ConnectorRuntime
+	httpClient *http.Client
+}
+
+func (r *testFetchRuntime) FetchVerifiedConnector(ctx context.Context, rawURL string, hash string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	resp, err := r.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := wasm.VerifyConnectorHash(data, hash); err != nil {
+		return nil, err
+	}
+
+	return data, nil
+}
 
 // buildTestConnector copies the test connector that the connector SDK built to a new path: the runtime caches a
 // compiled connector with its config by path.
@@ -207,6 +245,85 @@ func TestConnectorTestCommand(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, stderr, "--input is not valid JSON")
 	})
+
+	t.Run("runs the operation for --url and --sha with the same output as --wasm", func(t *testing.T) {
+		isolateValidationCache(t)
+		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
+
+		wasmPath := buildTestConnector(t)
+		wasmData, err := os.ReadFile(wasmPath)
+		require.NoError(t, err)
+
+		sum := sha256.Sum256(wasmData)
+		expectedSha := hex.EncodeToString(sum[:])
+
+		wasmStdout, wasmStderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(wasmPath,
+			"--input", `{"tenant":{"id":"acme"},"cursor":"page-2"}`, "--email-recipient", "ada@example.com")...)
+		require.NoError(t, err, wasmStderr)
+
+		isolateValidationCache(t)
+		var requestedPath string
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requestedPath = r.URL.Path
+			_, _ = w.Write(wasmData)
+		}))
+		t.Cleanup(srv.Close)
+
+		testCommand := buildConnectorTestCommandWithRuntime(func(logger *slog.Logger, emailSender contract.EmailSender) contract.ConnectorRuntime {
+			return &testFetchRuntime{
+				ConnectorRuntime: wasm.NewConnectorRuntimeWithCacheDir(logger, emailSender, getCompilationCacheDir(logger)),
+				httpClient:       srv.Client(),
+			}
+		})
+		testCommand.SilenceUsage = true
+
+		urlStdout, urlStderr, err := executeCommand(t, testCommand,
+			"--url", srv.URL+"/test.wasm", "--sha", expectedSha,
+			"--kind", "identity", "--resource", "person", "--action", "list",
+			"--input", `{"tenant":{"id":"acme"},"cursor":"page-2"}`, "--email-recipient", "ada@example.com")
+
+		require.NoError(t, err, urlStderr)
+		assert.Equal(t, "/test.wasm", requestedPath)
+		assert.Equal(t, wasmStdout, urlStdout)
+	})
+
+	t.Run("fails for --url when --sha does not match and does not print the calculated sha256", func(t *testing.T) {
+		isolateValidationCache(t)
+		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
+
+		wasmPath := buildTestConnector(t)
+		wasmData, err := os.ReadFile(wasmPath)
+		require.NoError(t, err)
+
+		sum := sha256.Sum256(wasmData)
+		actualSha := hex.EncodeToString(sum[:])
+		wrongSha := strings.Repeat("0", 64)
+
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(wasmData)
+		}))
+		t.Cleanup(srv.Close)
+
+		testCommand := buildConnectorTestCommandWithRuntime(func(logger *slog.Logger, emailSender contract.EmailSender) contract.ConnectorRuntime {
+			return &testFetchRuntime{
+				ConnectorRuntime: wasm.NewConnectorRuntimeWithCacheDir(logger, emailSender, getCompilationCacheDir(logger)),
+				httpClient:       srv.Client(),
+			}
+		})
+		testCommand.SilenceUsage = true
+
+		stdout, stderr, err := executeCommand(t, testCommand,
+			"--url", srv.URL+"/test.wasm", "--sha", wrongSha,
+			"--kind", "identity", "--resource", "person", "--action", "list",
+			"--input", `{"tenant":{"id":"acme"}}`, "--verbose")
+
+		require.Error(t, err)
+		assert.Empty(t, stdout)
+		assert.Contains(t, stderr, "hash mismatch")
+		assert.Contains(t, stderr, "publisher")
+		assert.NotContains(t, stderr, actualSha)
+		assert.NotContains(t, stderr, "reading custom section")
+	})
 }
 
 func TestConnectorInspectCommand(t *testing.T) {
@@ -232,5 +349,73 @@ func TestConnectorInspectCommand(t *testing.T) {
 				"endpoints": []any{map[string]any{"method": "GET", "url": "https://api.example.com/people", "description": "List people"}},
 			}},
 		}, result)
+	})
+
+	t.Run("prints the same JSON for --url and --sha as for --wasm", func(t *testing.T) {
+		isolateValidationCache(t)
+		wasmPath := buildTestConnector(t)
+		wasmData, err := os.ReadFile(wasmPath)
+		require.NoError(t, err)
+
+		sum := sha256.Sum256(wasmData)
+		expectedSha := hex.EncodeToString(sum[:])
+
+		wasmStdout, wasmStderr, err := executeCommand(t, buildTestRootCommand(), "connector", "inspect", "--wasm", wasmPath)
+		require.NoError(t, err, wasmStderr)
+
+		isolateValidationCache(t)
+		var requestedPath string
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requestedPath = r.URL.Path
+			_, _ = w.Write(wasmData)
+		}))
+		t.Cleanup(srv.Close)
+
+		inspectCommand := buildConnectorInspectCommandWithRuntime(func(logger *slog.Logger) contract.ConnectorRuntime {
+			return &testFetchRuntime{
+				ConnectorRuntime: wasm.NewConnectorRuntime(logger, &emailRecorder{sentEmails: []sentEmail{}}),
+				httpClient:       srv.Client(),
+			}
+		})
+		inspectCommand.SilenceUsage = true
+
+		urlStdout, urlStderr, err := executeCommand(t, inspectCommand, "--url", srv.URL+"/test.wasm", "--sha", expectedSha)
+
+		require.NoError(t, err, urlStderr)
+		assert.Equal(t, "/test.wasm", requestedPath)
+		assert.Equal(t, wasmStdout, urlStdout)
+	})
+
+	t.Run("fails for --url when --sha does not match and does not print the calculated sha256", func(t *testing.T) {
+		isolateValidationCache(t)
+		wasmPath := buildTestConnector(t)
+		wasmData, err := os.ReadFile(wasmPath)
+		require.NoError(t, err)
+
+		sum := sha256.Sum256(wasmData)
+		actualSha := hex.EncodeToString(sum[:])
+		wrongSha := strings.Repeat("0", 64)
+
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(wasmData)
+		}))
+		t.Cleanup(srv.Close)
+
+		inspectCommand := buildConnectorInspectCommandWithRuntime(func(logger *slog.Logger) contract.ConnectorRuntime {
+			return &testFetchRuntime{
+				ConnectorRuntime: wasm.NewConnectorRuntime(logger, &emailRecorder{sentEmails: []sentEmail{}}),
+				httpClient:       srv.Client(),
+			}
+		})
+		inspectCommand.SilenceUsage = true
+
+		stdout, stderr, err := executeCommand(t, inspectCommand, "--url", srv.URL+"/test.wasm", "--sha", wrongSha, "--verbose")
+
+		require.Error(t, err)
+		assert.Empty(t, stdout)
+		assert.Contains(t, stderr, "hash mismatch")
+		assert.Contains(t, stderr, "publisher")
+		assert.NotContains(t, stderr, actualSha)
+		assert.NotContains(t, stderr, "reading custom section")
 	})
 }

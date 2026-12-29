@@ -25,6 +25,8 @@ type Oauth2Clients map[Provider]Oauth2ClientAdapter
 
 type ConnectorRuntime interface {
 	ValidateConnectorByURL(ctx context.Context, url string, hash string) (*domain.ConnectorSpec, error)
+	// FetchVerifiedConnector downloads a connector WASM module over HTTPS and returns its bytes only when the sha256 matches hash.
+	FetchVerifiedConnector(ctx context.Context, url string, hash string) ([]byte, error)
 	// ValidateLocalConnector validates a local WASM module and returns its spec, raw manifest bytes, and sha256 hash.
 	ValidateLocalConnector(ctx context.Context, path string, wasmData []byte) (*domain.ConnectorSpec, []byte, string, error)
 	// LoadLocalConnector registers an already-validated local WASM module from its cached manifest bytes.

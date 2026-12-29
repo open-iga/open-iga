@@ -137,6 +137,21 @@ func (mr *MockConnectorRuntimeMockRecorder) Execute(ctx, url, hash, invocation a
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Execute", reflect.TypeOf((*MockConnectorRuntime)(nil).Execute), ctx, url, hash, invocation)
 }
 
+// FetchVerifiedConnector mocks base method.
+func (m *MockConnectorRuntime) FetchVerifiedConnector(ctx context.Context, url, hash string) ([]byte, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FetchVerifiedConnector", ctx, url, hash)
+	ret0, _ := ret[0].([]byte)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FetchVerifiedConnector indicates an expected call of FetchVerifiedConnector.
+func (mr *MockConnectorRuntimeMockRecorder) FetchVerifiedConnector(ctx, url, hash any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FetchVerifiedConnector", reflect.TypeOf((*MockConnectorRuntime)(nil).FetchVerifiedConnector), ctx, url, hash)
+}
+
 // LoadLocalConnector mocks base method.
 func (m *MockConnectorRuntime) LoadLocalConnector(path string, wasmData, manifest []byte) (*domain.ConnectorSpec, string, error) {
 	m.ctrl.T.Helper()

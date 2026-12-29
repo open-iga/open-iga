@@ -132,7 +132,7 @@ func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL st
 		c.logger.Info("compiling connector into cache", "key", key)
 
 		var wasmData []byte
-		if wasmData, entry.err = c.fetchAndVerify(ctx, connectorURL, hash); entry.err == nil {
+		if wasmData, entry.err = c.FetchVerifiedConnector(ctx, connectorURL, hash); entry.err == nil {
 			manifest := extism.Manifest{
 				Wasm: []extism.Wasm{extism.WasmData{Data: wasmData}},
 				// Extism's built-in HTTP is disabled so all egress must go through our gated fetch host function
