@@ -54,21 +54,36 @@ func TestCLI(t *testing.T) {
 	})
 
 	t.Run("--json prints every kind of error as one JSON line on stderr", func(t *testing.T) {
-		for expectedError, args := range map[string][]string{
-			`unknown doc "missing.md"`:                         {"docs", "missing.md", "--json"},
-			"unknown flag: --bogus":                            {"env", "--bogus", "--json"},
-			`unknown command "envv"`:                           {"envv", "--json"},
-			`unknown command "bogus" for "open-iga connector"`: {"connector", "bogus", "--json"},
-			`required flag(s) "wasm" not set`:                  {"connector", "inspect", "--json"},
-		} {
-			stdout, stderr, exitCode := runWithExitCode(buildTestRootCommand(), args...)
+		validSha := strings.Repeat("a", 64)
 
-			assert.Equal(t, 1, exitCode)
-			assert.Empty(t, stdout)
-			assert.Equal(t, 1, strings.Count(stderr, "\n"))
+		for _, testCase := range []struct {
+			expectedError string
+			args          []string
+		}{
+			{expectedError: `unknown doc "missing.md"`, args: []string{"docs", "missing.md", "--json"}},
+			{expectedError: "unknown flag: --bogus", args: []string{"env", "--bogus", "--json"}},
+			{expectedError: `unknown command "envv"`, args: []string{"envv", "--json"}},
+			{expectedError: `unknown command "bogus" for "open-iga connector"`, args: []string{"connector", "bogus", "--json"}},
+			{expectedError: `at least one of the flags in the group [wasm url] is required`, args: []string{"connector", "inspect", "--json"}},
+			{expectedError: `if any flags in the group [wasm url] are set none of the others can be`, args: []string{"connector", "inspect", "--wasm", "a.wasm", "--url", "https://example.com/a.wasm", "--sha", validSha, "--json"}},
+			{expectedError: `if any flags in the group [url sha] are set they must all be set; missing [sha]`, args: []string{"connector", "inspect", "--url", "https://example.com/a.wasm", "--json"}},
+			{expectedError: `if any flags in the group [url sha] are set they must all be set; missing [url]`, args: []string{"connector", "inspect", "--wasm", "a.wasm", "--sha", validSha, "--json"}},
+			{expectedError: `--sha must be a 64-character hex sha256 from the publisher`, args: []string{"connector", "inspect", "--url", "https://example.com/a.wasm", "--sha", "not-a-sha", "--json"}},
+			{expectedError: `required flag(s)`, args: []string{"connector", "test", "--json"}},
+			{expectedError: `at least one of the flags in the group [wasm url] is required`, args: []string{"connector", "test", "--kind", "identity", "--resource", "person", "--action", "list", "--json"}},
+			{expectedError: `if any flags in the group [wasm url] are set none of the others can be`, args: []string{"connector", "test", "--wasm", "a.wasm", "--url", "https://example.com/a.wasm", "--sha", validSha, "--kind", "identity", "--resource", "person", "--action", "list", "--json"}},
+			{expectedError: `if any flags in the group [url sha] are set they must all be set; missing [sha]`, args: []string{"connector", "test", "--url", "https://example.com/a.wasm", "--kind", "identity", "--resource", "person", "--action", "list", "--json"}},
+			{expectedError: `if any flags in the group [url sha] are set they must all be set; missing [url]`, args: []string{"connector", "test", "--wasm", "a.wasm", "--sha", validSha, "--kind", "identity", "--resource", "person", "--action", "list", "--json"}},
+			{expectedError: `--sha must be a 64-character hex sha256 from the publisher`, args: []string{"connector", "test", "--url", "https://example.com/a.wasm", "--sha", "", "--kind", "identity", "--resource", "person", "--action", "list", "--json"}},
+		} {
+			stdout, stderr, exitCode := runWithExitCode(buildTestRootCommand(), testCase.args...)
+
+			assert.Equal(t, 1, exitCode, testCase.args)
+			assert.Empty(t, stdout, testCase.args)
+			assert.Equal(t, 1, strings.Count(stderr, "\n"), testCase.args)
 			var result errorOutput
 			require.NoError(t, json.Unmarshal([]byte(stderr), &result), stderr)
-			assert.Contains(t, result.Error, expectedError)
+			assert.Contains(t, result.Error, testCase.expectedError, testCase.args)
 		}
 	})
 
@@ -88,7 +103,7 @@ func TestCLI(t *testing.T) {
 		var help helpOutput
 		require.NoError(t, json.Unmarshal([]byte(stdout), &help))
 		assert.Equal(t, "open-iga connector test", help.Command)
-		assert.Contains(t, help.Flags, helpFlagOutput{Name: "--wasm", Shorthand: "", Type: "string", Description: "path of the connector WASM module", Default: "", Required: true})
+		assert.Contains(t, help.Flags, helpFlagOutput{Name: "--kind", Shorthand: "", Type: "string", Description: "operation kind: account-action, entitlement or identity", Default: "", Required: true})
 	})
 
 	t.Run("prints the help as JSON for the help command and for no command", func(t *testing.T) {

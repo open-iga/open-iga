@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,8 +22,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
+type connectorSourceFlags struct {
+	wasmPath string
+	url      string
+	sha      string
+}
+
 type connectorTestFlags struct {
-	wasmPath       string
+	source         connectorSourceFlags
 	kind           string
 	resource       string
 	action         string
@@ -48,9 +56,10 @@ type emailRecorder struct {
 	sentEmails []sentEmail
 }
 
-const connectorTestLong = `Run one operation of a local connector WASM module with the same rules as "open-iga serve":
+const connectorTestLong = `Run one operation of a connector WASM module with the same rules as "open-iga serve":
 scoped config, egress only to the declared endpoints over https, 50 MiB of memory and 60 seconds.
-No database is needed.
+Pass --wasm for a local file, or --url and --sha for an HTTPS URL. Get --sha from the publisher
+(for the open-iga connectors, the .wasm.hash.txt file of the GitHub release). No database is needed.
 
 The connector config comes from the env vars and from the file given with --env-file.
 Emails that the connector sends are not sent. They are printed in sentEmails.
@@ -63,6 +72,9 @@ Run "open-iga connector inspect" to list the operations and the config of the mo
 
 const connectorTestExample = `  open-iga connector test --wasm dist/aws.wasm --kind account-action --resource iam-user --action list \
     --input '{"tenant":{"id":"000000000000"}}' --env-file .env
+
+  open-iga connector test --url https://example.com/aws.wasm --sha <sha256-from-publisher> \
+    --kind account-action --resource iam-user --action list --input '{"tenant":{"id":"000000000000"}}' --env-file .env
 
   echo '{"tenant":{"id":"000000000000"},"email":"ada@example.com","firstname":"ada","lastname":"lovelace"}' | \
     open-iga connector test --wasm dist/aws.wasm --kind account-action --resource iam-user --action create \
@@ -77,7 +89,7 @@ func (r *emailRecorder) Send(_ context.Context, email *domain.Email) error {
 func buildConnectorCommand() *cobra.Command {
 	connectorCommand := &cobra.Command{
 		Use:   "connector",
-		Short: "Work with a local connector WASM module",
+		Short: "Work with a connector WASM module",
 		Args:  cobra.NoArgs,
 		// Cobra checks Args only on a command with a run function, so without it an unknown subcommand exits with 0
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -89,22 +101,75 @@ func buildConnectorCommand() *cobra.Command {
 	return connectorCommand
 }
 
+func registerConnectorSourceFlags(cmd *cobra.Command, flags *connectorSourceFlags) {
+	cmdFlags := cmd.Flags()
+	cmdFlags.StringVar(&flags.wasmPath, "wasm", "", "path of a local connector WASM module")
+	cmdFlags.StringVar(&flags.url, "url", "", "HTTPS URL of a remote connector WASM module")
+	cmdFlags.StringVar(&flags.sha, "sha", "", "expected sha256 of the remote connector from the publisher (required with --url)")
+	cmd.MarkFlagsOneRequired("wasm", "url")
+	cmd.MarkFlagsMutuallyExclusive("wasm", "url")
+	cmd.MarkFlagsRequiredTogether("url", "sha")
+}
+
+func readConnectorWasm(ctx context.Context, runtime contract.ConnectorRuntime, flags connectorSourceFlags, useURL bool) (string, []byte, error) {
+	if useURL {
+		sha, err := parseSHA256(flags.sha)
+		if err != nil {
+			return "", nil, err
+		}
+
+		wasmData, err := runtime.FetchVerifiedConnector(ctx, flags.url, sha)
+		if err != nil {
+			return "", nil, fmt.Errorf("fetch the --url connector: %w", err)
+		}
+
+		return flags.url, wasmData, nil
+	}
+
+	wasmData, err := os.ReadFile(flags.wasmPath)
+	if err != nil {
+		return "", nil, fmt.Errorf("read the --wasm file: %w", err)
+	}
+
+	return flags.wasmPath, wasmData, nil
+}
+
+func parseSHA256(raw string) (string, error) {
+	if len(raw) != sha256.Size*2 {
+		return "", errors.New("--sha must be a 64-character hex sha256 from the publisher")
+	}
+
+	if _, err := hex.DecodeString(raw); err != nil {
+		return "", errors.New("--sha must be a 64-character hex sha256 from the publisher")
+	}
+
+	return strings.ToLower(raw), nil
+}
+
 func buildConnectorTestCommand() *cobra.Command {
+	return buildConnectorTestCommandWithRuntime(buildTestRuntime)
+}
+
+func buildTestRuntime(logger *slog.Logger, emailSender contract.EmailSender) contract.ConnectorRuntime {
+	return wasm.NewConnectorRuntimeWithCacheDir(logger, emailSender, getCompilationCacheDir(logger))
+}
+
+func buildConnectorTestCommandWithRuntime(newRuntime func(*slog.Logger, contract.EmailSender) contract.ConnectorRuntime) *cobra.Command {
 	var flags connectorTestFlags
 
 	testCommand := &cobra.Command{
 		Use:     "test",
-		Short:   "Run one operation of a local connector WASM module",
+		Short:   "Run one operation of a connector WASM module",
 		Long:    connectorTestLong,
 		Example: connectorTestExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runConnectorTest(cmd, flags)
+			return runConnectorTest(cmd, flags, newRuntime)
 		},
 	}
 
+	registerConnectorSourceFlags(testCommand, &flags.source)
 	testFlags := testCommand.Flags()
-	testFlags.StringVar(&flags.wasmPath, "wasm", "", "path of the connector WASM module")
 	testFlags.StringVar(&flags.kind, "kind", "", "operation kind: account-action, entitlement or identity")
 	testFlags.StringVar(&flags.resource, "resource", "", "managed resource of the operation, for example iam-user")
 	testFlags.StringVar(&flags.action, "action", "", "action of the operation, for example list or create")
@@ -112,14 +177,14 @@ func buildConnectorTestCommand() *cobra.Command {
 	testFlags.StringVar(&flags.emailRecipient, "email-recipient", "", "identity email that the connector can send an email to")
 	testFlags.StringVar(&flags.envFile, envFileFlag, "", "env file with the connector config")
 	testFlags.BoolVar(&flags.verbose, "verbose", false, "also print the runtime info logs to stderr")
-	for _, required := range []string{"wasm", "kind", "resource", "action"} {
+	for _, required := range []string{"kind", "resource", "action"} {
 		_ = testCommand.MarkFlagRequired(required)
 	}
 
 	return testCommand
 }
 
-func runConnectorTest(cmd *cobra.Command, flags connectorTestFlags) error {
+func runConnectorTest(cmd *cobra.Command, flags connectorTestFlags, newRuntime func(*slog.Logger, contract.EmailSender) contract.ConnectorRuntime) error {
 	input, err := readInput(cmd.InOrStdin(), flags.input)
 	if err != nil {
 		return err
@@ -129,18 +194,18 @@ func runConnectorTest(cmd *cobra.Command, flags connectorTestFlags) error {
 		return err
 	}
 
-	wasmData, err := os.ReadFile(flags.wasmPath)
-	if err != nil {
-		return fmt.Errorf("read the --wasm file: %w", err)
-	}
-
 	recorder := &emailRecorder{sentEmails: []sentEmail{}}
 	logger := buildLogger(cmd.ErrOrStderr(), flags.verbose, isJSONRequested(cmd))
-	var connectorRuntime contract.ConnectorRuntime = wasm.NewConnectorRuntimeWithCacheDir(logger, recorder, getCompilationCacheDir(logger))
+	connectorRuntime := newRuntime(logger, recorder)
 
 	defer common.WithErrorLogged(cmd.Context(), logger, connectorRuntime.Close)
 
-	spec, hash, err := loadOrValidateConnector(cmd.Context(), connectorRuntime, flags.wasmPath, wasmData, logger)
+	source, wasmData, err := readConnectorWasm(cmd.Context(), connectorRuntime, flags.source, cmd.Flags().Changed("url"))
+	if err != nil {
+		return err
+	}
+
+	spec, hash, err := loadOrValidateConnector(cmd.Context(), connectorRuntime, source, wasmData, logger)
 	if err != nil {
 		return err
 	}
@@ -149,8 +214,8 @@ func runConnectorTest(cmd *cobra.Command, flags connectorTestFlags) error {
 		return err
 	}
 
-	connectorRuntime.CompileConnector(cmd.Context(), flags.wasmPath, hash, spec)
-	output, err := connectorRuntime.Execute(cmd.Context(), flags.wasmPath, hash, domain.ConnectorInvocation{
+	connectorRuntime.CompileConnector(cmd.Context(), source, hash, spec)
+	output, err := connectorRuntime.Execute(cmd.Context(), source, hash, domain.ConnectorInvocation{
 		Kind:            domain.ConnectorKind(flags.kind),
 		ManagedResource: flags.resource,
 		Type:            flags.action,

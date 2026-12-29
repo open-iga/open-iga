@@ -60,12 +60,15 @@ func TestConnectorRuntime_ValidateConnectorByURL(t *testing.T) {
 	})
 
 	t.Run("errors when the hash does not match", func(t *testing.T) {
-		rt, url := tlsServe(t, []byte("any bytes"))
+		body := []byte("any bytes")
+		rt, url := tlsServe(t, body)
 
 		spec, err := rt.ValidateConnectorByURL(context.TODO(), url, "deadbeef")
 
 		assert.Nil(t, spec)
 		assert.ErrorContains(t, err, "hash mismatch")
+		assert.ErrorContains(t, err, "publisher")
+		assert.NotContains(t, err.Error(), sha256Hex(body))
 	})
 
 	t.Run("errors when the bytes are not a valid wasm module", func(t *testing.T) {
@@ -100,6 +103,80 @@ func TestConnectorRuntime_ValidateConnectorByURL(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, spec)
 		assert.NotEmpty(t, spec.Name)
+	})
+}
+
+func TestConnectorRuntime_FetchVerifiedConnector(t *testing.T) {
+	t.Run("errors when hash is empty", func(t *testing.T) {
+		rt := NewConnectorRuntime(testutil.NewTestLogger(), nil)
+
+		data, err := rt.FetchVerifiedConnector(context.TODO(), "https://example.com/aws.wasm", "")
+
+		assert.Nil(t, data)
+		assert.ErrorContains(t, err, "hash required")
+	})
+
+	t.Run("rejects non-https urls", func(t *testing.T) {
+		rt := NewConnectorRuntime(testutil.NewTestLogger(), nil)
+
+		data, err := rt.FetchVerifiedConnector(context.TODO(), "http://example.com/aws.wasm", "somehash")
+
+		assert.Nil(t, data)
+		assert.ErrorContains(t, err, "must use https")
+	})
+
+	t.Run("blocks non-public addresses", func(t *testing.T) {
+		rt := NewConnectorRuntime(testutil.NewTestLogger(), nil)
+
+		data, err := rt.FetchVerifiedConnector(context.TODO(), "https://127.0.0.1:9/aws.wasm", "somehash")
+
+		assert.Nil(t, data)
+		assert.ErrorContains(t, err, "failed to fetch connector")
+	})
+
+	t.Run("returns an error when the response exceeds the size limit", func(t *testing.T) {
+		oversized := make([]byte, maxConnectorSize+1)
+		rt, url := tlsServe(t, oversized)
+
+		data, err := rt.FetchVerifiedConnector(context.TODO(), url, sha256Hex(oversized))
+
+		assert.Nil(t, data)
+		assert.ErrorContains(t, err, "exceeds max size")
+	})
+
+	t.Run("returns an error on non-200 status", func(t *testing.T) {
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+		}))
+		t.Cleanup(srv.Close)
+
+		rt := NewConnectorRuntime(testutil.NewTestLogger(), nil)
+		rt.httpClient = srv.Client()
+
+		data, err := rt.FetchVerifiedConnector(context.TODO(), srv.URL, "somehash")
+
+		assert.Nil(t, data)
+		assert.ErrorContains(t, err, "unexpected status 404")
+	})
+
+	t.Run("withholds bytes and does not leak calculated sha256 on mismatch", func(t *testing.T) {
+		rt, url := tlsServe(t, emptyModule)
+
+		data, err := rt.FetchVerifiedConnector(context.TODO(), url, "0000000000000000000000000000000000000000000000000000000000000000")
+
+		assert.Nil(t, data)
+		assert.ErrorContains(t, err, "hash mismatch")
+		assert.ErrorContains(t, err, "publisher")
+		assert.NotContains(t, err.Error(), sha256Hex(emptyModule))
+	})
+
+	t.Run("downloads and verifies connector bytes over https", func(t *testing.T) {
+		rt, url := tlsServe(t, emptyModule)
+
+		data, err := rt.FetchVerifiedConnector(context.TODO(), url, sha256Hex(emptyModule))
+
+		require.NoError(t, err)
+		assert.Equal(t, emptyModule, data)
 	})
 }
 

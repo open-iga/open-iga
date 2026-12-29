@@ -65,7 +65,7 @@ Use the open-iga connector SDK (`@open-iga/connector-sdk`) to build connectors. 
 | ----- | ----- | ---------- |
 | `failed`: `connector url must use https` | The URL is not HTTPS. | Publish the module at an HTTPS URL. |
 | `failed`: `failed to fetch connector` | The host is not public, or the network failed. | Use a public URL. Check that the URL works. |
-| `failed`: `connector hash mismatch` | The sha256 does not match the module. | Compute the sha256 of the published file again. |
+| `failed`: `connector hash mismatch` | The sha256 does not match the module. | Get the sha256 from the publisher again and check the URL. Do not compute it from the downloaded file. |
 | `failed`: `connector exceeds max size` | The module is larger than 32 MiB. | Make the module smaller. |
 | `failed`: `failed to find custom section` | The module has no `openiga:manifest` section. | Build the connector with the SDK, or write the section with your toolchain. |
 | `failed`: `connector spec validation failed` | The manifest is not valid. | Fix the connector definition and build again. |

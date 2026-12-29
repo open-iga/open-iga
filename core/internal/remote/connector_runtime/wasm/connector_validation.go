@@ -89,7 +89,7 @@ func isPublicIP(ip net.IP) bool {
 // manifest from the wasm custom section.
 func (c *ConnectorRuntime) ValidateConnectorByURL(ctx context.Context, connectorURL string, hash string) (*domain.ConnectorSpec, error) {
 	c.logger.Info("validating connector by URL", "url", connectorURL)
-	wasmData, err := c.fetchAndVerify(ctx, connectorURL, hash)
+	wasmData, err := c.FetchVerifiedConnector(ctx, connectorURL, hash)
 	if err != nil {
 		return nil, err
 	}
@@ -152,10 +152,22 @@ func (c *ConnectorRuntime) readConnectorSpec(ctx context.Context, connectorURL s
 	return spec, customSection, nil
 }
 
-// fetchAndVerify downloads the connector and returns its wasm bytes only when the sha256
-// of the download matches hash. A mismatch means the stored spec can no longer be trusted,
-// so the bytes are withheld.
-func (c *ConnectorRuntime) fetchAndVerify(ctx context.Context, connectorURL string, hash string) ([]byte, error) {
+// VerifyConnectorHash checks that wasmData matches expectedHash without exposing the actual sha256.
+func VerifyConnectorHash(wasmData []byte, expectedHash string) error {
+	if expectedHash == "" {
+		return errors.New("connector hash is required")
+	}
+
+	if sha256Hex(wasmData) != expectedHash {
+		return errors.New("connector hash mismatch: the downloaded module's sha256 does not match; get the expected sha256 from the publisher")
+	}
+
+	return nil
+}
+
+// FetchVerifiedConnector downloads the connector and returns its wasm bytes only when the sha256
+// of the download matches hash. A mismatch means the module cannot be trusted, so the bytes are withheld.
+func (c *ConnectorRuntime) FetchVerifiedConnector(ctx context.Context, connectorURL string, hash string) ([]byte, error) {
 	if hash == "" {
 		return nil, fmt.Errorf("hash required for the connector url %s", connectorURL)
 	}
@@ -170,8 +182,8 @@ func (c *ConnectorRuntime) fetchAndVerify(ctx context.Context, connectorURL stri
 		return nil, err
 	}
 
-	if sha256Hex(wasmData) != hash {
-		return nil, errors.New("connector hash mismatch")
+	if err := VerifyConnectorHash(wasmData, hash); err != nil {
+		return nil, err
 	}
 
 	c.verifiedWasmBytes.LoadOrStore(key, wasmData)
