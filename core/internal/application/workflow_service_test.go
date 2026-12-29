@@ -125,8 +125,19 @@ func TestWorkflowService_LaunchEngine(t *testing.T) {
 		_, err = svc.GetRun(ctx, "identity-drift", "run-1")
 		assert.ErrorIs(t, err, domain.ErrWorkflowEngineNotReady)
 
-		svc.LaunchEngine(ctx)
+		require.NoError(t, svc.LaunchEngine(ctx))
 		assert.NoError(t, svc.isEngineReady())
+	})
+
+	t.Run("one failed launch attempt returns an error and leaves the engine not ready", func(t *testing.T) {
+		svc, mocks := setupWorkflowService(t)
+		svc.engineReady = make(chan struct{})
+		mocks.engine.EXPECT().Launch(ctx, gomock.Any(), gomock.Any(), domain.ListWorkflowTypes(), gomock.Any()).Return(errors.New("database down"))
+
+		err := svc.LaunchEngine(ctx)
+
+		require.ErrorContains(t, err, "database down")
+		assert.ErrorIs(t, svc.isEngineReady(), domain.ErrWorkflowEngineNotReady)
 	})
 
 	t.Run("a failed launch is tried again until it works", func(t *testing.T) {
@@ -138,7 +149,7 @@ func TestWorkflowService_LaunchEngine(t *testing.T) {
 			mocks.engine.EXPECT().Launch(ctx, gomock.Any(), gomock.Any(), domain.ListWorkflowTypes(), gomock.Any()).Return(nil),
 		)
 
-		svc.LaunchEngine(ctx)
+		svc.LaunchEngineWithRetry(ctx)
 		assert.NoError(t, svc.isEngineReady())
 	})
 }

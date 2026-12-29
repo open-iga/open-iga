@@ -26,6 +26,7 @@ func openLeanApplication(ctx context.Context, logger *slog.Logger) (*contract.Ru
 
 	runtimeRemote := remote.NewLeanRemote(appConfig, logger)
 	closeApp := func() {
+		runtimeRemote.WorkflowEngine.Shutdown(workflowShutdownTimeout)
 		_ = runtimeRemote.ConnectorRuntime.Close(ctx)
 		conn.Close()
 	}

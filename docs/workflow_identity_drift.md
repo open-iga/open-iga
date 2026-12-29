@@ -1,7 +1,7 @@
 ---
 id: workflow-identity-drift
 title: Identity drift workflow
-summary: The built-in identity-drift workflow syncs the people of the HR source and discovers the accounts of all sink systems, then reports the enabled human accounts whose owner left HR or that have no owner. An admin starts it.
+summary: The built-in identity-drift workflow syncs the people of the HR source and discovers the accounts of all sink systems, then reports the enabled human accounts whose owner left HR or that have no owner. Start it via the API or `open-iga drift run`.
 ---
 
 ## Purpose
@@ -55,15 +55,19 @@ Identity drift finds access that should not exist: accounts of people who left t
 ## Interfaces
 
 - API: `startWorkflow`, `getWorkflowRun`, `getWorkflow` (all with the name `identity-drift`). The report schema is `openapi-spec/schemas/identity-drift-report.yml`.
+- CLI: `open-iga drift run [--env-file <path>] [--json]`. It loads the env file, opens the database in lean mode, launches the workflow engine, starts `identity-drift`, and waits until the run ends. No server is needed.
+  - On success (exit code `0`, also with findings), `--json` prints the saved report JSON (empty `findings` is `[]`). Without `--json`, it prints one tab-separated line per finding (`type`, `system`, `tenant`, `resource`, `externalId`, `email`), or `no findings`.
+  - If an interrupted run is still active, it waits and tries to start again.
 - Connector: the `list` operation of each identity resource of the HR source, and of each account resource of the sink systems.
 
 ## Errors
 
 | Error | Cause | What to do |
 | ----- | ----- | ---------- |
-| `500` `identity drift supports only one identity source system` on `startWorkflow` | More than one source system has an identity resource with `list`. | Keep one HR source system. |
-| `409` `a run of the workflow is already active` on `startWorkflow` | A drift run waits or runs. | Wait until its `status` is `succeeded` or `failed`, then start a new run. |
+| `500` `identity drift supports only one identity source system` on `startWorkflow` (or exit code `1` on `drift run`) | More than one source system has an identity resource with `list`. | Keep one HR source system. |
+| `409` `a run of the workflow is already active` on `startWorkflow` | A drift run waits or runs. | Wait until its `status` is `succeeded` or `failed`, then start a new run. `drift run` retries automatically. |
 | `404` on `startWorkflow`, `getWorkflow` or `getWorkflowRun` | The name is not `identity-drift`. | Use `identity-drift`. |
 | `500` `workflow engine is not ready` | The workflow engine has not started yet, for example the database is not reachable. | Wait, then try again. Check the database. |
-| Step `failed`, run `failed`, no `output` | A connector of the HR source or of a sink failed. | Read the step `error`. Fix the connector or the system, then start a new run. |
-| Run `failed`, all steps `succeeded`, no `output` | The detection failed, for example the database is not reachable. | Read the run `error`, then start a new run. |
+| Step `failed`, run `failed`, no `output` (exit code `1` on `drift run`, nothing on stdout) | A connector of the HR source or of a sink failed. | Read the step `error`. Fix the connector or the system, then start a new run. |
+| Run `failed`, all steps `succeeded`, no `output` (exit code `1` on `drift run`, nothing on stdout) | The detection failed, for example the database is not reachable. | Read the run `error`, then start a new run. |
+| `drift run` fails with `launch workflow engine` | The workflow engine could not start, for example the database is not reachable. | Check `DATABASE_URL` and the database. |

@@ -366,6 +366,20 @@ func (mr *MockWorkflowServiceMockRecorder) GetWorkflow(ctx, name any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWorkflow", reflect.TypeOf((*MockWorkflowService)(nil).GetWorkflow), ctx, name)
 }
 
+// LaunchEngine mocks base method.
+func (m *MockWorkflowService) LaunchEngine(ctx context.Context) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LaunchEngine", ctx)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LaunchEngine indicates an expected call of LaunchEngine.
+func (mr *MockWorkflowServiceMockRecorder) LaunchEngine(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LaunchEngine", reflect.TypeOf((*MockWorkflowService)(nil).LaunchEngine), ctx)
+}
+
 // StartWorkflow mocks base method.
 func (m *MockWorkflowService) StartWorkflow(ctx context.Context, name string) (string, error) {
 	m.ctrl.T.Helper()

@@ -66,7 +66,7 @@ func buildRootCommand(version string, serve func() error, openLeanApp OpenLeanAp
 	cobra.AddTemplateFunc("toVersionJSON", toVersionJSON)
 	rootCommand.SetVersionTemplate(versionTemplate)
 	setHelpWithJSON(rootCommand)
-	rootCommand.AddCommand(buildServeCommand(serve), buildEnvCommand(), buildConnectorCommand(openLeanApp), buildDocsCommand(), buildVersionCommand(version))
+	rootCommand.AddCommand(buildServeCommand(serve), buildEnvCommand(), buildConnectorCommand(openLeanApp), buildDriftCommand(openLeanApp), buildDocsCommand(), buildVersionCommand(version))
 
 	return rootCommand
 }

@@ -3,8 +3,11 @@ package main
 import (
 	"context"
 	"testing"
+	"time"
 
+	"github.com/open-iga/core/internal/domain"
 	"github.com/open-iga/core/internal/testutil"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
@@ -36,13 +39,31 @@ func TestOpenLeanApplication(t *testing.T) {
 
 	logger := testutil.NewTestLogger()
 
-	firstApp, closeFirst, err := openLeanApplication(ctx, logger)
-	require.NoError(t, err)
-	require.NotNil(t, firstApp)
-	closeFirst()
+	runEmptyDrift := func(t *testing.T) {
+		t.Helper()
 
-	secondApp, closeSecond, err := openLeanApplication(ctx, logger)
-	require.NoError(t, err)
-	require.NotNil(t, secondApp)
-	closeSecond()
+		app, closeApp, err := openLeanApplication(ctx, logger)
+		require.NoError(t, err)
+		require.NotNil(t, app)
+		defer closeApp()
+
+		require.NoError(t, app.WorkflowService.LaunchEngine(context.Background()))
+
+		runID, err := app.WorkflowService.StartWorkflow(ctx, string(domain.WorkflowTypeIdentityDrift))
+		require.NoError(t, err)
+		require.NotEmpty(t, runID)
+
+		require.Eventually(t, func() bool {
+			state, getErr := app.WorkflowService.GetRun(ctx, string(domain.WorkflowTypeIdentityDrift), runID)
+
+			return getErr == nil && state.Status == domain.WorkflowStepSucceeded
+		}, 15*time.Second, 100*time.Millisecond)
+
+		state, err := app.WorkflowService.GetRun(ctx, string(domain.WorkflowTypeIdentityDrift), runID)
+		require.NoError(t, err)
+		assert.Contains(t, string(state.Output), `"findings":`)
+	}
+
+	runEmptyDrift(t)
+	runEmptyDrift(t)
 }

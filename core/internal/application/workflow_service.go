@@ -44,13 +44,26 @@ func NewWorkflowService(logger *slog.Logger, workflowEngine contract.WorkflowEng
 	}
 }
 
-// LaunchEngine launches the workflow engine, trying again until it works, then opens the engine calls.
+// LaunchEngine launches the workflow engine once, then opens the engine calls.
+// Pass a context that is not cancelled; cancelling it marks runs in flight as failed.
+func (w *WorkflowService) LaunchEngine(ctx context.Context) error {
+	if err := w.workflowEngine.Launch(ctx, w.ExecuteConnectorOperation, w.FinishWorkflowRun, domain.ListWorkflowTypes(), w.startScheduledWorkflow); err != nil {
+		return fmt.Errorf("launch workflow engine: %w", err)
+	}
+
+	close(w.engineReady)
+	w.logger.Info("workflow engine launched")
+
+	return nil
+}
+
+// LaunchEngineWithRetry launches the workflow engine, trying again until it works, then opens the engine calls.
 // Run it in the background so the server need not wait.
-func (w *WorkflowService) LaunchEngine(ctx context.Context) {
+func (w *WorkflowService) LaunchEngineWithRetry(ctx context.Context) {
 	for {
-		err := w.workflowEngine.Launch(ctx, w.ExecuteConnectorOperation, w.FinishWorkflowRun, domain.ListWorkflowTypes(), w.startScheduledWorkflow)
+		err := w.LaunchEngine(ctx)
 		if err == nil {
-			break
+			return
 		}
 
 		w.logger.Error("failed to launch the workflow engine, workflow runs stay unavailable", "err", err, "retryIn", w.engineLaunchRetryInterval)
@@ -60,9 +73,6 @@ func (w *WorkflowService) LaunchEngine(ctx context.Context) {
 		case <-time.After(w.engineLaunchRetryInterval):
 		}
 	}
-
-	close(w.engineReady)
-	w.logger.Info("workflow engine launched")
 }
 
 // startScheduledWorkflow is what the engine calls on a schedule tick. Only the built-in workflows have a schedule.
