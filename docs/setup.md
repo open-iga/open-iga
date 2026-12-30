@@ -50,6 +50,7 @@ This doc tells how to start open-iga and which configuration it needs.
   - `open-iga drift run [--env-file <path>] [--json]`: run the `identity-drift` workflow and print the findings without a server. See `workflow_identity_drift.md`.
   - `open-iga env [--json]`: list the environment variables with name, modes, required, default and description.
   - `open-iga docs [path] [--json]`: print the embedded `llms.txt` index, or one file by its relative path from `llms.txt` (for example `docs/setup.md` or `openapi-spec/openapi.yml`). With `--json`, print a JSON object with `path` and `content` (and `docs` on the index).
+  - `open-iga skills [name] [--json]`: print the list of the embedded skills, or one skill by its name (for example `identity-drift`). A skill is a step-by-step guide that an LLM follows. With `--json`, print a JSON object with `content`, and `skills` (the list) or `name` (one skill).
   - `open-iga version [--json]` or `open-iga --version [--json]`: print the version.
   - `open-iga [command] --help [--json]`: print the help. With `--json`, print a JSON object with `command`, `description`, `usage`, `example`, `commands` and `flags`. A flag that has a short form also has `shorthand` (for example `-h`).
 - All commands accept `--json`. With it, an error is one JSON line on stderr: `{"error": "..."}`. `open-iga completion` always prints a shell script.

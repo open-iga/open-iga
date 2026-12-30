@@ -1,0 +1,160 @@
+---
+name: identity-drift
+description: Find enabled human accounts of people who left HR (`owner_left`) or accounts without an HR owner (`no_owner`) using only the `open-iga` CLI, Docker or Podman, and connector credentials in `.env`. Use when asked to run identity drift or find orphaned or leaver accounts.
+---
+
+# Identity drift
+
+Find identity drift with the `open-iga` binary and a temporary Postgres container. Do not change any account.
+
+Reference: `open-iga <command> --help`, `open-iga docs docs/workflow_identity_drift.md`, `open-iga docs docs/connector_cli.md`, `open-iga docs docs/connector_onboarding.md`.
+
+## Rules
+
+- Never ask for secret values in chat. Never read, print, or write `.env`.
+- Always start a new, empty Postgres container. Never use an existing database; commands run migrations and save data.
+- Never print `DATABASE_URL` or the Postgres password.
+- Use `--wasm` only for a connector that the user built. For a connector from the internet, use `--url` with `--sha` from the publisher. Never download a `.wasm` file to pass with `--wasm`, and never compute the sha256 yourself for `--sha`.
+- Run only one `drift run` at a time on a database. After an interrupted run, run `drift run` again to finish it and start a new one.
+- Always remove the Postgres container that you started, also after a failure. Never touch any other container.
+
+## Order
+
+Follow the steps in this order. Do not start a step before the one before it is done.
+
+1. Check the tools, and ask the user for the systems, tenants and connectors (steps 1 to 3).
+2. Inspect each connector. From the output, give the user the egress if they ask for it (step 3), and the env vars (step 4).
+3. Wait until the user has set the env vars in `.env` (step 4).
+4. Start Postgres and onboard each connector with `connector add` (steps 5 and 6).
+5. Run identity drift and report the findings (steps 7 and 8).
+6. Clean up, also after a failure (step 9).
+
+## Steps
+
+### 1. Check tools
+
+```sh
+open-iga drift run --help >/dev/null && echo "open-iga ok"
+docker info >/dev/null 2>&1 && echo "docker ok"
+podman info >/dev/null 2>&1 && echo "podman ok"
+```
+
+You need `open-iga` and one of `docker` or `podman`. If one is missing, stop and tell the user what to install or start (binary: GitHub releases of `open-iga/open-iga`). Do not install anything without asking.
+
+Shell variables may not persist between calls. In the snippets below, replace each `<...>` with the real value. `<runtime>` is `docker` or `podman`.
+
+### 2. Ask the user for inputs
+
+Ask for:
+- The one HR source system.
+- The sink systems to check.
+- The tenants of each system (for AWS, the account id).
+
+Do not ask for credentials or secrets.
+
+### 3. Get and inspect each connector
+
+open-iga accepts any connector WASM module, not only the ones from the `open-iga/plugins` repository. For each system, ask the user which connector to use:
+
+- **From the `open-iga/plugins` repository:** read `connectors.json` and use the `url` and `sha256` of the connector.
+
+  ```sh
+  curl -fsSL https://github.com/open-iga/plugins/releases/latest/download/connectors.json
+  ```
+
+  It is a JSON array of objects with `name`, `type` (`source` or `sink`), `version`, `url` and `sha256`. If the system is not in the list, tell the user, and ask for one of the two options below.
+- **From another publisher:** do not use `connectors.json`. Ask the user for the HTTPS URL of the `.wasm` file and the sha256 from its publisher. If the user has no sha256, stop: do not calculate it yourself.
+- **Built by the user:** ask the user for the path of the `.wasm` file. Use `--wasm "<path>"` instead of `--url` and `--sha`, here and in step 6.
+
+Never choose a connector from another publisher yourself. Then inspect each connector:
+
+```sh
+open-iga connector inspect --url "<wasm-url>" --sha "<sha256>"
+```
+
+Check `type` in the JSON output: you must have exactly one `source` and at least one `sink`.
+
+In each sink, every `resource` of the `account-action` kind must have an operation with `action` `list`. `drift run` skips a resource without `list` and gives no error. So stop, tell the user which resources of which system cannot be checked, and continue only if the user agrees. Name them again in the report.
+
+The output also has the egress of the connector: `allowedDomains` (the hosts that it can reach) and the `endpoints` of each operation (`method`, `url`, `description`). open-iga blocks all other requests.
+
+- If the user asks for the egress, show both. Identity drift runs only the `list` operations of the `identity` and `account-action` kinds, so mark their endpoints.
+- For a connector that is not from `open-iga/plugins`, always show `allowedDomains` and ask the user if they are correct, because the connector can send the credentials to these domains.
+
+### 4. Ask the user to fill `.env`
+
+List the `name`, `description` and `required` of every variable in the top-level `config` and in each operation's `config` from the inspect output. Ask the user to put the values in `.env` as `NAME=value` lines, and to keep `.env` out of git. Wait until the user confirms `.env` is ready.
+
+### 5. Start a temporary Postgres container
+
+Use a unique container name, `--rm`, a random password, and a random port on `127.0.0.1` only:
+
+```sh
+RT=<runtime>
+NAME="open-iga-drift-$(date +%s)-$$"
+PW="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+"$RT" run -d --rm --name "$NAME" \
+  -e POSTGRES_USER=openiga -e POSTGRES_PASSWORD="$PW" -e POSTGRES_DB=openiga \
+  -p 127.0.0.1::5432 docker.io/library/postgres:19.0-alpine3.23 >/dev/null
+echo "container: $NAME"
+for i in $(seq 1 30); do
+  "$RT" exec "$NAME" pg_isready -h 127.0.0.1 -U openiga -d openiga 2>/dev/null && break
+  sleep 1
+done
+```
+
+Continue only when it prints `accepting connections`. Remember the container name for the next steps.
+
+### 6. Add each connector
+
+Run this once per connector, one after the other. It reads the port and the password from the container, and sets `DATABASE_URL` only for this command (it wins over `.env`). Repeat `--tenant <externalId>[=<name>]` for multiple tenants.
+
+```sh
+RT=<runtime> NAME=<container-name>
+PORT="$("$RT" port "$NAME" 5432/tcp | head -n 1)"
+PW="$("$RT" exec "$NAME" printenv POSTGRES_PASSWORD)"
+DATABASE_URL="postgres://openiga:${PW}@127.0.0.1:${PORT##*:}/openiga?sslmode=disable" \
+  open-iga connector add --url "<wasm-url>" --sha "<sha256>" --tenant "<externalId>" --env-file .env --json
+```
+
+If a required variable is missing, `connector add` names it. Tell the user the missing variable names and wait.
+
+### 7. Run identity drift
+
+Use a long timeout (a run can take minutes). Run only one at a time.
+
+```sh
+RT=<runtime> NAME=<container-name>
+PORT="$("$RT" port "$NAME" 5432/tcp | head -n 1)"
+PW="$("$RT" exec "$NAME" printenv POSTGRES_PASSWORD)"
+DATABASE_URL="postgres://openiga:${PW}@127.0.0.1:${PORT##*:}/openiga?sslmode=disable" \
+  open-iga drift run --env-file .env --json
+```
+
+### 8. Report the findings
+
+On exit code `0`, show the count per finding type, then a table with columns: `type`, `system`, `tenant`, `account` (`externalId`), `email`.
+
+- `owner_left`: the account's HR owner is `inactive` or no longer listed in HR.
+- `no_owner`: no HR record matches the account's email, or the account has no email.
+
+Empty `findings` (`[]`) is a good result ("no findings"). A failed run (exit code `1`) is not "no findings". Findings are personal data: show them only to the user and do not send them to another service. Recommend that a person reviews each finding; do not change any account.
+
+### 9. Clean up
+
+Always run this at the end, also after a failure:
+
+```sh
+<runtime> stop <container-name>
+```
+
+## Common errors
+
+| Error | Cause | What to do |
+| ----- | ----- | ---------- |
+| `required config <vars> is not set` | One or more connector env vars are missing. | Give the user the variable names to add to `.env`, then retry. |
+| `connector hash mismatch` | The module sha256 does not match `--sha`. | From `open-iga/plugins`: read `connectors.json` again and use the `url` and `sha256` of the same connector. From another publisher: ask the user to check the URL and the sha256. |
+| System name already exists (`onboard system`) | The connector was already added to this database. | Stop this container and start again with a new, empty database. |
+| `identity drift needs an identity source system` / `needs at least one system with accounts` / `supports only one identity source system` | Wrong mix of connectors added. | Add one `source` and at least one `sink`, in a new database if needed. |
+| `identity drift run <id> failed: ...` | A connector step or detection failed (exit code `1`). | Report the step error from stderr; do not report "no findings". |
+| `launch workflow engine` or connection error | Postgres is not reachable or stopped. | Check that the container is running and ready, and re-read port and password. |

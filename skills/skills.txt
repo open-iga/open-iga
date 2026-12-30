@@ -1,0 +1,7 @@
+# open-iga skills
+
+> A skill is a step-by-step guide that an LLM follows to do a task with the `open-iga` CLI.
+
+Print a skill with `open-iga skills <name>`, then follow its steps.
+
+- identity-drift: find the enabled accounts of people who left HR and the accounts that have no owner. It needs only the CLI, Docker or Podman, and the credentials of the connectors.

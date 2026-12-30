@@ -10,7 +10,7 @@ Open-source identity governance and administration (IGA). A serious, long-lived 
 
 Run `task setup` in the repository root before anything else: before `task dev`, `open-iga serve`, the tests or the build. It sets up the whole project:
 
-- core: installs the Go modules, copies the embedded docs, generates the mocks and the SQL code, and builds the CLI test connector.
+- core: installs the Go modules, copies the embedded docs and skills, generates the mocks and the SQL code, and builds the CLI test connector.
 - console: installs the Bun dependencies.
 
 Tools: Go, Task, Bun 1.5.0 or later, and `extism-js` 1.5.1 with Binaryen (`wasm-merge`, `wasm-opt`) for the CLI test connector. The repository and engine tests also need Docker.
@@ -32,7 +32,7 @@ The CLI test connector (`core/internal/cli/testdata/connector`) is a connector b
 - Review findings (CodeRabbit, code review): check the finding against the code first, and say whether it is valid and what it costs before changing anything.
 - I review all the work, so do not commit or push unless I ask.
 - Commits: `feat:`, `fix:`, `refactor:` or `chore:` prefix, one line with a precise summary. Leave PR descriptions empty; CodeRabbit fills them in.
-- When a change affects a feature's behavior, rules, interfaces or errors, update its file in `docs/` in the same PR. When you add or remove a doc, update `llms.txt`.
+- When a change affects a feature's behavior, rules, interfaces or errors, update its file in `docs/` in the same PR. When you add or remove a doc, update `llms.txt`. When you add or remove a skill in `skills/`, update `skills/skills.txt`.
   - Update `docs/` only for feature changes, not for development setup. Development setup goes in this file.
 - Never create huge PRs. Use stacked PRs when a change has more than 1000 lines (not counting generated code) or more than 25 files.
 
@@ -57,6 +57,7 @@ Use `task` (see `core/Taskfile.yml`) from `core/`. Do not run the tools by hand.
 - Test: `task test` (generates the mocks first; repository and engine tests need Docker for Postgres; the CLI tests need the CLI test connector, see "Setup")
 - Build the CLI test connector: `task generate:test-connector`
 - Copy the embedded docs: `task generate:docs`
+- Copy the embedded skills: `task generate:skills`
 - Copy the embedded console: `task generate:console`
 - Generate the API: `task generate:oapi-codegen`, then `bun run generate:openapi-fetch` in `console/`
 - Generate SQL: `task generate:sqlc`
