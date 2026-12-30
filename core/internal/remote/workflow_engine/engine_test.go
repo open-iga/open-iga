@@ -213,4 +213,37 @@ func TestEngine(t *testing.T) {
 		_, err := engine.Get(ctx, "no-such-run")
 		assert.ErrorIs(t, err, domain.ErrWorkflowRunNotFound)
 	})
+
+	t.Run("a pending run resumes in a new engine on the same database", func(t *testing.T) {
+		entered := make(chan struct{})
+		release := make(chan struct{})
+		var enteredOnce sync.Once
+		blockingRunner := func(_ context.Context, _ domain.WorkflowStep) error {
+			enteredOnce.Do(func() { close(entered) })
+			<-release
+
+			return nil
+		}
+
+		first := NewEngine(databaseUrl, testutil.NewTestLogger())
+		require.NoError(t, first.Launch(ctx, blockingRunner, (&calls{}).finish, domain.ListWorkflowTypes(), nil))
+		require.NoError(t, first.Start(ctx, "resume-run", run(domain.WorkflowTypeIdentityDrift, "slow")))
+
+		select {
+		case <-entered:
+		case <-time.After(15 * time.Second):
+			t.Fatal("step did not start in time")
+		}
+
+		first.Shutdown(100 * time.Millisecond)
+		close(release)
+
+		recorded := &calls{}
+		second := NewEngine(databaseUrl, testutil.NewTestLogger())
+		require.NoError(t, second.Launch(ctx, recorded.run, recorded.finish, domain.ListWorkflowTypes(), nil))
+		t.Cleanup(func() { second.Shutdown(5 * time.Second) })
+
+		waitForRun(t, second, "resume-run", domain.WorkflowStepSucceeded)
+		assert.Equal(t, 1, recorded.count("slow"))
+	})
 }

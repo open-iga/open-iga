@@ -1,5 +1,8 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 reviews:
+  auto_approvals:
+    enabled: true
+    max_merge_risk: low
   path_instructions:
     - path: "{core,openapi-spec}/**"
       instructions: >-

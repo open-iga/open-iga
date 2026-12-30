@@ -32,6 +32,9 @@ type ManagedSystemService interface {
 }
 
 type WorkflowService interface {
+	// LaunchEngine launches the workflow engine once and opens the engine calls.
+	// Pass a context that is not cancelled; cancelling it marks runs in flight as failed.
+	LaunchEngine(ctx context.Context) error
 	// GetWorkflow returns domain.ErrWorkflowNotFound when no built-in workflow has the name.
 	GetWorkflow(ctx context.Context, name string) (domain.WorkflowTypeSpec, error)
 	// StartWorkflow starts a run of the built-in workflow with one step per target and returns the run id.

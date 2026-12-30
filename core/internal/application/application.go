@@ -45,7 +45,7 @@ func newApplication(ctx context.Context, appConfig *common.AppConfig, logger *sl
 	if !lean {
 		// Launching resumes the runs left from before a restart, and they need the connectors loaded above.
 		// It runs in the background so the server starts at once; workflow runs are refused until it is done.
-		go workflowService.LaunchEngine(ctx)
+		go workflowService.LaunchEngineWithRetry(ctx)
 	}
 
 	return application, nil

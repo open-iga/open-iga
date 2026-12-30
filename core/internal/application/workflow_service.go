@@ -44,13 +44,26 @@ func NewWorkflowService(logger *slog.Logger, workflowEngine contract.WorkflowEng
 	}
 }
 
-// LaunchEngine launches the workflow engine, trying again until it works, then opens the engine calls.
+// LaunchEngine launches the workflow engine once, then opens the engine calls.
+// Pass a context that is not cancelled; cancelling it marks runs in flight as failed.
+func (w *WorkflowService) LaunchEngine(ctx context.Context) error {
+	if err := w.workflowEngine.Launch(ctx, w.ExecuteConnectorOperation, w.FinishWorkflowRun, domain.ListWorkflowTypes(), w.startScheduledWorkflow); err != nil {
+		return fmt.Errorf("launch workflow engine: %w", err)
+	}
+
+	close(w.engineReady)
+	w.logger.Info("workflow engine launched")
+
+	return nil
+}
+
+// LaunchEngineWithRetry launches the workflow engine, trying again until it works, then opens the engine calls.
 // Run it in the background so the server need not wait.
-func (w *WorkflowService) LaunchEngine(ctx context.Context) {
+func (w *WorkflowService) LaunchEngineWithRetry(ctx context.Context) {
 	for {
-		err := w.workflowEngine.Launch(ctx, w.ExecuteConnectorOperation, w.FinishWorkflowRun, domain.ListWorkflowTypes(), w.startScheduledWorkflow)
+		err := w.LaunchEngine(ctx)
 		if err == nil {
-			break
+			return
 		}
 
 		w.logger.Error("failed to launch the workflow engine, workflow runs stay unavailable", "err", err, "retryIn", w.engineLaunchRetryInterval)
@@ -60,9 +73,6 @@ func (w *WorkflowService) LaunchEngine(ctx context.Context) {
 		case <-time.After(w.engineLaunchRetryInterval):
 		}
 	}
-
-	close(w.engineReady)
-	w.logger.Info("workflow engine launched")
 }
 
 // startScheduledWorkflow is what the engine calls on a schedule tick. Only the built-in workflows have a schedule.
@@ -118,8 +128,8 @@ func (w *WorkflowService) StartWorkflow(ctx context.Context, name string) (strin
 	return w.startWorkflowRun(ctx, workflowType, spec)
 }
 
-// startIdentityDrift starts a drift run with the steps of identity-sync and account-discovery, also when no system has a target.
-// It supports only one identity source system.
+// startIdentityDrift starts a drift run with the steps of identity-sync and account-discovery.
+// It needs exactly one identity source system and at least one system with accounts. Otherwise the report is wrong: all accounts have no owner, or there are no findings.
 func (w *WorkflowService) startIdentityDrift(ctx context.Context) (string, error) {
 	if err := w.isEngineReady(); err != nil {
 		return "", fmt.Errorf("start identity drift: %w", err)
@@ -130,13 +140,22 @@ func (w *WorkflowService) startIdentityDrift(ctx context.Context) (string, error
 		return "", fmt.Errorf("start identity drift: %w", err)
 	}
 
-	if systems := countSystems(identitySync); systems > 1 {
+	systems := countSystems(identitySync)
+	if systems == 0 {
+		return "", fmt.Errorf("start identity drift: %w", domain.ErrNoIdentitySource)
+	}
+
+	if systems > 1 {
 		return "", fmt.Errorf("start identity drift: %w: found %d", domain.ErrMultipleIdentitySources, systems)
 	}
 
 	accountDiscovery, err := w.buildTargetsRun(ctx, domain.WorkflowTypeAccountDiscovery)
 	if err != nil {
 		return "", fmt.Errorf("start identity drift: %w", err)
+	}
+
+	if len(accountDiscovery.Steps) == 0 {
+		return "", fmt.Errorf("start identity drift: %w", domain.ErrNoAccountSystem)
 	}
 
 	runId := uuid.NewString()

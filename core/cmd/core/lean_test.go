@@ -4,7 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/open-iga/core/internal/domain"
 	"github.com/open-iga/core/internal/testutil"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
@@ -36,13 +38,20 @@ func TestOpenLeanApplication(t *testing.T) {
 
 	logger := testutil.NewTestLogger()
 
-	firstApp, closeFirst, err := openLeanApplication(ctx, logger)
-	require.NoError(t, err)
-	require.NotNil(t, firstApp)
-	closeFirst()
+	startEmptyDrift := func(t *testing.T) {
+		t.Helper()
 
-	secondApp, closeSecond, err := openLeanApplication(ctx, logger)
-	require.NoError(t, err)
-	require.NotNil(t, secondApp)
-	closeSecond()
+		app, closeApp, err := openLeanApplication(ctx, logger)
+		require.NoError(t, err)
+		require.NotNil(t, app)
+		defer closeApp()
+
+		require.NoError(t, app.WorkflowService.LaunchEngine(context.Background()))
+
+		_, err = app.WorkflowService.StartWorkflow(ctx, string(domain.WorkflowTypeIdentityDrift))
+		assert.ErrorIs(t, err, domain.ErrNoIdentitySource)
+	}
+
+	startEmptyDrift(t)
+	startEmptyDrift(t)
 }
