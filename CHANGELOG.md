@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 (2026-12-30)
+
+## What's Changed
+* feat: improve CLI LLM ergonomics and add --json support by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/83
+* feat: support remote connectors with sha256 check in connector CLI by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/85
+* feat: add lean mode config, token auth and wiring by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/86
+* feat: add connector add command without a server by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/87
+* feat: add drift run command by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/88
+* feat: add local WASM to connector add by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/89
+* feat: add identity drift skill and skills command by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/90
+
+
+**Full Changelog**: https://github.com/open-iga/open-iga/compare/v0.3.0...v0.4.0
+
 ## 0.3.0 (2026-12-28)
 
 ## What's Changed
