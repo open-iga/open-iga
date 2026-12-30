@@ -21,7 +21,8 @@ function buildAccountCells(): AccountCell[] {
     const cells: AccountCell[] = [];
 
     for (let row = 0; row < GRID_SIZE; row++) {
-        for (let col = 0; col < GRID_SIZE; col++) {
+        // Right to left, so a closer box is drawn over the box behind it.
+        for (let col = GRID_SIZE - 1; col >= 0; col--) {
             cells.push({
                 key: `${row}-${col}`,
                 x: (col - 2) * 150,

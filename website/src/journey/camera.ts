@@ -13,6 +13,7 @@ export type StopMeasure = {
 
 export const JOURNEY_STEP = 1700;
 export const NARROW_LAYOUT_QUERY = '(max-width:639px),(max-width:1023px) and (max-aspect-ratio:13/10)';
+export const GLIDE_QUERY = '(max-width:1023px),(pointer:coarse)';
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 const TILT = 52;
@@ -117,4 +118,17 @@ export function stepPosition(current: number, target: number, dt: number, reduce
 
 export function formatLayerTransform(camera: CameraState, offsetY: number): string {
     return `translate(${camera.x}px,20px) perspective(${3140 * camera.scale}px) scale3d(${camera.scale},${camera.scale},${camera.scale}) rotateX(${camera.tilt}deg) rotateZ(${camera.turn}deg) translate3d(0,${offsetY}px,0)`;
+}
+
+// The same view without perspective. All parts of a scene are then in one flat drawing.
+export function formatFlatTransform(camera: CameraState): string {
+    return `translate(${camera.x}px,20px) scale(${camera.scale}) scaleY(${Math.cos((camera.tilt * Math.PI) / 180)}) rotate(${camera.turn}deg)`;
+}
+
+// Scenes move along the line. One step moves a scene fully out of the stage.
+export function computeGlideOffset(steps: number, stageHeight: number): string {
+    const y = steps * stageHeight * 1.05;
+    const slope = Math.tan((-TURN * Math.PI) / 180) / Math.cos((TILT * Math.PI) / 180);
+
+    return `${y * slope}px ${y}px`;
 }

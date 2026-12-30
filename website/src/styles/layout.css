@@ -522,7 +522,8 @@ footer.foot {
     }
 
     .stage::after {
-        background: linear-gradient(transparent 80%, var(--color-bg));
+        background:
+            linear-gradient(transparent 80%, var(--color-bg)), linear-gradient(var(--color-bg) 8%, transparent 20%);
     }
 
     .stop,
