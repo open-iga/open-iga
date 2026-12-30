@@ -46,7 +46,7 @@ This doc tells how to start open-iga and which configuration it needs.
 
 - CLI:
   - `open-iga serve [--env-file <path>]`: start core.
-  - `open-iga connector add --url <url> --sha <sha256> --tenant <externalId>[=<name>] [--env-file <path>] [--json]`: validate a remote connector and add it as a managed system without a server. See `connector_onboarding.md`.
+  - `open-iga connector add (--wasm <path> | --url <url> --sha <sha256>) --tenant <externalId>[=<name>] [--env-file <path>] [--json]`: validate a local or remote connector and add it as a managed system without a server. A local `--wasm` file must stay at the same path and must not change after it is added. See `connector_onboarding.md`.
   - `open-iga drift run [--env-file <path>] [--json]`: run the `identity-drift` workflow and print the findings without a server. See `workflow_identity_drift.md`.
   - `open-iga env [--json]`: list the environment variables with name, modes, required, default and description.
   - `open-iga docs [path] [--json]`: print the embedded `llms.txt` index, or one file by its relative path from `llms.txt` (for example `docs/setup.md` or `openapi-spec/openapi.yml`). With `--json`, print a JSON object with `path` and `content` (and `docs` on the index).

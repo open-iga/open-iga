@@ -99,6 +99,30 @@ func (c *ConnectorService) ValidateByUrl(ctx context.Context, connectorUrl strin
 	return id
 }
 
+// ValidateLocal validates a local connector module synchronously and saves the result under a new onboarding id.
+func (c *ConnectorService) ValidateLocal(ctx context.Context, path string, wasmData []byte) string {
+	id := uuid.New().String()
+	connectorSpec, _, connectorHash, err := c.connectorRuntime.ValidateLocalConnector(ctx, path, wasmData)
+	status := domain.ConnectorValidationSuccess
+	if err != nil {
+		c.logger.Error("Local validation failed", "path", path, "err", err)
+		status = domain.ConnectorValidationFailed
+	}
+
+	c.logger.Debug("Local validation completed", "path", path, "id", id, "status", status)
+	c.mu.Lock()
+	c.onboardingResults[id] = domain.ConnectorValidationResult{
+		Error:         err,
+		ConnectorHash: connectorHash,
+		ConnectorUrl:  path,
+		Status:        status,
+		ConnectorSpec: connectorSpec,
+	}
+	c.mu.Unlock()
+
+	return id
+}
+
 // CompileConnector compiles the connector into the runtime cache (which resolves its endpoints
 // from the environment). Called post-approval (onboarding) and at startup.
 func (c *ConnectorService) CompileConnector(ctx context.Context, connectorUrl string, connectorHash string, spec *domain.ConnectorSpec) {

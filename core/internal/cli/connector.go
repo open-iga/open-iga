@@ -10,7 +10,6 @@ import (
 	"io"
 	"log/slog"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 
@@ -126,7 +125,7 @@ func readConnectorWasm(ctx context.Context, runtime contract.ConnectorRuntime, f
 		return flags.url, wasmData, nil
 	}
 
-	wasmData, err := os.ReadFile(flags.wasmPath)
+	wasmData, err := wasm.ReadLocalConnector(flags.wasmPath)
 	if err != nil {
 		return "", nil, fmt.Errorf("read the --wasm file: %w", err)
 	}

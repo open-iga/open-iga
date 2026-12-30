@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -113,14 +115,116 @@ func TestConnectorAddCommand(t *testing.T) {
 		assert.Contains(t, stderr, "connector hash mismatch")
 	})
 
+	t.Run("adds a local connector with an absolute path also from a relative --wasm", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		t.Cleanup(ctrl.Finish)
+
+		relativePath := filepath.Join("testdata", "connector", ".open-iga", "Test.wasm")
+		absPath, err := filepath.Abs(relativePath)
+		require.NoError(t, err)
+
+		wasmData, err := os.ReadFile(relativePath)
+		require.NoError(t, err, "run `task generate:test-connector` first")
+
+		connectorService := testutil.NewMockConnectorService(ctrl)
+		managedSystemService := testutil.NewMockManagedSystemService(ctrl)
+
+		connectorService.EXPECT().ValidateLocal(gomock.Any(), absPath, wasmData).Return("local-1")
+		connectorService.EXPECT().GetOnboardedConnectorDetails(gomock.Any(), "local-1").
+			Return(&domain.ConnectorValidationResult{
+				Status:        domain.ConnectorValidationSuccess,
+				ConnectorSpec: &domain.ConnectorSpec{Name: "test"},
+			}, true)
+		managedSystemService.EXPECT().Onboard(gomock.Any(), "local-1", []domain.NewTenant{{ExternalId: "acme", Name: "acme"}}).
+			Return(&domain.ManagedSystem{Id: "sys-local-1", Name: "test"}, nil)
+
+		openApp := func(context.Context, *slog.Logger) (*contract.RuntimeApplication, func(), error) {
+			return &contract.RuntimeApplication{
+				ConnectorService:     connectorService,
+				ManagedSystemService: managedSystemService,
+			}, func() {}, nil
+		}
+
+		stdout, stderr, err := executeCommand(t, buildRootCommand("dev", serveNothing, openApp),
+			"connector", "add", "--wasm", relativePath, "--tenant", "acme")
+
+		require.NoError(t, err, stderr)
+		assert.Equal(t, "added test sys-local-1\n", stdout)
+		assert.Empty(t, stderr)
+	})
+
+	t.Run("reads and saves the file that the user gave when the path goes through a symlink", func(t *testing.T) {
+		tempDir, err := filepath.EvalSymlinks(t.TempDir())
+		require.NoError(t, err)
+
+		workDir := filepath.Join(tempDir, "work")
+		otherDir := filepath.Join(tempDir, "other")
+		require.NoError(t, os.MkdirAll(workDir, 0o750))
+		require.NoError(t, os.MkdirAll(filepath.Join(otherDir, "dist"), 0o750))
+		require.NoError(t, os.Symlink(filepath.Join(otherDir, "dist"), filepath.Join(workDir, "link")))
+		require.NoError(t, os.WriteFile(filepath.Join(workDir, "aws.wasm"), []byte("wrong"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(otherDir, "aws.wasm"), []byte("right"), 0o600))
+
+		source, err := prepareConnectorSource(connectorSourceFlags{wasmPath: workDir + "/link/../aws.wasm"}, false)
+
+		require.NoError(t, err)
+		assert.Equal(t, filepath.Join(otherDir, "aws.wasm"), source.absPath)
+		assert.Equal(t, "right", string(source.wasmData))
+	})
+
+	t.Run("returns the local validation error and does not call Onboard", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		t.Cleanup(ctrl.Finish)
+
+		tempDir, err := filepath.EvalSymlinks(t.TempDir())
+		require.NoError(t, err)
+
+		wasmPath := filepath.Join(tempDir, "bad.wasm")
+		wasmData := []byte("bad-wasm")
+		require.NoError(t, os.WriteFile(wasmPath, wasmData, 0o600))
+
+		connectorService := testutil.NewMockConnectorService(ctrl)
+		managedSystemService := testutil.NewMockManagedSystemService(ctrl)
+
+		connectorService.EXPECT().ValidateLocal(gomock.Any(), wasmPath, wasmData).Return("local-2")
+		connectorService.EXPECT().GetOnboardedConnectorDetails(gomock.Any(), "local-2").
+			Return(&domain.ConnectorValidationResult{
+				Status: domain.ConnectorValidationFailed,
+				Error:  errors.New("custom section is invalid"),
+			}, true)
+
+		openApp := func(context.Context, *slog.Logger) (*contract.RuntimeApplication, func(), error) {
+			return &contract.RuntimeApplication{
+				ConnectorService:     connectorService,
+				ManagedSystemService: managedSystemService,
+			}, func() {}, nil
+		}
+
+		stdout, stderr, err := executeCommand(t, buildRootCommand("dev", serveNothing, openApp),
+			"connector", "add", "--wasm", wasmPath, "--tenant", "acme")
+
+		require.Error(t, err)
+		assert.Empty(t, stdout)
+		assert.Contains(t, stderr, "custom section is invalid")
+	})
+
 	t.Run("fails before opening the database when a flag is missing or malformed", func(t *testing.T) {
+		missingFile := filepath.Join(t.TempDir(), "missing.wasm")
+		oversizedFile := filepath.Join(t.TempDir(), "oversized.wasm")
+		require.NoError(t, os.WriteFile(oversizedFile, nil, 0o600))
+		require.NoError(t, os.Truncate(oversizedFile, 33*1024*1024))
 		for _, testCase := range []struct {
 			expectedError string
 			args          []string
 		}{
 			{expectedError: "required flag(s)", args: []string{"connector", "add", "--url", validURL, "--sha", validSha}},
-			{expectedError: "required flag(s)", args: []string{"connector", "add", "--url", validURL, "--tenant", "123"}},
-			{expectedError: "required flag(s)", args: []string{"connector", "add", "--sha", validSha, "--tenant", "123"}},
+			{expectedError: "at least one of the flags in the group [wasm url] is required", args: []string{"connector", "add", "--tenant", "123"}},
+			{expectedError: "if any flags in the group [wasm url] are set none of the others can be", args: []string{"connector", "add", "--wasm", missingFile, "--url", validURL, "--sha", validSha, "--tenant", "123"}},
+			{expectedError: "missing [sha]", args: []string{"connector", "add", "--url", validURL, "--tenant", "123"}},
+			{expectedError: "missing [url]", args: []string{"connector", "add", "--sha", validSha, "--tenant", "123"}},
+			{expectedError: "missing [url]", args: []string{"connector", "add", "--wasm", missingFile, "--sha", validSha, "--tenant", "123"}},
+			{expectedError: "read the --wasm file", args: []string{"connector", "add", "--wasm", missingFile, "--tenant", "123"}},
+			{expectedError: "connector exceeds max size", args: []string{"connector", "add", "--wasm", oversizedFile, "--tenant", "123"}},
 			{expectedError: "--sha must be a 64-character hex sha256", args: []string{"connector", "add", "--url", validURL, "--sha", "not-a-sha", "--tenant", "123"}},
 			{expectedError: "invalid --tenant", args: []string{"connector", "add", "--url", validURL, "--sha", validSha, "--tenant", "=name"}},
 			{expectedError: "invalid --tenant", args: []string{"connector", "add", "--url", validURL, "--sha", validSha, "--tenant", "123", "--tenant", "123"}},

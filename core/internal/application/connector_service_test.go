@@ -62,6 +62,43 @@ func TestConnectorService_ValidateByUrl(t *testing.T) {
 	})
 }
 
+func TestConnectorService_ValidateLocal(t *testing.T) {
+	t.Run("returns an id and records success with path and hash", func(t *testing.T) {
+		cs, runtime, _ := setupConnectorServiceWithMocks(t)
+		spec := &domain.ConnectorSpec{Name: "aws"}
+		wasmData := []byte("wasm-bytes")
+		runtime.EXPECT().ValidateLocalConnector(gomock.Any(), "/abs/aws.wasm", wasmData).Return(spec, []byte("{}"), "abc123", nil)
+
+		id := cs.ValidateLocal(context.TODO(), "/abs/aws.wasm", wasmData)
+		assert.NotEmpty(t, id)
+
+		res, ok := cs.GetOnboardedConnectorDetails(context.TODO(), id)
+		assert.True(t, ok)
+		assert.Equal(t, domain.ConnectorValidationSuccess, res.Status)
+		assert.Equal(t, "/abs/aws.wasm", res.ConnectorUrl)
+		assert.Equal(t, "abc123", res.ConnectorHash)
+		assert.Equal(t, spec, res.ConnectorSpec)
+		assert.NoError(t, res.Error)
+	})
+
+	t.Run("records failure when local validation errors", func(t *testing.T) {
+		cs, runtime, _ := setupConnectorServiceWithMocks(t)
+		wasmData := []byte("bad-bytes")
+		runtime.EXPECT().ValidateLocalConnector(gomock.Any(), "/abs/bad.wasm", wasmData).Return(nil, nil, "", errors.New("invalid module"))
+
+		id := cs.ValidateLocal(context.TODO(), "/abs/bad.wasm", wasmData)
+		assert.NotEmpty(t, id)
+
+		res, ok := cs.GetOnboardedConnectorDetails(context.TODO(), id)
+		assert.True(t, ok)
+		assert.Equal(t, domain.ConnectorValidationFailed, res.Status)
+		assert.Equal(t, "/abs/bad.wasm", res.ConnectorUrl)
+		assert.Empty(t, res.ConnectorHash)
+		assert.ErrorContains(t, res.Error, "invalid module")
+		assert.Nil(t, res.ConnectorSpec)
+	})
+}
+
 func TestConnectorService_LoadConnectorsOnStartup(t *testing.T) {
 	t.Run("compiles connectors and skips ones with no spec", func(t *testing.T) {
 		cs, runtime, repo := setupConnectorServiceWithMocks(t)

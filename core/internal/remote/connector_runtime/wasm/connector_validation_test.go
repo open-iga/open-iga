@@ -50,6 +50,15 @@ func TestConnectorRuntime_ValidateConnectorByURL(t *testing.T) {
 		assert.ErrorContains(t, err, "must use https")
 	})
 
+	t.Run("rejects an absolute local file path", func(t *testing.T) {
+		rt := NewConnectorRuntime(testutil.NewTestLogger(), nil)
+
+		spec, err := rt.ValidateConnectorByURL(context.TODO(), "/tmp/aws.wasm", "somehash")
+
+		assert.Nil(t, spec)
+		assert.ErrorContains(t, err, "connector url must use https")
+	})
+
 	t.Run("blocks non-public addresses", func(t *testing.T) {
 		rt := NewConnectorRuntime(testutil.NewTestLogger(), nil) // the real, secure client
 

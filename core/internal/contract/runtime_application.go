@@ -18,6 +18,7 @@ type AuthService interface {
 
 type ConnectorService interface {
 	ValidateByUrl(ctx context.Context, connectorUrl string, connectorHash string) string
+	ValidateLocal(ctx context.Context, path string, wasmData []byte) string
 	GetOnboardedConnectorDetails(ctx context.Context, onboardingId string) (*domain.ConnectorValidationResult, bool)
 	LoadConnectorsOnStartup(ctx context.Context) error
 	Execute(ctx context.Context, connectorName string, managedResource string, kind domain.ConnectorKind, action string, ref domain.OperationRef) (domain.ConnectorOutput, error)
