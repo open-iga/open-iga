@@ -51,7 +51,7 @@ The CLI test connector (`core/internal/cli/testdata/connector`) is a connector b
 
 Use `task` (see `core/Taskfile.yml`) from `core/`. Do not run the tools by hand.
 
-- Lint: `task lint` (cyclop <= 10, exhaustruct, wrapcheck)
+- Lint: `task lint` (cyclop <= 10, exhaustruct_v5, wrapcheck, depguard)
 - Format: `task pretty`
 - Build: `task build`
 - Test: `task test` (generates the mocks first; repository and engine tests need Docker for Postgres; the CLI tests need the CLI test connector, see "Setup")
@@ -64,6 +64,20 @@ Use `task` (see `core/Taskfile.yml`) from `core/`. Do not run the tools by hand.
 - Generate mocks: `task generate:test-mocks`
 - New migration: `task generate:migration NAME=<name>`
 - Vulnerability check: `task vulncheck`
+
+Layers (`internal/`): `depguard` in `core/.golangci.yaml` checks which layer can import which. A change to these rules is a design decision; ask first.
+
+| Layer | Can import |
+| --- | --- |
+| `common` | no other layer |
+| `domain` | `common` |
+| `contract` | `domain` |
+| `application`, `api`, `repository`, `remote` | `common`, `contract`, `domain` |
+| `cli` | `common`, `contract`, `domain`, `remote/connector_runtime/wasm` |
+
+- `cmd/core` wires the layers, so it can import all of them.
+- Only tests can import `testutil`.
+- Any import in a new layer under `internal/` fails `task lint` (`unknown_layer` in `depguard`).
 
 Rules:
 
