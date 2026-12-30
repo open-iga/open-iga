@@ -3,13 +3,13 @@ package cli
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/open-iga/core/internal/contract"
 	"github.com/open-iga/core/internal/domain"
+	"github.com/open-iga/core/internal/remote/connector_runtime/wasm"
 	"github.com/spf13/cobra"
 )
 
@@ -131,13 +131,18 @@ func prepareConnectorSource(flags connectorSourceFlags, useURL bool) (preparedCo
 		return preparedConnectorSource{useURL: true, url: flags.url, sha: sha, absPath: "", wasmData: nil}, nil
 	}
 
-	absPath, err := filepath.Abs(flags.wasmPath)
+	// filepath.Abs drops "link/.." without following the link, so resolve symlinks first
+	realPath, err := filepath.EvalSymlinks(flags.wasmPath)
+	if err != nil {
+		return preparedConnectorSource{}, fmt.Errorf("read the --wasm file: %w", err)
+	}
+
+	absPath, err := filepath.Abs(realPath)
 	if err != nil {
 		return preparedConnectorSource{}, fmt.Errorf("resolve the --wasm path: %w", err)
 	}
 
-	//nolint:gosec // absPath is the --wasm flag of the CLI user, never input from the HTTP API
-	wasmData, err := os.ReadFile(absPath)
+	wasmData, err := wasm.ReadLocalConnector(absPath)
 	if err != nil {
 		return preparedConnectorSource{}, fmt.Errorf("read the --wasm file: %w", err)
 	}

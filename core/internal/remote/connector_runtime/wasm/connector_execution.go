@@ -168,29 +168,39 @@ func (c *ConnectorRuntime) loadConnectorWasm(ctx context.Context, connectorURL s
 	return c.FetchVerifiedConnector(ctx, connectorURL, hash)
 }
 
-func (c *ConnectorRuntime) readVerifiedLocalConnector(path string, expectedHash string) ([]byte, error) {
-	if expectedHash == "" {
-		return nil, fmt.Errorf("hash required for the connector path %s", path)
-	}
-
-	//nolint:gosec // path is an absolute path saved from a local connector add, never caller input from the HTTP API
+// ReadLocalConnector reads at most the max connector size, so a large file cannot use up the memory.
+func ReadLocalConnector(path string) ([]byte, error) {
+	//nolint:gosec // path is the --wasm flag of the CLI user or the path saved from it, never input from the HTTP API
 	file, err := os.Open(path)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, fmt.Errorf("local connector %s was not found: the file was moved or deleted", path)
-		}
-
-		return nil, fmt.Errorf("read local connector %s: %w", path, err)
+		return nil, fmt.Errorf("open connector: %w", err)
 	}
 	defer func() { _ = file.Close() }()
 
 	wasmData, err := io.ReadAll(io.LimitReader(file, maxConnectorSize+1))
 	if err != nil {
-		return nil, fmt.Errorf("read local connector %s: %w", path, err)
+		return nil, fmt.Errorf("read connector: %w", err)
 	}
 
 	if len(wasmData) > maxConnectorSize {
-		return nil, fmt.Errorf("local connector %s exceeds max size of %d bytes", path, maxConnectorSize)
+		return nil, fmt.Errorf("connector exceeds max size of %d bytes", maxConnectorSize)
+	}
+
+	return wasmData, nil
+}
+
+func (c *ConnectorRuntime) readVerifiedLocalConnector(path string, expectedHash string) ([]byte, error) {
+	if expectedHash == "" {
+		return nil, fmt.Errorf("hash required for the connector path %s", path)
+	}
+
+	wasmData, err := ReadLocalConnector(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("local connector %s was not found: the file was moved or deleted", path)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("read local connector %s: %w", path, err)
 	}
 
 	if sha256Hex(wasmData) != expectedHash {

@@ -153,11 +153,33 @@ func TestConnectorAddCommand(t *testing.T) {
 		assert.Empty(t, stderr)
 	})
 
+	t.Run("reads and saves the file that the user gave when the path goes through a symlink", func(t *testing.T) {
+		tempDir, err := filepath.EvalSymlinks(t.TempDir())
+		require.NoError(t, err)
+
+		workDir := filepath.Join(tempDir, "work")
+		otherDir := filepath.Join(tempDir, "other")
+		require.NoError(t, os.MkdirAll(workDir, 0o750))
+		require.NoError(t, os.MkdirAll(filepath.Join(otherDir, "dist"), 0o750))
+		require.NoError(t, os.Symlink(filepath.Join(otherDir, "dist"), filepath.Join(workDir, "link")))
+		require.NoError(t, os.WriteFile(filepath.Join(workDir, "aws.wasm"), []byte("wrong"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(otherDir, "aws.wasm"), []byte("right"), 0o600))
+
+		source, err := prepareConnectorSource(connectorSourceFlags{wasmPath: workDir + "/link/../aws.wasm"}, false)
+
+		require.NoError(t, err)
+		assert.Equal(t, filepath.Join(otherDir, "aws.wasm"), source.absPath)
+		assert.Equal(t, "right", string(source.wasmData))
+	})
+
 	t.Run("returns the local validation error and does not call Onboard", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		t.Cleanup(ctrl.Finish)
 
-		wasmPath := filepath.Join(t.TempDir(), "bad.wasm")
+		tempDir, err := filepath.EvalSymlinks(t.TempDir())
+		require.NoError(t, err)
+
+		wasmPath := filepath.Join(tempDir, "bad.wasm")
 		wasmData := []byte("bad-wasm")
 		require.NoError(t, os.WriteFile(wasmPath, wasmData, 0o600))
 
@@ -188,6 +210,9 @@ func TestConnectorAddCommand(t *testing.T) {
 
 	t.Run("fails before opening the database when a flag is missing or malformed", func(t *testing.T) {
 		missingFile := filepath.Join(t.TempDir(), "missing.wasm")
+		oversizedFile := filepath.Join(t.TempDir(), "oversized.wasm")
+		require.NoError(t, os.WriteFile(oversizedFile, nil, 0o600))
+		require.NoError(t, os.Truncate(oversizedFile, 33*1024*1024))
 		for _, testCase := range []struct {
 			expectedError string
 			args          []string
@@ -199,6 +224,7 @@ func TestConnectorAddCommand(t *testing.T) {
 			{expectedError: "missing [url]", args: []string{"connector", "add", "--sha", validSha, "--tenant", "123"}},
 			{expectedError: "missing [url]", args: []string{"connector", "add", "--wasm", missingFile, "--sha", validSha, "--tenant", "123"}},
 			{expectedError: "read the --wasm file", args: []string{"connector", "add", "--wasm", missingFile, "--tenant", "123"}},
+			{expectedError: "connector exceeds max size", args: []string{"connector", "add", "--wasm", oversizedFile, "--tenant", "123"}},
 			{expectedError: "--sha must be a 64-character hex sha256", args: []string{"connector", "add", "--url", validURL, "--sha", "not-a-sha", "--tenant", "123"}},
 			{expectedError: "invalid --tenant", args: []string{"connector", "add", "--url", validURL, "--sha", validSha, "--tenant", "=name"}},
 			{expectedError: "invalid --tenant", args: []string{"connector", "add", "--url", validURL, "--sha", validSha, "--tenant", "123", "--tenant", "123"}},
