@@ -74,6 +74,8 @@ open-iga connector inspect --url "<wasm-url>" --sha "<sha256>"
 
 Check `type` in the JSON output: you must have exactly one `source` and at least one `sink`.
 
+Each sink must have an operation with `kind` `account-action` and `action` `list`. Without it, `drift run` skips the sink without an error, so stop and tell the user that this system cannot be checked.
+
 The output also has the egress of the connector: `allowedDomains` (the hosts that it can reach) and the `endpoints` of each operation (`method`, `url`, `description`). open-iga blocks all other requests.
 
 - If the user asks for the egress, show both. Identity drift runs only the `list` operations of the `identity` and `account-action` kinds, so mark their endpoints.
