@@ -4,6 +4,8 @@
 
 **OpenIGA is an open-source, LLM-native, self-hosted platform for Identity Governance and Administration (IGA), in a single binary.** You can run it yourself, or let an LLM agent run it for you.
 
+Website: [openiga.dev](https://openiga.dev/)
+
 > [!NOTE]
 > **Status: beta, read-only.** Today, OpenIGA finds identity drift. It compares the people in your HR system with the accounts in your apps, and reports accounts of people who left the company (orphaned accounts) and accounts that belong to nobody. It does not change any account. See [what read-only means](#what-read-only-means).
 
