@@ -1,7 +1,7 @@
 ---
 id: workflow-discovery
 title: Discovery workflow
-summary: The built-in discovery workflow reads the entitlements of every managed system and tenant into the entitlement catalog. It does not run in the alpha: it has no schedule, and the API does not show or start it.
+summary: The built-in discovery workflow reads the entitlements of every managed system and tenant into the entitlement catalog. It does not run yet: it has no schedule, and the API does not show or start it.
 ---
 
 ## Purpose
@@ -17,7 +17,7 @@ Discovery fills the entitlement catalog. The catalog is the list of entitlements
 
 ## How it works
 
-1. Nothing starts a discovery run in the alpha. The steps below are what a run does.
+1. Nothing starts a discovery run yet. The steps below are what a run does.
 2. open-iga lists the targets: each entitlement resource that declares `discover`, of each managed system, once per tenant.
 3. open-iga makes one step per target. All steps start at the same time.
 4. Each step calls the `discover` operation of the connector. open-iga saves each page into the catalog and calls `discover` again with the cursor, until the connector returns no cursor.
