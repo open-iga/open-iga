@@ -6,9 +6,11 @@ export type LinkItem = {
 export type StepStatus = 'done' | 'active' | 'pending';
 
 export type SiteContent = {
+    name: string;
     title: string;
     description: string;
     url: string;
+    imageAlt: string;
     homeLabel: string;
     logoAlt: string;
     navLabel: string;

@@ -12,6 +12,8 @@ All visible text lives in `content/` as Markdown files with YAML frontmatter:
 
 The build also writes `dist/llms.txt`: the text of the whole page as Markdown for LLMs, made from the same files.
 
+For search engines, the build writes `dist/robots.txt`, `dist/sitemap.xml` and structured data from `site.md`. The preview image for shared links is `public/og-image.png` (1200×630). It is a static file, so replace it if the headline changes.
+
 A missing or invalid required key fails the build with the file name and key path.
 
 ## Commands

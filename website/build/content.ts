@@ -207,9 +207,11 @@ function parseSite(contentDir: string, file: string): SiteContent {
     const footer = readObject(file, frontmatter, 'footer');
 
     return {
+        name: readString(file, frontmatter, 'name'),
         title: readString(file, frontmatter, 'title'),
         description: readString(file, frontmatter, 'description'),
         url: readString(file, frontmatter, 'url'),
+        imageAlt: readString(file, frontmatter, 'imageAlt'),
         homeLabel: readString(file, frontmatter, 'homeLabel'),
         logoAlt: readString(file, frontmatter, 'logoAlt'),
         navLabel: readString(file, frontmatter, 'navLabel'),
