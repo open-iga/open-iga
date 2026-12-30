@@ -19,12 +19,7 @@ export function EgressScene({ scene }: EgressSceneProps) {
                 </span>
             </Slab>
 
-            <Box
-                style={{ '--x': '-330px', '--w': '300px', '--d': '50px', '--h': '190px' }}
-                sideClassName="egress-wall-side"
-                side={<span className="mid">{scene.wallLabel}</span>}
-            />
-
+            {/* Right to left, so a closer box is drawn over the box behind it. */}
             <Box
                 style={{ '--x': '330px', '--w': '300px', '--d': '50px', '--h': '190px', '--t': '0.1s' }}
                 sideClassName="egress-wall-side"
@@ -36,6 +31,12 @@ export function EgressScene({ scene }: EgressSceneProps) {
                 style={{ '--z': '118px', '--w': '360px', '--d': '50px', '--h': '72px', '--t': '0.2s' }}
                 sideClassName="egress-gate-side"
                 side={<span>{scene.gateLabel}</span>}
+            />
+
+            <Box
+                style={{ '--x': '-330px', '--w': '300px', '--d': '50px', '--h': '190px' }}
+                sideClassName="egress-wall-side"
+                side={<span className="mid">{scene.wallLabel}</span>}
             />
 
             {scene.blocked.map((request, index) => {

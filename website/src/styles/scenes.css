@@ -13,6 +13,10 @@
     visibility: hidden;
 }
 
+.glide {
+    display: contents;
+}
+
 .it {
     transform: translate(-50%, -50%) translate3d(var(--x, 0px), var(--y, 0px), var(--z, 0px));
     transition:
@@ -71,34 +75,102 @@
         linear-gradient(90deg, var(--color-grid) 1px, transparent 1px) 0 0 / 60px 60px;
 }
 
-/* Phones draw the grid once at a third of its size. The graphics chip then scales and moves it. */
-@media (max-width: 1023px) {
-    .ground {
-        left: -1300px;
-        top: -1300px;
-        width: 2600px;
-        height: 2600px;
-        overflow: visible;
-        -webkit-mask-image: none;
-        mask-image: none;
+/* Paused while hidden, so only the scene on screen uses the phone. */
+.g:not([data-shown='true']) :is(.pass, .stopd, .pulse) {
+    animation-play-state: paused;
+}
+
+/*
+ * On touch screens the scene glides from stop to stop. Each scene is one flat drawing that moves as one piece.
+ * Safari on iOS flickers when many 3D layers move. In this view, 1px of height is a shift of (0.541px, -1.16px).
+ */
+@media (max-width: 1023px), (pointer: coarse) {
+    .g,
+    .g .it,
+    .box {
+        transform-style: flat;
+    }
+
+    .glide {
+        display: block;
+        position: absolute;
+        inset: 0;
+        transition: translate 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        will-change: translate;
+    }
+
+    .link {
+        transition: opacity 0.4s;
+    }
+
+    .copy {
+        transition: opacity 0.4s;
+    }
+
+    .it {
+        --lift-x: calc(var(--x, 0px) + var(--z, 0px) * 0.541);
+        --lift-y: calc(var(--y, 0px) - var(--z, 0px) * 1.16);
+        transform: translate(-50%, -50%) translate(var(--lift-x), var(--lift-y));
+    }
+
+    .g .it.face {
+        transform: translate(var(--lift-x), var(--lift-y)) rotate(25deg) scaleY(1.624) translate(-50%, -100%);
+    }
+
+    .it,
+    .it > *,
+    .box > * {
+        transition: none;
+    }
+
+    .g .box > .t {
+        transform: translate(calc(var(--h) * 0.541), calc(var(--h) * -1.16));
+    }
+
+    .g .box > .s {
+        transform-origin: left bottom;
+        transform: matrix(1, 0, -0.541, 1.16, 0, 0);
+    }
+
+    .g .box > .w {
+        transform-origin: left top;
+        transform: matrix(0.541, -1.16, 0, 1, 0, 0);
+    }
+
+    .g .box > .e {
+        transform-origin: right top;
+        transform: matrix(-0.541, 1.16, 0, 1, 0, 0);
+    }
+
+    /* Safari on iOS drew the moving request over the wall. With their own layers, the walls stay in front. */
+    .pass ~ .it {
+        will-change: transform;
+    }
+
+    .g .slab {
+        box-shadow:
+            inset 0 0 0 2px var(--slab-line, var(--color-primary)),
+            -10px 21px 0 -1px var(--color-slab-depth),
+            -10px 21px 0 0 var(--color-slab-depth-border);
+    }
+
+    .g .slab::before,
+    .g .slab::after {
+        content: none;
+    }
+
+    .g .slab--primary {
+        --slab-line: var(--color-primary-light);
+    }
+
+    .g .slab--error {
+        --slab-line: var(--color-error-light);
     }
 
     .ground > i {
-        inset: auto;
-        left: -60px;
-        top: -60px;
-        width: 907px;
-        height: 907px;
-        scale: 3;
-        transform-origin: 0 0;
-        will-change: translate, scale;
         background:
-            linear-gradient(var(--color-grid-small) 1px, transparent 1px) 0 0 / 20px 20px,
-            linear-gradient(90deg, var(--color-grid-small) 1px, transparent 1px) 0 0 / 20px 20px;
-    }
-
-    .slab::before {
-        content: none;
+            linear-gradient(var(--color-grid-small) 3px, transparent 3px) 0 0 / 60px 60px,
+            linear-gradient(90deg, var(--color-grid-small) 3px, transparent 3px) 0 0 / 60px 60px;
     }
 }
 
@@ -657,6 +729,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .glide,
+    .link,
+    .copy,
     .it,
     .it > *,
     .box > * {

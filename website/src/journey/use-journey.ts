@@ -1,13 +1,17 @@
 import { useEffect, type RefObject } from 'react';
+import { GLIDE_DURATION, flashSpark } from './glide.ts';
 import {
+    GLIDE_QUERY,
     JOURNEY_STEP,
     REDUCED_MOTION_QUERY,
     NARROW_LAYOUT_QUERY,
     clamp,
     computeCamera,
     computeCopyOpacity,
+    computeGlideOffset,
     computeScaleFactor,
     computeTargetPosition,
+    formatFlatTransform,
     formatLayerTransform,
     stepPosition,
     type CameraState,
@@ -49,6 +53,7 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
         }
 
         const groups = Array.from(stage.querySelectorAll<HTMLElement>('.stopg'));
+        const glides = Array.from(stage.querySelectorAll<HTMLElement>('.glide'));
         const stops = Array.from(root.querySelectorAll<HTMLElement>('.stop'));
         const linkGroups = Array.from(stage.querySelectorAll<HTMLElement>('.link'));
         const base = linkGroups[0];
@@ -79,9 +84,15 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
         const calmQuery = window.matchMedia(REDUCED_MOTION_QUERY);
         const narrowQuery = window.matchMedia(NARROW_LAYOUT_QUERY);
 
+        const glideQuery = window.matchMedia(GLIDE_QUERY);
+
         let measures: StopMeasure[] = [];
         let position = -1;
         let markedStop = -1;
+        let needsPlacement = true;
+        let firstShown = 0;
+        let lastShown = 0;
+        let settleTimer = 0;
         let rafId = 0;
         let lastTime = 0;
         let isWide = true;
@@ -91,39 +102,8 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
         let scrollOffset = 0;
         let maxWideWidth = 1440;
 
-        const draw = (now: number): void => {
-            rafId = 0;
-            const target = computeTargetPosition(window.scrollY, scrollOffset, viewHeight, measures);
-            const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
-            lastTime = now;
-            position = stepPosition(position, target, dt, calmQuery.matches);
-
-            const camera = computeCamera(position, stageWidth, stageHeight, isWide, maxWideWidth);
+        const placeCopies = (): void => {
             const nearest = Math.round(position);
-
-            base.style.visibility = 'visible';
-            placeLayer(base, camera, 0);
-            grid.style.translate = `0 ${-(camera.y % 60)}px`;
-
-            wires.forEach(({ group, leg, spark }, index) => {
-                const progress = clamp(position - index);
-                group.style.visibility = position > index - 0.95 && position < index + 1.95 ? 'visible' : 'hidden';
-                placeLayer(group, camera, index * JOURNEY_STEP - camera.y);
-                leg.style.transform = `scaleY(${progress})`;
-                spark.style.opacity = progress > 0 && progress < 1 ? '1' : '0';
-                spark.style.transform = `translateY(${progress * JOURNEY_STEP}px)`;
-            });
-
-            groups.forEach((group, index) => {
-                const isOn = String(position > index - 0.3);
-                group.style.visibility = Math.abs(position - index) < 0.97 ? 'visible' : 'hidden';
-
-                if (group.dataset.on !== isOn) {
-                    group.dataset.on = isOn;
-                }
-
-                placeLayer(group, camera, index * JOURNEY_STEP - camera.y);
-            });
 
             copies.forEach((copy, index) => {
                 copy.style.opacity = String(computeCopyOpacity(position, index, isWide));
@@ -133,6 +113,131 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
                 markedStop = nearest;
                 markCurrentLink(navLinks, nearest);
             }
+        };
+
+        const placeScene = (): void => {
+            const camera = computeCamera(position, stageWidth, stageHeight, isWide, maxWideWidth);
+
+            base.style.visibility = 'visible';
+            placeLayer(base, camera, 0);
+
+            wires.forEach(({ group, leg, spark }, index) => {
+                const progress = clamp(position - index);
+                group.style.visibility = position > index - 0.95 && position < index + 1.95 ? 'visible' : 'hidden';
+                group.style.opacity = '';
+                placeLayer(group, camera, index * JOURNEY_STEP - camera.y);
+                leg.style.transform = `scaleY(${progress})`;
+                spark.style.opacity = progress > 0 && progress < 1 ? '1' : '0';
+                spark.style.transform = `translateY(${progress * JOURNEY_STEP}px)`;
+            });
+
+            groups.forEach((group, index) => {
+                const isOn = String(position > index - 0.3);
+                const isShown = String(Math.abs(position - index) < 0.97);
+
+                if (group.dataset.shown !== isShown) {
+                    group.dataset.shown = isShown;
+                }
+
+                group.style.visibility = isShown === 'true' ? 'visible' : 'hidden';
+
+                if (group.dataset.on !== isOn) {
+                    group.dataset.on = isOn;
+                }
+
+                placeLayer(group, camera, index * JOURNEY_STEP - camera.y);
+            });
+
+            placeCopies();
+        };
+
+        // The neighbors stay visible, so the phone has them ready before a glide starts.
+        const showGlideRange = (first: number, last: number): void => {
+            firstShown = first;
+            lastShown = last;
+
+            groups.forEach((group, index) => {
+                group.style.visibility = index >= first - 1 && index <= last + 1 ? 'visible' : 'hidden';
+            });
+        };
+
+        // The line stays in place on the screen. One wire is the part behind the stop, one is the part ahead.
+        const placeGlideWires = (): void => {
+            const [behind, ahead] = wires;
+            const transform = formatFlatTransform(computeCamera(1, stageWidth, stageHeight, isWide, maxWideWidth));
+            base.style.visibility = 'visible';
+            base.style.transform = transform;
+            grid.style.translate = '';
+
+            wires.forEach((wire) => {
+                wire.group.style.visibility = wire === behind || wire === ahead ? 'visible' : 'hidden';
+                wire.group.style.transform = transform;
+                wire.leg.style.transform = `scaleY(${wire === behind ? 1 : 0})`;
+                wire.spark.style.opacity = '0';
+                wire.spark.style.transform = '';
+            });
+
+            if (behind && ahead) {
+                behind.group.style.transform = `${transform} translateY(${-JOURNEY_STEP}px)`;
+                behind.group.style.opacity = position > 0 ? '1' : '0';
+                ahead.group.style.opacity = position < groups.length - 1 ? '1' : '0';
+            }
+        };
+
+        const placeGlideScene = (): void => {
+            groups.forEach((group, index) => {
+                const camera = computeCamera(index, stageWidth, stageHeight, isWide, maxWideWidth);
+                group.style.transform = formatFlatTransform(camera);
+                group.dataset.shown = String(index === position);
+                group.dataset.on = 'true';
+            });
+            glides.forEach((glide, index) => {
+                glide.style.translate = computeGlideOffset(index - position, stageHeight);
+            });
+            placeGlideWires();
+            placeCopies();
+        };
+
+        const glideToStop = (stop: number): void => {
+            if (stop === position && !needsPlacement) {
+                return;
+            }
+
+            const previous = position;
+            position = stop;
+            needsPlacement = false;
+
+            if (previous < 0 || calmQuery.matches) {
+                showGlideRange(stop, stop);
+            } else if (previous !== stop) {
+                showGlideRange(Math.min(firstShown, stop), Math.max(lastShown, stop));
+                window.clearTimeout(settleTimer);
+                settleTimer = window.setTimeout(() => showGlideRange(stop, stop), GLIDE_DURATION + 100);
+
+                if (wires[1]) {
+                    flashSpark(wires[1].spark);
+                }
+            }
+
+            placeGlideScene();
+        };
+
+        const draw = (now: number): void => {
+            rafId = 0;
+            const target = computeTargetPosition(window.scrollY, scrollOffset, viewHeight, measures);
+
+            if (glideQuery.matches) {
+                // A small finger movement at the middle must not send the scene back and forth.
+                glideToStop(Math.round(Math.abs(target - position) < 0.6 ? position : target));
+
+                return;
+            }
+
+            const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
+            lastTime = now;
+            position = stepPosition(position, target, dt, calmQuery.matches);
+            placeScene();
+            grid.style.translate = `0 ${-((position * JOURNEY_STEP) % 60)}px`;
 
             if (position !== target && !calmQuery.matches) {
                 rafId = window.requestAnimationFrame(draw);
@@ -149,6 +254,7 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
 
         const measureLayout = (immediate = false): void => {
             isWide = !narrowQuery.matches;
+            needsPlacement = true;
 
             const scaleFactor = computeScaleFactor(window.innerWidth, window.innerHeight, isWide);
             root.style.setProperty('--k', String(scaleFactor));
@@ -185,6 +291,7 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
 
         return () => {
             window.cancelAnimationFrame(rafId);
+            window.clearTimeout(settleTimer);
             observer.disconnect();
             window.removeEventListener('resize', handleResize);
             window.removeEventListener('scroll', kick);

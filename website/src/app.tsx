@@ -70,13 +70,27 @@ export function App({ content }: AppProps) {
                         </div>
                     ))}
 
-                    <HeroScene scene={hero.scene} />
-                    <CoreScene scene={core.scene} />
-                    <WasmScene scene={wasm.scene} />
-                    <EgressScene scene={egress.scene} />
-                    <WorkflowScene scene={workflow.scene} />
-                    <DriftScene scene={drift.scene} />
-                    <NextScene scene={next.scene} />
+                    <div className="glide">
+                        <HeroScene scene={hero.scene} />
+                    </div>
+                    <div className="glide">
+                        <CoreScene scene={core.scene} />
+                    </div>
+                    <div className="glide">
+                        <WasmScene scene={wasm.scene} />
+                    </div>
+                    <div className="glide">
+                        <EgressScene scene={egress.scene} />
+                    </div>
+                    <div className="glide">
+                        <WorkflowScene scene={workflow.scene} />
+                    </div>
+                    <div className="glide">
+                        <DriftScene scene={drift.scene} />
+                    </div>
+                    <div className="glide">
+                        <NextScene scene={next.scene} />
+                    </div>
                 </div>
 
                 <div className="stops">
