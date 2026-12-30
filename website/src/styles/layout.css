@@ -23,12 +23,20 @@ button {
 }
 
 .page {
+    --vh: 100vh;
     background: var(--color-bg);
     color: var(--color-text);
     font-family: var(--font-sans);
     font-size: 18px;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
+}
+
+/* The small viewport height does not change when a phone hides its address bar. */
+@supports (height: 100svh) {
+    .page {
+        --vh: 100svh;
+    }
 }
 
 .head,
