@@ -5,6 +5,7 @@ Open-source identity governance and administration (IGA). A serious, long-lived 
 - `core/`: Go service. Connectors run as WASM modules; workflows run on DBOS Transact Go.
 - `console/`: TypeScript web app. The UI must always follow the designer's design. If the design is not clear, tell me and do not decide on your own.
 - `openapi-spec/`: the API contract. Go and console types are generated from it.
+- `website/`: static marketing site built with Vite, React, and Markdown content.
 
 ## Setup
 

@@ -7,20 +7,23 @@ includes:
     console:
         taskfile: ./console/Taskfile.yml
         dir: ./console
+    website:
+        taskfile: ./website/Taskfile.yml
+        dir: ./website
 
 tasks:
     dev:
         deps: [task: core:dev, task: console:dev]
     setup:
-        deps: [task: core:setup, task: console:setup]
+        deps: [task: core:setup, task: console:setup, task: website:setup]
     test:
-        deps: [task: core:test, task: console:test]
+        deps: [task: core:test, task: console:test, task: website:test]
     typecheck:
-        deps: [task: console:typecheck]
+        deps: [task: console:typecheck, task: website:typecheck]
     lint:
-        deps: [task: core:lint, task: console:lint]
+        deps: [task: core:lint, task: console:lint, task: website:lint]
     pretty:
-        deps: [task: core:pretty, task: console:pretty]
+        deps: [task: core:pretty, task: console:pretty, task: website:pretty]
     build:
         cmds:
             - task: console:build
