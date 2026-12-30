@@ -47,6 +47,11 @@
     background: transparent;
 }
 
+/* The camera never sees the right side of a solid box. */
+.box:not(.box--cage) > .e {
+    display: none;
+}
+
 .ground {
     position: absolute;
     left: -2100px;
@@ -64,6 +69,37 @@
     background:
         linear-gradient(var(--color-grid) 1px, transparent 1px) 0 0 / 60px 60px,
         linear-gradient(90deg, var(--color-grid) 1px, transparent 1px) 0 0 / 60px 60px;
+}
+
+/* Phones draw the grid once at a third of its size. The graphics chip then scales and moves it. */
+@media (max-width: 1023px) {
+    .ground {
+        left: -1300px;
+        top: -1300px;
+        width: 2600px;
+        height: 2600px;
+        overflow: visible;
+        -webkit-mask-image: none;
+        mask-image: none;
+    }
+
+    .ground > i {
+        inset: auto;
+        left: -60px;
+        top: -60px;
+        width: 907px;
+        height: 907px;
+        scale: 3;
+        transform-origin: 0 0;
+        will-change: translate, scale;
+        background:
+            linear-gradient(var(--color-grid-small) 1px, transparent 1px) 0 0 / 20px 20px,
+            linear-gradient(90deg, var(--color-grid-small) 1px, transparent 1px) 0 0 / 20px 20px;
+    }
+
+    .slab::before {
+        content: none;
+    }
 }
 
 .link > i {

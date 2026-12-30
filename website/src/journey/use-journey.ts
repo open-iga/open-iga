@@ -21,9 +21,17 @@ type WireElements = {
 };
 
 function placeLayer(element: HTMLElement, camera: CameraState, offsetY: number): void {
-    element.style.setProperty('--rx', `${camera.tilt}deg`);
-    element.style.setProperty('--rz', `${camera.turn}deg`);
     element.style.transform = formatLayerTransform(camera, offsetY);
+}
+
+function markCurrentLink(links: HTMLAnchorElement[], stopIndex: number): void {
+    links.forEach((link, index) => {
+        if (index + 1 === stopIndex) {
+            link.setAttribute('aria-current', 'true');
+        } else {
+            link.removeAttribute('aria-current');
+        }
+    });
 }
 
 export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
@@ -65,11 +73,15 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
             .map((stop) => stop.querySelector<HTMLElement>('.copy'))
             .filter((copy): copy is HTMLElement => copy !== null);
         const navLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.head .nav a'));
+        const { tilt, turn } = computeCamera(0, 0, 0, true, 0);
+        stage.style.setProperty('--rx', `${tilt}deg`);
+        stage.style.setProperty('--rz', `${turn}deg`);
         const calmQuery = window.matchMedia(REDUCED_MOTION_QUERY);
         const narrowQuery = window.matchMedia(NARROW_LAYOUT_QUERY);
 
         let measures: StopMeasure[] = [];
         let position = -1;
+        let markedStop = -1;
         let rafId = 0;
         let lastTime = 0;
         let isWide = true;
@@ -91,7 +103,7 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
 
             base.style.visibility = 'visible';
             placeLayer(base, camera, 0);
-            grid.style.transform = `translateY(${-(camera.y % 60)}px)`;
+            grid.style.translate = `0 ${-(camera.y % 60)}px`;
 
             wires.forEach(({ group, leg, spark }, index) => {
                 const progress = clamp(position - index);
@@ -103,8 +115,13 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
             });
 
             groups.forEach((group, index) => {
+                const isOn = String(position > index - 0.3);
                 group.style.visibility = Math.abs(position - index) < 0.97 ? 'visible' : 'hidden';
-                group.dataset.on = String(position > index - 0.3);
+
+                if (group.dataset.on !== isOn) {
+                    group.dataset.on = isOn;
+                }
+
                 placeLayer(group, camera, index * JOURNEY_STEP - camera.y);
             });
 
@@ -112,13 +129,10 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
                 copy.style.opacity = String(computeCopyOpacity(position, index, isWide));
             });
 
-            navLinks.forEach((link, index) => {
-                if (index + 1 === nearest) {
-                    link.setAttribute('aria-current', 'true');
-                } else {
-                    link.removeAttribute('aria-current');
-                }
-            });
+            if (nearest !== markedStop) {
+                markedStop = nearest;
+                markCurrentLink(navLinks, nearest);
+            }
 
             if (position !== target && !calmQuery.matches) {
                 rafId = window.requestAnimationFrame(draw);
@@ -135,7 +149,6 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
 
         const measureLayout = (immediate = false): void => {
             isWide = !narrowQuery.matches;
-            root.style.setProperty('--vh', `${window.innerHeight}px`);
 
             const scaleFactor = computeScaleFactor(window.innerWidth, window.innerHeight, isWide);
             root.style.setProperty('--k', String(scaleFactor));
@@ -145,7 +158,7 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
             stageWidth = stage.offsetWidth;
             stageHeight = stage.offsetHeight;
             scrollOffset = isWide ? 0 : 76 + stageHeight;
-            viewHeight = window.innerHeight - scrollOffset;
+            viewHeight = document.documentElement.clientHeight - scrollOffset;
             measures = stops.map((stop) => ({
                 top: stop.getBoundingClientRect().top + window.scrollY,
                 height: stop.offsetHeight,
