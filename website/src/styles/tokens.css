@@ -1,0 +1,39 @@
+:root {
+    --color-primary: #0d9488;
+    --color-primary-light: #2dd4bf;
+    --color-primary-dim: #123532;
+    --color-primary-border: #0b5d56;
+    --color-primary-side: #0a6f66;
+    --color-primary-edge: #07514b;
+    --color-error: #dc2626;
+    --color-error-light: #f87171;
+    --color-warning: #f59e0b;
+    --color-warning-top: #b45309;
+    --color-warning-side: #92400e;
+    --color-warning-edge: #78350f;
+
+    --color-bg: #0a0a0a;
+    --color-surface: #171717;
+    --color-slab: #0f1313;
+    --color-slab-depth: #070909;
+    --color-slab-depth-border: #1d2323;
+    --color-box-dark-top: #0c0f0f;
+    --color-box-dark-side: #0a0d0d;
+    --color-box-dark-edge: #070909;
+    --color-box-mid-top: #151a1a;
+    --color-box-mid-side: #0d1111;
+    --color-box-mid-edge: #080b0b;
+    --color-grid: #222525;
+
+    --color-border: #3f3f46;
+    --color-border-dashed: #71717a;
+
+    --color-text: #fafafa;
+    --color-text-strong: #ffffff;
+    --color-text-body: #d4d4d8;
+    --color-text-muted: #bababa;
+    --color-text-subtle: #a1a1aa;
+
+    --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', 'Geist Mono', monospace;
+}

@@ -1,0 +1,32 @@
+{
+  "name": "website",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build && bun run build/prerender.ts",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --force",
+    "lint": "bun lint --no-script src build",
+    "pretty": "bun fmt src build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "catalog:ui",
+    "react": "catalog:ui",
+    "react-dom": "catalog:ui"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist-mono": "catalog:ui",
+    "@types/bun": "catalog:common",
+    "@types/react": "catalog:ui",
+    "@types/react-dom": "catalog:ui",
+    "@vitejs/plugin-react": "catalog:ui",
+    "marked": "catalog:ui",
+    "typescript": "catalog:common",
+    "vite": "catalog:ui",
+    "vitest": "catalog:ui-testing",
+    "yaml": "catalog:ui"
+  }
+}
