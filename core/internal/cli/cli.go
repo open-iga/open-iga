@@ -25,7 +25,7 @@ const (
 
 Data goes to stdout. Errors go to stderr. Exit codes: 0 success, 1 error.
 All commands accept --json, also with --help. Then an error is one JSON line on stderr: {"error": "..."}.
-LLMs: run "open-iga docs" for the index of the embedded documentation.`
+LLMs: run "open-iga skills" for step-by-step guides, and "open-iga docs" for the index of the embedded documentation.`
 	versionTemplate = `{{if eq (.Flag "json").Value.String "true"}}{{toVersionJSON .Version}}{{else}}{{.Name}} version {{.Version}}
 {{end}}`
 )
@@ -66,7 +66,7 @@ func buildRootCommand(version string, serve func() error, openLeanApp OpenLeanAp
 	cobra.AddTemplateFunc("toVersionJSON", toVersionJSON)
 	rootCommand.SetVersionTemplate(versionTemplate)
 	setHelpWithJSON(rootCommand)
-	rootCommand.AddCommand(buildServeCommand(serve), buildEnvCommand(), buildConnectorCommand(openLeanApp), buildDriftCommand(openLeanApp), buildDocsCommand(), buildVersionCommand(version))
+	rootCommand.AddCommand(buildServeCommand(serve), buildEnvCommand(), buildConnectorCommand(openLeanApp), buildDriftCommand(openLeanApp), buildDocsCommand(), buildSkillsCommand(), buildVersionCommand(version))
 
 	return rootCommand
 }

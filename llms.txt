@@ -4,6 +4,8 @@
 
 Each feature doc has a `summary` in its front matter. Read the summary to decide if you must read the doc. The docs state the current behavior of the code.
 
+For step-by-step guides that an LLM follows, for example to find identity drift, run `open-iga skills`.
+
 ## Docs
 
 - [Setup and configuration](docs/setup.md): run `open-iga serve`, the required environment variables, PostgreSQL, the Google OAuth2 client, SMTP and OpenTelemetry.

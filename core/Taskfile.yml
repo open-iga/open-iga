@@ -13,6 +13,7 @@ tasks:
     dev:
         deps:
             - task: generate:docs
+            - task: generate:skills
         cmds:
             - go run {{.AIR}}
     generate:migration:
@@ -41,6 +42,10 @@ tasks:
             - cp ../docs/*.md internal/cli/embedded_docs/docs/
             - cp ../HYPOTHESIS.md internal/cli/embedded_docs/HYPOTHESIS.md
             - cp -R ../openapi-spec internal/cli/embedded_docs/openapi-spec
+    generate:skills:
+        cmds:
+            - rm -rf internal/cli/embedded_skills
+            - cp -R ../skills internal/cli/embedded_skills
     generate:console:
         preconditions:
             - sh: test -f ../console/dist/index.html
@@ -52,11 +57,13 @@ tasks:
     lint:
         deps:
             - task: generate:docs
+            - task: generate:skills
         cmds:
             - go run {{.GOLANGCI_LINT}} run
     vulncheck:
         deps:
             - task: generate:docs
+            - task: generate:skills
         cmds:
             - go run {{.GOVULNCHECK}} ./...
     pretty:
@@ -66,6 +73,7 @@ tasks:
         cmds:
             - go get
             - task: generate:docs
+            - task: generate:skills
             - task: generate:test-mocks
             - task: generate:sqlc
             - task: generate:test-connector
@@ -78,12 +86,14 @@ tasks:
     test:
         deps:
             - task: generate:docs
+            - task: generate:skills
             - task: generate:test-mocks
         cmds:
             - go test ./...
     build:
         deps:
             - task: generate:docs
+            - task: generate:skills
             - task: generate:console
         cmds:
             - go build -tags embed_console -o bin/open-iga ./cmd/core
