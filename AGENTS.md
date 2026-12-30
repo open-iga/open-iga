@@ -51,7 +51,7 @@ The CLI test connector (`core/internal/cli/testdata/connector`) is a connector b
 
 Use `task` (see `core/Taskfile.yml`) from `core/`. Do not run the tools by hand.
 
-- Lint: `task lint` (cyclop <= 10, exhaustruct, wrapcheck, depguard)
+- Lint: `task lint` (cyclop <= 10, exhaustruct_v5, wrapcheck, depguard)
 - Format: `task pretty`
 - Build: `task build`
 - Test: `task test` (generates the mocks first; repository and engine tests need Docker for Postgres; the CLI tests need the CLI test connector, see "Setup")
