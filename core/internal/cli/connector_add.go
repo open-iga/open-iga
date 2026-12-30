@@ -131,14 +131,15 @@ func prepareConnectorSource(flags connectorSourceFlags, useURL bool) (preparedCo
 		return preparedConnectorSource{useURL: true, url: flags.url, sha: sha, absPath: "", wasmData: nil}, nil
 	}
 
-	wasmData, err := os.ReadFile(flags.wasmPath)
-	if err != nil {
-		return preparedConnectorSource{}, fmt.Errorf("read the --wasm file: %w", err)
-	}
-
 	absPath, err := filepath.Abs(flags.wasmPath)
 	if err != nil {
 		return preparedConnectorSource{}, fmt.Errorf("resolve the --wasm path: %w", err)
+	}
+
+	//nolint:gosec // absPath is the --wasm flag of the CLI user, never input from the HTTP API
+	wasmData, err := os.ReadFile(absPath)
+	if err != nil {
+		return preparedConnectorSource{}, fmt.Errorf("read the --wasm file: %w", err)
 	}
 
 	return preparedConnectorSource{useURL: false, url: "", sha: "", absPath: absPath, wasmData: wasmData}, nil
