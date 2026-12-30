@@ -1,12 +1,12 @@
 version: 3
 
 vars:
-    AIR: github.com/air-verse/air@v1.65.1
+    AIR: github.com/air-verse/air@v1.68.0
     GOLANGCI_LINT: github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
-    OAPI_CODEGEN: github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.7.0
-    SQLC: github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+    OAPI_CODEGEN: github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
+    SQLC: github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0
     MOCKGEN: go.uber.org/mock/mockgen@v0.6.0
-    GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.6.0
+    GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.11.0
     GOFUMPT: mvdan.cc/gofumpt@v0.12.0
 
 tasks:
@@ -21,7 +21,7 @@ tasks:
             - sh: test -n "{{.NAME}}"
               msg: 'NAME is required. Usage: task migration:generate NAME=<migration_name>'
         cmds:
-            - go run -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.19.1 create -ext sql -dir internal/repository/sql/migration -seq {{.NAME}}
+            - go run -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.20.1 create -ext sql -dir internal/repository/sql/migration -seq {{.NAME}}
     generate:sqlc:
         cmds:
             - go run {{.SQLC}} generate
