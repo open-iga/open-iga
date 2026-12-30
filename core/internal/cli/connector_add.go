@@ -3,6 +3,8 @@ package cli
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -12,8 +14,7 @@ import (
 )
 
 type connectorAddFlags struct {
-	url     string
-	sha     string
+	source  connectorSourceFlags
 	tenants []string
 	envFile string
 }
@@ -23,9 +24,19 @@ type connectorAddResult struct {
 	Name string `json:"name"`
 }
 
+type preparedConnectorSource struct {
+	useURL   bool
+	url      string
+	sha      string
+	absPath  string
+	wasmData []byte
+}
+
 const (
 	validationPollInterval = 50 * time.Millisecond
-	connectorAddLong       = `Validate a remote connector WASM module and onboard it as a managed system with its tenants.
+	connectorAddLong       = `Validate a connector WASM module and onboard it as a managed system with its tenants.
+Pass --wasm for a local file, or --url and --sha for an HTTPS URL.
+A local file must stay at the same path and must not change after it is added.
 Reads DATABASE_URL from the environment (or --env-file), runs database migrations, and saves the system.
 No server is needed. Use a new, empty database when running from an LLM.
 
@@ -33,7 +44,9 @@ Output on success (exit code 0), to stdout:
   added <name> <id>
 With --json:
   {"id": "...", "name": "..."}`
-	connectorAddExample = `  open-iga connector add --url https://example.com/aws.wasm --sha <sha256-from-publisher> \
+	connectorAddExample = `  open-iga connector add --wasm dist/aws.wasm --tenant 123456789012 --env-file .env
+
+  open-iga connector add --url https://example.com/aws.wasm --sha <sha256-from-publisher> \
     --tenant 123456789012 --env-file .env
 
   open-iga connector add --url https://example.com/aws.wasm --sha <sha256-from-publisher> \
@@ -45,7 +58,7 @@ func buildConnectorAddCommand(openLeanApp OpenLeanApplicationFunc) *cobra.Comman
 
 	addCommand := &cobra.Command{
 		Use:     "add",
-		Short:   "Validate a remote connector and add it as a managed system",
+		Short:   "Validate a connector and add it as a managed system",
 		Long:    connectorAddLong,
 		Example: connectorAddExample,
 		Args:    cobra.NoArgs,
@@ -54,20 +67,18 @@ func buildConnectorAddCommand(openLeanApp OpenLeanApplicationFunc) *cobra.Comman
 		},
 	}
 
+	registerConnectorSourceFlags(addCommand, &flags.source)
 	addFlags := addCommand.Flags()
-	addFlags.StringVar(&flags.url, "url", "", "HTTPS URL of a remote connector WASM module")
-	addFlags.StringVar(&flags.sha, "sha", "", "expected sha256 of the remote connector from the publisher")
 	addFlags.StringArrayVar(&flags.tenants, "tenant", nil, "tenant as <externalId>[=<name>] (repeat for multiple tenants)")
 	addFlags.StringVar(&flags.envFile, envFileFlag, "", "env file with the connector config")
-	for _, required := range []string{"url", "sha", "tenant"} {
-		_ = addCommand.MarkFlagRequired(required)
-	}
+	_ = addCommand.MarkFlagRequired("tenant")
 
 	return addCommand
 }
 
 func runConnectorAdd(cmd *cobra.Command, flags connectorAddFlags, openLeanApp OpenLeanApplicationFunc) error {
-	sha, err := parseSHA256(flags.sha)
+	useURL := cmd.Flags().Changed("url")
+	source, err := prepareConnectorSource(flags.source, useURL)
 	if err != nil {
 		return err
 	}
@@ -88,7 +99,7 @@ func runConnectorAdd(cmd *cobra.Command, flags connectorAddFlags, openLeanApp Op
 	}
 	defer closeApp()
 
-	onboardingID := app.ConnectorService.ValidateByUrl(cmd.Context(), flags.url, sha)
+	onboardingID := startConnectorValidation(cmd.Context(), app.ConnectorService, source)
 	details, err := waitForValidation(cmd.Context(), app.ConnectorService, onboardingID)
 	if err != nil {
 		return err
@@ -108,6 +119,37 @@ func runConnectorAdd(cmd *cobra.Command, flags connectorAddFlags, openLeanApp Op
 	}
 
 	return printConnectorAddResult(cmd, system)
+}
+
+func prepareConnectorSource(flags connectorSourceFlags, useURL bool) (preparedConnectorSource, error) {
+	if useURL {
+		sha, err := parseSHA256(flags.sha)
+		if err != nil {
+			return preparedConnectorSource{}, err
+		}
+
+		return preparedConnectorSource{useURL: true, url: flags.url, sha: sha, absPath: "", wasmData: nil}, nil
+	}
+
+	wasmData, err := os.ReadFile(flags.wasmPath)
+	if err != nil {
+		return preparedConnectorSource{}, fmt.Errorf("read the --wasm file: %w", err)
+	}
+
+	absPath, err := filepath.Abs(flags.wasmPath)
+	if err != nil {
+		return preparedConnectorSource{}, fmt.Errorf("resolve the --wasm path: %w", err)
+	}
+
+	return preparedConnectorSource{useURL: false, url: "", sha: "", absPath: absPath, wasmData: wasmData}, nil
+}
+
+func startConnectorValidation(ctx context.Context, connectorService contract.ConnectorService, source preparedConnectorSource) string {
+	if source.useURL {
+		return connectorService.ValidateByUrl(ctx, source.url, source.sha)
+	}
+
+	return connectorService.ValidateLocal(ctx, source.absPath, source.wasmData)
 }
 
 func parseTenants(rawTenants []string) []domain.NewTenant {

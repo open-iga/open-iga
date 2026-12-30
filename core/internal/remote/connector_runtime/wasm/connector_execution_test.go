@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/open-iga/core/internal/domain"
+	"github.com/open-iga/core/internal/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -63,5 +65,94 @@ func TestConnectorRuntime_Execute_ReportsConnectorFailures(t *testing.T) {
 		_, err := rt.Execute(context.Background(), url, hash, awsInvocation("list", `{"tenant":{"id":"000000000000"}}`))
 
 		assert.ErrorContains(t, err, "declares no operation")
+	})
+}
+
+func TestConnectorRuntime_LocalConnectorFromNewRuntime(t *testing.T) {
+	wasmData, err := os.ReadFile("../../../cli/testdata/connector/.open-iga/Test.wasm")
+	if err != nil {
+		t.Skip("run `task generate:test-connector` to run this case")
+	}
+
+	writeTempConnector := func(t *testing.T, data []byte) string {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "test.wasm")
+		require.NoError(t, os.WriteFile(path, data, 0o600))
+
+		return path
+	}
+
+	t.Run("compiles and executes from an absolute local path in a new runtime", func(t *testing.T) {
+		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")
+		path := writeTempConnector(t, wasmData)
+
+		firstRuntime := NewConnectorRuntime(testutil.NewTestLogger(), nil)
+		spec, _, hash, err := firstRuntime.ValidateLocalConnector(context.Background(), path, wasmData)
+		require.NoError(t, err)
+
+		secondRuntime := NewConnectorRuntime(testutil.NewTestLogger(), &recordingEmailSender{})
+		t.Cleanup(func() { _ = secondRuntime.Close(context.Background()) })
+
+		secondRuntime.CompileConnector(context.Background(), path, hash, spec)
+		out, err := secondRuntime.Execute(context.Background(), path, hash, domain.ConnectorInvocation{
+			Kind:            domain.IdentityKind,
+			ManagedResource: "person",
+			Type:            "list",
+			Input:           json.RawMessage(`{"tenant":{"id":"acme"}}`),
+			EmailRecipient:  "ada@example.com",
+		})
+
+		require.NoError(t, err)
+		assert.Contains(t, string(out), "ada@example.com")
+	})
+
+	t.Run("fails when the local file changed after it was added", func(t *testing.T) {
+		path := writeTempConnector(t, wasmData)
+		firstRuntime := NewConnectorRuntime(testutil.NewTestLogger(), nil)
+		spec, _, originalHash, err := firstRuntime.ValidateLocalConnector(context.Background(), path, wasmData)
+		require.NoError(t, err)
+
+		changed := append(append([]byte(nil), wasmData...), 0x00)
+		require.NoError(t, os.WriteFile(path, changed, 0o600))
+
+		secondRuntime := NewConnectorRuntime(testutil.NewTestLogger(), nil)
+		t.Cleanup(func() { _ = secondRuntime.Close(context.Background()) })
+
+		secondRuntime.CompileConnector(context.Background(), path, originalHash, spec)
+		_, err = secondRuntime.Execute(context.Background(), path, originalHash, domain.ConnectorInvocation{
+			Kind:            domain.IdentityKind,
+			ManagedResource: "person",
+			Type:            "list",
+			Input:           json.RawMessage(`{"tenant":{"id":"acme"}}`),
+		})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, path)
+		assert.ErrorContains(t, err, "changed after it was added")
+		assert.NotContains(t, err.Error(), sha256Hex(changed))
+	})
+
+	t.Run("fails when the local file was moved or deleted", func(t *testing.T) {
+		path := writeTempConnector(t, wasmData)
+		firstRuntime := NewConnectorRuntime(testutil.NewTestLogger(), nil)
+		spec, _, originalHash, err := firstRuntime.ValidateLocalConnector(context.Background(), path, wasmData)
+		require.NoError(t, err)
+
+		require.NoError(t, os.Remove(path))
+
+		secondRuntime := NewConnectorRuntime(testutil.NewTestLogger(), nil)
+		t.Cleanup(func() { _ = secondRuntime.Close(context.Background()) })
+
+		secondRuntime.CompileConnector(context.Background(), path, originalHash, spec)
+		_, err = secondRuntime.Execute(context.Background(), path, originalHash, domain.ConnectorInvocation{
+			Kind:            domain.IdentityKind,
+			ManagedResource: "person",
+			Type:            "list",
+			Input:           json.RawMessage(`{"tenant":{"id":"acme"}}`),
+		})
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, path)
+		assert.ErrorContains(t, err, "moved or deleted")
 	})
 }

@@ -212,6 +212,20 @@ func (mr *MockConnectorServiceMockRecorder) ValidateByUrl(ctx, connectorUrl, con
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ValidateByUrl", reflect.TypeOf((*MockConnectorService)(nil).ValidateByUrl), ctx, connectorUrl, connectorHash)
 }
 
+// ValidateLocal mocks base method.
+func (m *MockConnectorService) ValidateLocal(ctx context.Context, path string, wasmData []byte) string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ValidateLocal", ctx, path, wasmData)
+	ret0, _ := ret[0].(string)
+	return ret0
+}
+
+// ValidateLocal indicates an expected call of ValidateLocal.
+func (mr *MockConnectorServiceMockRecorder) ValidateLocal(ctx, path, wasmData any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ValidateLocal", reflect.TypeOf((*MockConnectorService)(nil).ValidateLocal), ctx, path, wasmData)
+}
+
 // MockManagedSystemService is a mock of ManagedSystemService interface.
 type MockManagedSystemService struct {
 	ctrl     *gomock.Controller

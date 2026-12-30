@@ -29,7 +29,9 @@ For `--url`, pass `--sha` with the 64-character hex sha256 from the publisher (f
 ## Rules and limits
 
 - `connector inspect` and `connector test` need no database and no core env vars. `connector add` saves the connector as a managed system and needs `DATABASE_URL` (see `connector-onboarding`).
-- Both `connector inspect` and `connector test` accept either `--wasm` or `--url`, not both. `--url` requires `--sha` (bare 64-character hex sha256 from the publisher), HTTPS on a public address, and a module up to 32 MiB. `--sha` cannot be used with `--wasm`.
+- `connector inspect`, `connector test` and `connector add` accept either `--wasm` or `--url`, not both. `--url` requires `--sha` (bare 64-character hex sha256 from the publisher), HTTPS on a public address, and a module up to 32 MiB. `--sha` cannot be used with `--wasm`.
+- Use `--wasm` only for a connector that you built yourself. open-iga trusts the local file and does not check it against a sha256 from the publisher. For a connector from the internet, use `--url` with `--sha`; do not download it and pass it with `--wasm`.
+- A local connector added with `connector add --wasm` must stay at the same path and must not change after it is added. Later commands read the file from that path and check its sha256.
 - On a sha256 mismatch, open-iga rejects the module before reading, caching or running it, and does not print the calculated sha256.
 - The runtime rules are the same as in production: scoped config, the memory and time limits, and egress only over https to the declared endpoints on public addresses (see `egress`). The CLI has no option to relax them.
 - To send the requests to a local emulator, make the hostnames resolve to it, the same as `local-dev/forward.ts` does.
@@ -61,6 +63,8 @@ For `--url`, pass `--sha` with the 64-character hex sha256 from the publisher (f
 | `if any flags in the group [url sha] are set they must all be set; missing [url]` | `--sha` was passed without `--url` (for example with `--wasm`). | Remove `--sha`, or use `--url` instead of `--wasm`. |
 | `--sha must be a 64-character hex sha256 from the publisher` | `--sha` is empty or not a 64-character hex sha256. | Pass the bare 64-character hex sha256 from the publisher (without a `sha256:` prefix). |
 | `connector hash mismatch` | The sha256 of the downloaded module does not match `--sha`. | Get the expected sha256 from the publisher (for the open-iga connectors, the `.wasm.hash.txt` file of the GitHub release) and check the URL. |
+| `local connector <path> was not found: the file was moved or deleted` | A local connector added with `connector add --wasm` is no longer at its saved path. | Put the file back at that path, or start again with a new, empty database. |
+| `local connector <path> hash mismatch: the file changed after it was added` | A local connector added with `connector add --wasm` changed on disk after it was added. | Restore the original file, or start again with a new, empty database. |
 | `connector url must use https` | The `--url` value does not use HTTPS. | Pass an HTTPS URL. |
 | `failed to fetch connector` | The host is not public, or the network failed. | Use a public HTTPS URL and check that it works. |
 | `unexpected status 404 fetching connector` | The URL returned HTTP 404 (not found). | Check that the connector URL and release version exist. |

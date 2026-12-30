@@ -3,9 +3,12 @@ package wasm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -132,7 +135,7 @@ func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL st
 		c.logger.Info("compiling connector into cache", "key", key)
 
 		var wasmData []byte
-		if wasmData, entry.err = c.FetchVerifiedConnector(ctx, connectorURL, hash); entry.err == nil {
+		if wasmData, entry.err = c.loadConnectorWasm(ctx, connectorURL, hash); entry.err == nil {
 			manifest := extism.Manifest{
 				Wasm: []extism.Wasm{extism.WasmData{Data: wasmData}},
 				// Extism's built-in HTTP is disabled so all egress must go through our gated fetch host function
@@ -151,6 +154,52 @@ func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL st
 		}
 		c.logger.Info("compiled connector into cache", "key", key)
 	}()
+}
+
+func (c *ConnectorRuntime) loadConnectorWasm(ctx context.Context, connectorURL string, hash string) ([]byte, error) {
+	if cached, ok := c.verifiedWasmBytes.Load(cacheKey(connectorURL, hash)); ok {
+		return cached, nil
+	}
+
+	if filepath.IsAbs(connectorURL) {
+		return c.readVerifiedLocalConnector(connectorURL, hash)
+	}
+
+	return c.FetchVerifiedConnector(ctx, connectorURL, hash)
+}
+
+func (c *ConnectorRuntime) readVerifiedLocalConnector(path string, expectedHash string) ([]byte, error) {
+	if expectedHash == "" {
+		return nil, fmt.Errorf("hash required for the connector path %s", path)
+	}
+
+	//nolint:gosec // path is an absolute path saved from a local connector add, never caller input from the HTTP API
+	file, err := os.Open(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("local connector %s was not found: the file was moved or deleted", path)
+		}
+
+		return nil, fmt.Errorf("read local connector %s: %w", path, err)
+	}
+	defer func() { _ = file.Close() }()
+
+	wasmData, err := io.ReadAll(io.LimitReader(file, maxConnectorSize+1))
+	if err != nil {
+		return nil, fmt.Errorf("read local connector %s: %w", path, err)
+	}
+
+	if len(wasmData) > maxConnectorSize {
+		return nil, fmt.Errorf("local connector %s exceeds max size of %d bytes", path, maxConnectorSize)
+	}
+
+	if sha256Hex(wasmData) != expectedHash {
+		return nil, fmt.Errorf("local connector %s hash mismatch: the file changed after it was added", path)
+	}
+
+	c.verifiedWasmBytes.LoadOrStore(cacheKey(path, expectedHash), wasmData)
+
+	return wasmData, nil
 }
 
 func (c *ConnectorRuntime) compilePlugin(ctx context.Context, manifest extism.Manifest, spec *domain.ConnectorSpec) (*extism.CompiledPlugin, error) {
