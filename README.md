@@ -1,15 +1,13 @@
 # OpenIGA
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="console/public/favicon.svg">
-  <img src=".github/assets/icon-light.svg" alt="OpenIGA icon" width="96" height="96">
-</picture>
+<p align="center">
+  <img src=".github/assets/banner.svg" alt="OpenIGA" width="100%">
+</p>
 
-**Open-source, LLM-native Identity Governance and Administration (IGA) in a single binary.**
+**OpenIGA is an open-source, LLM-native, self-hosted platform for Identity Governance and Administration (IGA), in a single binary.** You can run it yourself, or let an LLM agent run it for you.
 
-OpenIGA compares the people in your HR system with the accounts in your apps. It finds accounts of people who left the company (orphaned accounts) and accounts that belong to nobody. You can run it yourself, or let an LLM agent run it for you.
-
-> **Status: alpha, read-only.** You can use identity drift detection today. OpenIGA reports findings and does not change any account. See [Status](#status).
+> [!NOTE]
+> **Status: beta, read-only.** Today, OpenIGA finds identity drift. It compares the people in your HR system with the accounts in your apps, and reports accounts of people who left the company (orphaned accounts) and accounts that belong to nobody. It does not change any account. See [what read-only means](#what-read-only-means).
 
 ## Why OpenIGA
 
@@ -94,21 +92,7 @@ Example output:
 
 Disabled accounts and service accounts are not reported. If a system cannot be read, the run fails. It does not report "no findings".
 
-## Status
-
-| Feature | Status |
-| ------- | ------ |
-| Identity drift: orphaned accounts and accounts without an owner | Available |
-| Connectors: Personio (HR source), AWS IAM users | Available |
-| CLI and skills for LLM agents | Available |
-| Your own connectors with the TypeScript SDK | Available |
-| Server with API and web console (`open-iga serve`) | Early |
-| Create, disable or delete accounts, grant or revoke access | Not enabled |
-| Access requests, approvals and access reviews | Not available |
-
-The command line, the API and the database can still change between versions.
-
-### What read-only means
+## What read-only means
 
 - Identity drift calls only the `list` operations of a connector. No OpenIGA workflow calls an operation that changes an account.
 - A connector can also declare write operations, for example `disable`. Only `open-iga connector test` can run them, and only when you name the operation.
@@ -142,7 +126,7 @@ Identity Governance and Administration: the tools that control who has access to
 The difference between the people who work in a company and the accounts that exist in its systems. An enabled account of a person who left is the most common example.
 
 **Can I use OpenIGA in production?**
-You can run the read-only drift check on production systems with read-only credentials. It is alpha software, so check each finding before you act on it.
+You can run the read-only drift check on production systems with read-only credentials. It is beta software, so check each finding before you act on it.
 
 **Does OpenIGA need an LLM?**
 No. All commands work without one. OpenIGA itself sends no data to an LLM.
