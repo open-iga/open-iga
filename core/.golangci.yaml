@@ -21,10 +21,133 @@ linters:
         - wrapcheck # ensures errors are wrapped with context before returning
         - cyclop # limits cyclomatic complexity
         - exhaustruct # if all structure fields are initialized
+        - depguard # layer rules: which package can import which
 
     settings:
         cyclop:
             max-complexity: 10
+        # Layer rules: each layer can import only the core packages in its allow list. cmd/core wires the layers and has no rule.
+        depguard:
+            rules:
+                common:
+                    list-mode: lax
+                    files:
+                        - '**/internal/common/**'
+                    allow:
+                        - github.com/open-iga/core/internal/testutil
+                    deny:
+                        - pkg: github.com/open-iga/core
+                          desc: the common layer cannot import this package, see the layer rules in AGENTS.md
+                domain:
+                    list-mode: lax
+                    files:
+                        - '**/internal/domain/**'
+                    allow:
+                        - github.com/open-iga/core/internal/common
+                        - github.com/open-iga/core/internal/testutil
+                    deny:
+                        - pkg: github.com/open-iga/core
+                          desc: the domain layer cannot import this package, see the layer rules in AGENTS.md
+                contract:
+                    list-mode: lax
+                    files:
+                        - '**/internal/contract/**'
+                    allow:
+                        - github.com/open-iga/core/internal/domain
+                        - github.com/open-iga/core/internal/testutil
+                    deny:
+                        - pkg: github.com/open-iga/core
+                          desc: the contract layer cannot import this package, see the layer rules in AGENTS.md
+                application:
+                    list-mode: lax
+                    files:
+                        - '**/internal/application/**'
+                    allow:
+                        - github.com/open-iga/core/internal/common
+                        - github.com/open-iga/core/internal/contract
+                        - github.com/open-iga/core/internal/domain
+                        - github.com/open-iga/core/internal/testutil
+                    deny:
+                        - pkg: github.com/open-iga/core
+                          desc: the application layer cannot import this package, see the layer rules in AGENTS.md
+                api:
+                    list-mode: lax
+                    files:
+                        - '**/internal/api/**'
+                    allow:
+                        - github.com/open-iga/core/internal/api
+                        - github.com/open-iga/core/internal/common
+                        - github.com/open-iga/core/internal/contract
+                        - github.com/open-iga/core/internal/domain
+                        - github.com/open-iga/core/internal/testutil
+                    deny:
+                        - pkg: github.com/open-iga/core
+                          desc: the api layer cannot import this package, see the layer rules in AGENTS.md
+                repository:
+                    list-mode: lax
+                    files:
+                        - '**/internal/repository/**'
+                    allow:
+                        - github.com/open-iga/core/internal/common
+                        - github.com/open-iga/core/internal/contract
+                        - github.com/open-iga/core/internal/domain
+                        - github.com/open-iga/core/internal/repository
+                        - github.com/open-iga/core/internal/testutil
+                    deny:
+                        - pkg: github.com/open-iga/core
+                          desc: the repository layer cannot import this package, see the layer rules in AGENTS.md
+                remote:
+                    list-mode: lax
+                    files:
+                        - '**/internal/remote/**'
+                    allow:
+                        - github.com/open-iga/core/internal/common
+                        - github.com/open-iga/core/internal/contract
+                        - github.com/open-iga/core/internal/domain
+                        - github.com/open-iga/core/internal/remote
+                        - github.com/open-iga/core/internal/testutil
+                    deny:
+                        - pkg: github.com/open-iga/core
+                          desc: the remote layer cannot import this package, see the layer rules in AGENTS.md
+                cli:
+                    list-mode: lax
+                    files:
+                        - '**/internal/cli/**'
+                    allow:
+                        - github.com/open-iga/core/internal/common
+                        - github.com/open-iga/core/internal/contract
+                        - github.com/open-iga/core/internal/domain
+                        - github.com/open-iga/core/internal/remote/connector_runtime/wasm
+                        - github.com/open-iga/core/internal/testutil
+                    deny:
+                        - pkg: github.com/open-iga/core
+                          desc: the cli layer cannot import this package, see the layer rules in AGENTS.md
+                testutil:
+                    list-mode: lax
+                    files:
+                        - '!$test'
+                        - '!**/internal/testutil/**'
+                    deny:
+                        - pkg: github.com/open-iga/core/internal/testutil
+                          desc: only tests can import testutil
+                unknown_layer:
+                    list-mode: strict
+                    files:
+                        - '**/internal/**'
+                        - '!**/internal/api/**'
+                        - '!**/internal/application/**'
+                        - '!**/internal/cli/**'
+                        - '!**/internal/common/**'
+                        - '!**/internal/contract/**'
+                        - '!**/internal/domain/**'
+                        - '!**/internal/remote/**'
+                        - '!**/internal/repository/**'
+                        - '!**/internal/testutil/**'
+                    deny:
+                        - pkg: $gostd
+                          desc: unknown layer under internal/, see the layer rules in AGENTS.md
+                        - pkg: github.com/open-iga/core
+                          desc: unknown layer under internal/, see the layer rules in AGENTS.md
         funlen:
             lines: 80
             statements: 50
