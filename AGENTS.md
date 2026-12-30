@@ -77,7 +77,7 @@ Layers (`internal/`): `depguard` in `core/.golangci.yaml` checks which layer can
 
 - `cmd/core` wires the layers, so it can import all of them.
 - Only tests can import `testutil`.
-- Adding a new layer under `internal/` fails `task lint` (`unknown_layer` in `depguard`).
+- Any import in a new layer under `internal/` fails `task lint` (`unknown_layer` in `depguard`).
 
 Rules:
 
