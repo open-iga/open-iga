@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { getContentFilePaths, loadWebsiteContent } from './content.ts';
+import { buildSeoTags } from './seo.ts';
 
 const VIRTUAL_ID = 'virtual:website-content';
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
@@ -32,10 +33,12 @@ export function createContentPlugin(contentDir: string): Plugin {
         transformIndexHtml(html) {
             const { site } = loadWebsiteContent(absoluteDir);
 
-            return html
+            const filledHtml = html
                 .replaceAll('%SITE_TITLE%', escapeHtml(site.title))
                 .replaceAll('%SITE_DESCRIPTION%', escapeHtml(site.description))
                 .replaceAll('%SITE_URL%', escapeHtml(site.url));
+
+            return { html: filledHtml, tags: buildSeoTags(site) };
         },
         handleHotUpdate({ file, server }) {
             if (!contentFiles.has(resolve(file))) {

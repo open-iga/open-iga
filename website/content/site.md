@@ -1,7 +1,9 @@
 ---
-title: 'OpenIGA: LLM-native identity governance'
-description: Onboarding an IGA tool takes days, often months. With OpenIGA, your agent does the setup, and you can try it in minutes.
-url: https://open-iga.github.io/open-iga/
+name: OpenIGA
+title: 'OpenIGA: open-source, LLM-native identity governance (IGA)'
+description: OpenIGA is an open-source, self-hosted identity governance and administration (IGA) tool. Your LLM agent sets it up and finds accounts of people who left.
+url: https://openiga.dev/
+imageAlt: OpenIGA, LLM-native identity governance
 homeLabel: OpenIGA home
 logoAlt: OpenIGA
 navLabel: Primary
