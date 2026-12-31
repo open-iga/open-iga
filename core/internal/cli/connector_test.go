@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/open-iga/core/internal/contract"
+	"github.com/open-iga/core/internal/domain"
 	"github.com/open-iga/core/internal/remote/connector_runtime/wasm"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -283,7 +284,7 @@ func TestConnectorTestCommand(t *testing.T) {
 
 		testCommand := buildConnectorTestCommandWithRuntime(func(logger *slog.Logger, emailSender contract.EmailSender) contract.ConnectorRuntime {
 			return &testFetchRuntime{
-				ConnectorRuntime: wasm.NewConnectorRuntimeWithCacheDir(logger, emailSender, getCompilationCacheDir(logger)),
+				ConnectorRuntime: wasm.NewConnectorRuntimeWithCacheDir(logger, emailSender, getCompilationCacheDir(logger), domain.NewUnrestrictedConnectorSpec),
 				httpClient:       srv.Client(),
 			}
 		})
@@ -318,7 +319,7 @@ func TestConnectorTestCommand(t *testing.T) {
 
 		testCommand := buildConnectorTestCommandWithRuntime(func(logger *slog.Logger, emailSender contract.EmailSender) contract.ConnectorRuntime {
 			return &testFetchRuntime{
-				ConnectorRuntime: wasm.NewConnectorRuntimeWithCacheDir(logger, emailSender, getCompilationCacheDir(logger)),
+				ConnectorRuntime: wasm.NewConnectorRuntimeWithCacheDir(logger, emailSender, getCompilationCacheDir(logger), domain.NewUnrestrictedConnectorSpec),
 				httpClient:       srv.Client(),
 			}
 		})

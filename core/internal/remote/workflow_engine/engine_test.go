@@ -187,7 +187,8 @@ func TestEngine(t *testing.T) {
 			return nil
 		}
 		engine := NewEngine(databaseUrl, testutil.NewTestLogger())
-		require.NoError(t, engine.Launch(ctx, runner, (&calls{}).finish, domain.ListWorkflowTypes(), nil))
+		workflowTypes := map[domain.WorkflowType]domain.WorkflowTypeSpec{domain.WorkflowTypeDiscovery: {}, domain.WorkflowTypeIdentitySync: {}}
+		require.NoError(t, engine.Launch(ctx, runner, (&calls{}).finish, workflowTypes, nil))
 		t.Cleanup(func() { engine.Shutdown(5 * time.Second) })
 
 		require.NoError(t, engine.Start(ctx, "queue-first", run(domain.WorkflowTypeDiscovery, "slow")))
