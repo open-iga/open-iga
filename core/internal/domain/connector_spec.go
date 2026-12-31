@@ -5,19 +5,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
 
 	validation "github.com/go-ozzo/ozzo-validation"
-
-	"github.com/open-iga/core/internal/common"
 )
 
-var templateUrl = regexp.MustCompile(`^https?://[\w.\-{}]+(/.*)?$`)
+// ConnectorType is the role of a connector: a source is a system of record the core reads identities
+// from, a sink is a system the core provisions accounts and entitlements into.
+type ConnectorType string
+
+const (
+	SourceConnector ConnectorType = "source"
+	SinkConnector   ConnectorType = "sink"
+)
 
 type Config struct {
 	Name        string `json:"name"`
@@ -27,63 +30,16 @@ type Config struct {
 	Default *string `json:"default,omitempty"`
 }
 
-func (c Config) Validate() error {
-	return validation.ValidateStruct(
-		&c,
-		validation.Field(&c.Name, validation.Required, validation.By(notAppEnvKey)),
-		validation.Field(&c.Description, validation.Required),
-		validation.Field(&c.Required, validation.NotNil),
-		validation.Field(&c.Default, validation.By(c.checkNoRequiredDefault)),
-	)
-}
-
-// checkNoRequiredDefault rejects a default on a required config: open-iga needs the env value itself, for example for endpoints.
-func (c Config) checkNoRequiredDefault(any) error {
-	if c.Required != nil && *c.Required && c.Default != nil {
-		return errors.New("a required config cannot have a default")
-	}
-
-	return nil
-}
-
-// notAppEnvKey keeps connector config separate from the application's own env vars.
-func notAppEnvKey(value any) error {
-	if name, _ := value.(string); common.IsAppEnvKey(name) {
-		return fmt.Errorf("%q is reserved for the application config", name)
-	}
-	return nil
-}
-
 type Endpoint struct {
 	Method      string `json:"method"`
 	URL         string `json:"url"`
 	Description string `json:"description"`
 }
 
-func (e Endpoint) Validate() error {
-	return validation.ValidateStruct(
-		&e,
-		validation.Field(&e.Method, validation.Required,
-			validation.In("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "get", "post", "put", "delete", "patch", "head")),
-		validation.Field(&e.URL, validation.Required, validation.Match(templateUrl)),
-		validation.Field(&e.Description, validation.Required),
-	)
-}
-
 type Operation struct {
 	Endpoints   []Endpoint `json:"endpoints"`
 	Description string     `json:"description"`
 	Config      []Config   `json:"config"`
-}
-
-func (o Operation) Validate() error {
-	return validation.ValidateStruct(
-		&o,
-		validation.Field(&o.Endpoints, validation.Required, validation.Each()),
-		validation.Field(&o.Description, validation.Required),
-		// An operation without its own config has an empty list.
-		validation.Field(&o.Config, validation.NotNil, validation.Each()),
-	)
 }
 
 // DeclaredOperation is an operation with the kind, resource and action that identify it.
@@ -104,17 +60,6 @@ type AccountActions struct {
 	List *Operation `json:"list"`
 }
 
-func (a AccountActions) Validate() error {
-	return validation.ValidateStruct(
-		&a,
-		validation.Field(&a.Create, validation.Required),
-		validation.Field(&a.Enable, validation.Required),
-		validation.Field(&a.Disable, validation.Required),
-		validation.Field(&a.Delete, validation.Required),
-		validation.Field(&a.Read, validation.Required),
-	)
-}
-
 type UserEntitlements struct {
 	Discover *Operation `json:"discover"`
 	Grant    *Operation `json:"grant"`
@@ -122,33 +67,10 @@ type UserEntitlements struct {
 	Read     *Operation `json:"read"`
 }
 
-func (e UserEntitlements) Validate() error {
-	return validation.ValidateStruct(
-		&e,
-		validation.Field(&e.Discover, validation.Required),
-		validation.Field(&e.Grant, validation.Required),
-		validation.Field(&e.Revoke, validation.Required),
-		validation.Field(&e.Read, validation.Required),
-	)
-}
-
 // IdentityOperations are the operations of a source connector on one resource.
 type IdentityOperations struct {
 	List *Operation `json:"list"`
 }
-
-func (i IdentityOperations) Validate() error {
-	return validation.ValidateStruct(&i, validation.Field(&i.List, validation.Required))
-}
-
-// ConnectorType is the role of a connector: a source is a system of record the core reads identities
-// from, a sink is a system the core provisions accounts and entitlements into.
-type ConnectorType string
-
-const (
-	SourceConnector ConnectorType = "source"
-	SinkConnector   ConnectorType = "sink"
-)
 
 // ConnectorSpec is the manifest the connector SDK builds. A source declares only identities and a sink
 // only actions and entitlements.
@@ -161,6 +83,74 @@ type ConnectorSpec struct {
 	Actions        map[string]AccountActions     `json:"actions,omitempty"`
 	Entitlements   map[string]UserEntitlements   `json:"entitlements,omitempty"`
 	Identities     map[string]IdentityOperations `json:"identities,omitempty"`
+
+	env connectorScopedEnv
+}
+
+var templateUrl = regexp.MustCompile(`^https?://[\w.\-{}]+(/.*)?$`)
+
+func (c Config) Validate() error {
+	return validation.ValidateStruct(
+		&c,
+		validation.Field(&c.Name, validation.Required, validation.By(notAppEnvKey), validation.By(checkValidConfigName)),
+		validation.Field(&c.Description, validation.Required),
+		validation.Field(&c.Required, validation.NotNil),
+		validation.Field(&c.Default, validation.By(c.checkNoRequiredDefault)),
+	)
+}
+
+// checkNoRequiredDefault rejects a default on a required config: open-iga needs the env value itself, for example for endpoints.
+func (c Config) checkNoRequiredDefault(any) error {
+	if c.Required != nil && *c.Required && c.Default != nil {
+		return errors.New("a required config cannot have a default")
+	}
+
+	return nil
+}
+
+func (e Endpoint) Validate() error {
+	return validation.ValidateStruct(
+		&e,
+		validation.Field(&e.Method, validation.Required,
+			validation.In("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "get", "post", "put", "delete", "patch", "head")),
+		validation.Field(&e.URL, validation.Required, validation.Match(templateUrl)),
+		validation.Field(&e.Description, validation.Required),
+	)
+}
+
+func (o Operation) Validate() error {
+	return validation.ValidateStruct(
+		&o,
+		validation.Field(&o.Endpoints, validation.Required, validation.Each()),
+		validation.Field(&o.Description, validation.Required),
+		// An operation without its own config has an empty list.
+		validation.Field(&o.Config, validation.NotNil, validation.Each()),
+	)
+}
+
+func (a AccountActions) Validate() error {
+	return validation.ValidateStruct(
+		&a,
+		validation.Field(&a.Create, validation.Required),
+		validation.Field(&a.Enable, validation.Required),
+		validation.Field(&a.Disable, validation.Required),
+		validation.Field(&a.Delete, validation.Required),
+		validation.Field(&a.Read, validation.Required),
+	)
+}
+
+func (e UserEntitlements) Validate() error {
+	return validation.ValidateStruct(
+		&e,
+		validation.Field(&e.Discover, validation.Required),
+		validation.Field(&e.Grant, validation.Required),
+		validation.Field(&e.Revoke, validation.Required),
+		validation.Field(&e.Read, validation.Required),
+	)
+}
+
+func (i IdentityOperations) Validate() error {
+	return validation.ValidateStruct(&i, validation.Field(&i.List, validation.Required))
 }
 
 func (c *ConnectorSpec) Validate() error {
@@ -176,7 +166,27 @@ func (c *ConnectorSpec) Validate() error {
 		validation.Field(&c.Identities, validation.Each()),
 	)
 
-	return errors.Join(structErr, c.validateOperationSections(), c.validateResourceNames())
+	return errors.Join(structErr, c.validateOperationSections(), c.validateResourceNames(), c.validateEndpointVars())
+}
+
+// validateEndpointVars rejects any endpoint {{VAR}} not declared in top-level Config or that operation's own Config.
+func (c *ConnectorSpec) validateEndpointVars() error {
+	topLevel := map[string]bool{}
+	for _, cfg := range c.Config {
+		topLevel[cfg.Name] = true
+	}
+
+	var errs []error
+	c.forEachOperation(func(kind ConnectorKind, resource, action string, op *Operation) {
+		declared := maps.Clone(topLevel)
+		for _, cfg := range op.Config {
+			declared[cfg.Name] = true
+		}
+
+		errs = append(errs, validateOperationEndpointVars(OperationKey(kind, resource, action), op.Endpoints, declared)...)
+	})
+
+	return errors.Join(errs...)
 }
 
 // validateResourceNames rejects a resource name with a "/": the workflow engine joins step names with "/".
@@ -278,12 +288,7 @@ func NewConnectorSpec(customSection []byte) (*ConnectorSpec, error) {
 	return &connectorSpec, nil
 }
 
-// MissingRequiredEnvVars returns the names of required config entries, at module level or on any
-// operation, that the core's environment has unset or empty, matching how endpoint templates
-// treat an empty value. Module-level names come first in declaration order, then operation-level
-// ones sorted. Config entries not marked required are allowed to be absent.
-func (c *ConnectorSpec) MissingRequiredEnvVars() []string {
-	missing := make([]string, 0)
+func (c *ConnectorSpec) getRequiredConfigNames() []string {
 	seen := map[string]bool{}
 	collect := func(configs []Config) []string {
 		var names []string
@@ -291,33 +296,48 @@ func (c *ConnectorSpec) MissingRequiredEnvVars() []string {
 			if cfg.Required == nil || !*cfg.Required || seen[cfg.Name] {
 				continue
 			}
+
 			seen[cfg.Name] = true
-			if value, ok := os.LookupEnv(cfg.Name); !ok || value == "" {
-				names = append(names, cfg.Name)
-			}
+			names = append(names, cfg.Name)
 		}
+
 		return names
 	}
 
-	missing = append(missing, collect(c.Config)...)
+	names := collect(c.Config)
 	var operationLevel []string
 	c.forEachOperation(func(_ ConnectorKind, _, _ string, op *Operation) {
 		operationLevel = append(operationLevel, collect(op.Config)...)
 	})
 	slices.Sort(operationLevel)
-	return append(missing, operationLevel...)
+
+	return append(names, operationLevel...)
 }
 
-// endpointVar matches a `{{VAR}}` placeholder in an endpoint URL (e.g. https://sts.{{AWS_REGION}}...).
-var endpointVar = regexp.MustCompile(`{{\s*([A-Za-z0-9_]+)\s*}}`)
-
-// ResolvedEndpoint is a spec endpoint with its {{VAR}} placeholders substituted.
-type ResolvedEndpoint struct {
-	Method string
-	URL    string
+// MissingRequiredEnvVars returns required config names that are unset or empty in the environment.
+// Module-level names come first in declaration order, then sorted operation-level names.
+func (c *ConnectorSpec) MissingRequiredEnvVars() []string {
+	return c.env.MissingRequired(c.getRequiredConfigNames())
 }
 
-// OperationKey is the key of an operation in the ResolveEndpoints and ScopedConfigs results:
+// CheckRequiredConfig validates all required config entries (module-level and all operations)
+// for each tenant external id, wrapping ErrMissingRequiredEnvVars on failure.
+func (c *ConnectorSpec) CheckRequiredConfig(externalIds []string) error {
+	return c.env.CheckRequired(c.getRequiredConfigNames(), externalIds)
+}
+
+// ListConfigSources returns a map of configName -> resolvedEnvVarName (never values) for every
+// declared config var that resolved from an env var for externalId.
+func (c *ConnectorSpec) ListConfigSources(externalId string) map[string]string {
+	configs := slices.Clone(c.Config)
+	c.forEachOperation(func(_ ConnectorKind, _, _ string, op *Operation) {
+		configs = append(configs, op.Config...)
+	})
+
+	return c.env.ListSources(configs, externalId)
+}
+
+// OperationKey is the key of an operation in error messages:
 // "<kind>.<resource>.<operation>", e.g. "account-action.iam-user.create". The kind is part of it
 // because a resource name or an operation like read can exist under both account actions and
 // entitlements.
@@ -325,27 +345,36 @@ func OperationKey(kind ConnectorKind, resource string, operation string) string 
 	return string(kind) + "." + resource + "." + operation
 }
 
-// ScopedConfigs returns, per operation (keyed by OperationKey), the env values the Host must send
-// for an invocation: the module-level config plus that operation's own declared config. Only keys
-// set in the environment are included (required ones are guaranteed present by the onboarding
-// gate). Scoping is the Host's isolation boundary — an operation only ever receives the config
-// keys it declared, so e.g. an entitlement never sees an account-action's role ARN.
-//
-// The result is shared by every invocation, so callers must treat it as read-only.
-func (c *ConnectorSpec) ScopedConfigs() map[string]map[string]string {
-	scoped := map[string]map[string]string{}
-	c.forEachOperation(func(kind ConnectorKind, resource, operation string, op *Operation) {
-		config := map[string]string{}
-		for _, declared := range [][]Config{c.Config, op.Config} {
-			for _, cfg := range declared {
-				if value, ok := os.LookupEnv(cfg.Name); ok {
-					config[cfg.Name] = value
-				}
-			}
+func (c *ConnectorSpec) findOperation(kind ConnectorKind, resource string, action string) *Operation {
+	var found *Operation
+	c.forEachOperation(func(declaredKind ConnectorKind, declaredResource, declaredAction string, op *Operation) {
+		if declaredKind == kind && declaredResource == resource && declaredAction == action {
+			found = op
 		}
-		scoped[OperationKey(kind, resource, operation)] = config
 	})
-	return scoped
+
+	return found
+}
+
+// ResolveOperation resolves an operation's scoped config and endpoint templates for externalId.
+// It fails if the operation is not declared or if any required config or endpoint {{VAR}} is missing or empty.
+func (c *ConnectorSpec) ResolveOperation(kind ConnectorKind, resource string, action string, externalId string) (map[string]string, []ResolvedEndpoint, error) {
+	op := c.findOperation(kind, resource, action)
+	if op == nil {
+		return nil, nil, fmt.Errorf("declares no operation %s", OperationKey(kind, resource, action))
+	}
+
+	config, err := c.env.ResolveConfig(slices.Concat(c.Config, op.Config), externalId)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	endpoints, err := c.env.ResolveEndpoints(op.Endpoints, externalId)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return config, endpoints, nil
 }
 
 // forEachOperation visits every declared operation across actions, entitlements and identities.
@@ -386,36 +415,4 @@ func visitDeclared(kind ConnectorKind, resource string, operations map[string]*O
 			visit(kind, resource, name, op)
 		}
 	}
-}
-
-// substituteURL replaces each {{VAR}} in rawURL with its env value. The connector SDK guarantees
-// every endpoint var is a required config entry, so the MissingRequiredEnvVars gate guarantees it
-// is set by the time endpoints are resolved.
-func substituteURL(rawURL string, logger *slog.Logger) string {
-	resolved := rawURL
-	for _, match := range endpointVar.FindAllStringSubmatch(rawURL, -1) {
-		placeholder, name := match[0], match[1] // "{{AWS_REGION}}", "AWS_REGION"
-		value := os.Getenv(name)
-		if value == "" {
-			logger.Error("endpoint template var is unset or empty; connectors must be built with the connector SDK", "var", name, "url", rawURL)
-		}
-		resolved = strings.ReplaceAll(resolved, placeholder, value)
-	}
-	return resolved
-}
-
-// ResolveEndpoints substitutes every endpoint's {{VAR}} placeholders from the core's environment
-// and returns the concrete endpoints, keyed by OperationKey(kind, resource, operation), so egress
-// can be gated per operation.
-func (c *ConnectorSpec) ResolveEndpoints(logger *slog.Logger) map[string][]ResolvedEndpoint {
-	resolved := map[string][]ResolvedEndpoint{}
-	c.forEachOperation(func(kind ConnectorKind, resource, operation string, op *Operation) {
-		key := OperationKey(kind, resource, operation)
-		for _, endpoint := range op.Endpoints {
-			resolved[key] = append(resolved[key], ResolvedEndpoint{
-				Method: strings.ToUpper(endpoint.Method), URL: substituteURL(endpoint.URL, logger),
-			})
-		}
-	})
-	return resolved
 }

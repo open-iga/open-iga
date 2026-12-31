@@ -83,5 +83,7 @@ post:
             $ref: '../components/responses/not-found-error.yml'
         409:
             $ref: '../components/responses/conflict-error.yml'
+        422:
+            $ref: '../components/responses/unprocessable-entity-error.yml'
         500:
             $ref: '../components/responses/internal-server-error.yml'

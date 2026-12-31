@@ -103,7 +103,7 @@ func TestConnectorService_LoadConnectorsOnStartup(t *testing.T) {
 	t.Run("compiles connectors and skips ones with no spec", func(t *testing.T) {
 		cs, runtime, repo := setupConnectorServiceWithMocks(t)
 		required := true
-		t.Setenv("OPEN_IGA_LOAD_ENV", "set")
+		t.Setenv("OPEN_IGA_LOAD_ENV__TENANT_1", "set")
 
 		okSpec := &domain.ConnectorSpec{
 			Name:   "ok",
@@ -116,26 +116,42 @@ func TestConnectorService_LoadConnectorsOnStartup(t *testing.T) {
 		}
 
 		repo.EXPECT().ListManagedSystems(gomock.Any()).Return(systems, nil)
+		repo.EXPECT().ListManagedSystemTenants(gomock.Any(), "ok-id").Return([]*domain.ManagedSystemTenant{
+			{Id: "t1", ManagedSystemId: "ok-id", ExternalId: "tenant-1"},
+		}, nil)
 		// no-spec is skipped before compile; only ok is compiled.
 		runtime.EXPECT().CompileConnector(gomock.Any(), "https://ok", "h1", gomock.Any())
 
 		assert.NoError(t, cs.LoadConnectorsOnStartup(context.TODO()))
 	})
 
-	t.Run("aborts startup when a required env var is missing", func(t *testing.T) {
+	t.Run("aggregates missing required env vars across all systems before compiling", func(t *testing.T) {
 		cs, _, repo := setupConnectorServiceWithMocks(t)
 		required := true
-		spec := &domain.ConnectorSpec{
-			Name:   "missing-env",
-			Config: []domain.Config{{Name: "OPEN_IGA_LOAD_UNSET_ENV", Required: &required}},
+		awsSpec := &domain.ConnectorSpec{
+			Name:   "aws",
+			Config: []domain.Config{{Name: "OPEN_IGA_LOAD_AWS_ENV", Required: &required}},
+		}
+		gcpSpec := &domain.ConnectorSpec{
+			Name:   "gcp",
+			Config: []domain.Config{{Name: "OPEN_IGA_LOAD_GCP_ENV", Required: &required}},
 		}
 		repo.EXPECT().ListManagedSystems(gomock.Any()).Return([]*domain.ManagedSystem{
-			{Id: "me-id", Name: "missing-env", ConnectorUrl: "https://me", ConnectorHash: "h3", ConnectorSpec: spec},
+			{Id: "aws-id", Name: "aws", ConnectorUrl: "https://aws", ConnectorHash: "h1", ConnectorSpec: awsSpec},
+			{Id: "gcp-id", Name: "gcp", ConnectorUrl: "https://gcp", ConnectorHash: "h2", ConnectorSpec: gcpSpec},
+		}, nil)
+		repo.EXPECT().ListManagedSystemTenants(gomock.Any(), "aws-id").Return([]*domain.ManagedSystemTenant{
+			{Id: "t1", ManagedSystemId: "aws-id", ExternalId: "prod"},
+		}, nil)
+		repo.EXPECT().ListManagedSystemTenants(gomock.Any(), "gcp-id").Return([]*domain.ManagedSystemTenant{
+			{Id: "t2", ManagedSystemId: "gcp-id", ExternalId: "eu-1"},
 		}, nil)
 
 		err := cs.LoadConnectorsOnStartup(context.TODO())
 
-		assert.ErrorContains(t, err, "OPEN_IGA_LOAD_UNSET_ENV")
+		assert.ErrorIs(t, err, domain.ErrMissingRequiredEnvVars)
+		assert.ErrorContains(t, err, "OPEN_IGA_LOAD_AWS_ENV__PROD")
+		assert.ErrorContains(t, err, "OPEN_IGA_LOAD_GCP_ENV__EU_1")
 	})
 }
 
@@ -173,7 +189,8 @@ func TestConnectorService_Execute_BuildsInputFromDB(t *testing.T) {
 	systems.EXPECT().GetManagedSystemTenant(gomock.Any(), tenantID).Return(&domain.ManagedSystemTenant{Id: tenantID.String(), ManagedSystemId: "ms1", ExternalId: "acct-1"}, nil)
 	runtime.EXPECT().Execute(gomock.Any(), "u", "h", domain.ConnectorInvocation{
 		Kind: domain.EntitlementKind, ManagedResource: "iam-user", Type: "discover",
-		Input: json.RawMessage(`{"tenant":{"id":"acct-1"},"cursor":"p2"}`),
+		Input:            json.RawMessage(`{"tenant":{"id":"acct-1"},"cursor":"p2"}`),
+		TenantExternalId: "acct-1",
 	}).Return([]byte(`{"entitlements":[{"entitlementId":"group-1","name":"Admins"}]}`), nil)
 
 	output, err := service.Execute(context.Background(), "aws", "iam-user", domain.EntitlementKind, "discover", domain.OperationRef{TenantId: tenantID, Cursor: "p2"})

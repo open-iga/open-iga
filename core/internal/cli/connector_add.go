@@ -2,8 +2,11 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,9 +22,15 @@ type connectorAddFlags struct {
 	envFile string
 }
 
+type connectorAddTenantResult struct {
+	ExternalID string            `json:"externalId"`
+	Config     map[string]string `json:"config"`
+}
+
 type connectorAddResult struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID      string                     `json:"id"`
+	Name    string                     `json:"name"`
+	Tenants []connectorAddTenantResult `json:"tenants"`
 }
 
 type preparedConnectorSource struct {
@@ -42,8 +51,9 @@ No server is needed. Use a new, empty database when running from an LLM.
 
 Output on success (exit code 0), to stdout:
   added <name> <id>
+  tenant <externalId>: <CONFIG_VAR>=<ENV_VAR>, ...
 With --json:
-  {"id": "...", "name": "..."}`
+  {"id": "...", "name": "...", "tenants": [{"externalId": "...", "config": {"CONFIG_VAR": "ENV_VAR"}}]}`
 	connectorAddExample = `  open-iga connector add --wasm dist/aws.wasm --tenant 123456789012 --env-file .env
 
   open-iga connector add --url https://example.com/aws.wasm --sha <sha256-from-publisher> \
@@ -109,16 +119,16 @@ func runConnectorAdd(cmd *cobra.Command, flags connectorAddFlags, openLeanApp Op
 		return fmt.Errorf("validate connector: %w", details.Error)
 	}
 
-	if missing := details.ConnectorSpec.MissingRequiredEnvVars(); len(missing) > 0 {
-		return fmt.Errorf("required config %s is not set: set each one as an env var or in the --env-file file", strings.Join(missing, ", "))
-	}
-
 	system, err := app.ManagedSystemService.Onboard(cmd.Context(), onboardingID, tenants)
 	if err != nil {
+		if errors.Is(err, domain.ErrMissingRequiredEnvVars) {
+			return fmt.Errorf("onboard system: %w\nset each one as an env var or in the --env-file file", err)
+		}
+
 		return fmt.Errorf("onboard system: %w", err)
 	}
 
-	return printConnectorAddResult(cmd, system)
+	return printConnectorAddResult(cmd, buildConnectorAddResult(system, tenants, details.ConnectorSpec))
 }
 
 func prepareConnectorSource(flags connectorSourceFlags, useURL bool) (preparedConnectorSource, error) {
@@ -194,13 +204,50 @@ func waitForValidation(ctx context.Context, connectorService contract.ConnectorS
 	}
 }
 
-func printConnectorAddResult(cmd *cobra.Command, system *domain.ManagedSystem) error {
-	if isJSONRequested(cmd) {
-		return printAsJSON(cmd.OutOrStdout(), connectorAddResult{ID: system.Id, Name: system.Name})
+func buildConnectorAddResult(system *domain.ManagedSystem, tenants []domain.NewTenant, spec *domain.ConnectorSpec) connectorAddResult {
+	tenantResults := make([]connectorAddTenantResult, 0, len(tenants))
+	for _, tenant := range tenants {
+		configSources := map[string]string{}
+		if spec != nil {
+			configSources = spec.ListConfigSources(tenant.ExternalId)
+		}
+
+		tenantResults = append(tenantResults, connectorAddTenantResult{
+			ExternalID: tenant.ExternalId,
+			Config:     configSources,
+		})
 	}
 
-	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "added %s %s\n", system.Name, system.Id); err != nil {
+	return connectorAddResult{
+		ID:      system.Id,
+		Name:    system.Name,
+		Tenants: tenantResults,
+	}
+}
+
+func printConnectorAddResult(cmd *cobra.Command, result connectorAddResult) error {
+	if isJSONRequested(cmd) {
+		return printAsJSON(cmd.OutOrStdout(), result)
+	}
+
+	out := cmd.OutOrStdout()
+	if _, err := fmt.Fprintf(out, "added %s %s\n", result.Name, result.ID); err != nil {
 		return fmt.Errorf("write the result: %w", err)
+	}
+
+	for _, tenant := range result.Tenants {
+		if len(tenant.Config) == 0 {
+			continue
+		}
+
+		parts := make([]string, 0, len(tenant.Config))
+		for _, name := range slices.Sorted(maps.Keys(tenant.Config)) {
+			parts = append(parts, name+"="+tenant.Config[name])
+		}
+
+		if _, err := fmt.Fprintf(out, "  tenant %s: %s\n", tenant.ExternalID, strings.Join(parts, ", ")); err != nil {
+			return fmt.Errorf("write the result: %w", err)
+		}
 	}
 
 	return nil

@@ -2,7 +2,6 @@ package domain
 
 import (
 	"encoding/json"
-	"log/slog"
 	"strings"
 	"testing"
 
@@ -39,9 +38,10 @@ func TestNewConnectorSpec_AcceptsSourceConnector(t *testing.T) {
 	assert.Equal(t, SourceConnector, spec.Type)
 	assert.True(t, spec.SupportsAction(IdentityKind, "employee", "list"))
 
-	listKey := OperationKey(IdentityKind, "employee", "list")
-	assert.Equal(t, []ResolvedEndpoint{{Method: "GET", URL: "https://api.personio.de/v2/persons"}}, spec.ResolveEndpoints(slog.Default())[listKey])
-	assert.Equal(t, map[string]string{"PERSONIO_CLIENT_ID": "client-1"}, spec.ScopedConfigs()[listKey])
+	config, endpoints, err := spec.ResolveOperation(IdentityKind, "employee", "list", "")
+	require.NoError(t, err)
+	assert.Equal(t, []ResolvedEndpoint{{Method: "GET", URL: "https://api.personio.de/v2/persons"}}, endpoints)
+	assert.Equal(t, map[string]string{"PERSONIO_CLIENT_ID": "client-1"}, config)
 }
 
 func TestNewConnectorSpec_RejectsUnknownType(t *testing.T) {

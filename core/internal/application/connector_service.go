@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -35,29 +36,58 @@ func NewConnectorService(connectorRuntime contract.ConnectorRuntime, managedSyst
 	}
 }
 
-// LoadConnectorsOnStartup lists onboarded connectors and compiles each into the runtime cache
-// (resolving its endpoints from the environment). A missing required env var aborts startup
-// (returns an error) so the operator fixes the config before the server runs. A connector with
-// no spec is skipped with an error log.
+// LoadConnectorsOnStartup checks required config for every tenant of every onboarded connector,
+// collects any missing config errors across all systems, and compiles each system once.
+// A connector with no spec is skipped with an error log.
 func (c *ConnectorService) LoadConnectorsOnStartup(ctx context.Context) error {
 	managedSystems, err := c.managedSystemRepository.ListManagedSystems(ctx)
 	if err != nil {
 		return fmt.Errorf("list managed systems: %w", err)
 	}
 
+	var loadable []*domain.ManagedSystem
+	var configErrs []error
 	for _, managedSystem := range managedSystems {
 		if managedSystem.ConnectorSpec == nil {
 			c.logger.Error("skipping connector with no spec", "managedSystemId", managedSystem.Id)
 			continue
 		}
 
-		if missing := managedSystem.ConnectorSpec.MissingRequiredEnvVars(); len(missing) > 0 {
-			return fmt.Errorf("connector %q (%s) missing required env vars %v", managedSystem.Name, managedSystem.Id, missing)
+		if err := c.checkSystemRequiredConfig(ctx, managedSystem); err != nil {
+			configErrs = append(configErrs, err)
+			continue
 		}
 
+		loadable = append(loadable, managedSystem)
+	}
+
+	if len(configErrs) > 0 {
+		return fmt.Errorf("connector config check failed:\n%w", errors.Join(configErrs...))
+	}
+
+	for _, managedSystem := range loadable {
 		c.CompileConnector(ctx, managedSystem.ConnectorUrl, managedSystem.ConnectorHash, managedSystem.ConnectorSpec)
 		c.logger.Info("loading connector", "managedSystemId", managedSystem.Id, "name", managedSystem.Name)
 	}
+
+	return nil
+}
+
+func (c *ConnectorService) checkSystemRequiredConfig(ctx context.Context, managedSystem *domain.ManagedSystem) error {
+	tenants, err := c.managedSystemRepository.ListManagedSystemTenants(ctx, managedSystem.Id)
+	if err != nil {
+		return fmt.Errorf("list tenants for connector %q (%s): %w", managedSystem.Name, managedSystem.Id, err)
+	}
+
+	externalIds := make([]string, 0, len(tenants))
+	for _, tenant := range tenants {
+		externalIds = append(externalIds, tenant.ExternalId)
+	}
+
+	if err := managedSystem.ConnectorSpec.CheckRequiredConfig(externalIds); err != nil {
+		return fmt.Errorf("connector %q (%s): %w", managedSystem.Name, managedSystem.Id, err)
+	}
+
 	return nil
 }
 
@@ -157,11 +187,12 @@ func (c *ConnectorService) Execute(ctx context.Context, connectorName string, ma
 	}
 
 	raw, err := c.connectorRuntime.Execute(ctx, managedSystem.ConnectorUrl, managedSystem.ConnectorHash, domain.ConnectorInvocation{
-		Kind:            operation.Kind(),
-		ManagedResource: managedResource,
-		Type:            operation.Type(),
-		Input:           input,
-		EmailRecipient:  toEmailRecipient(data.Identity),
+		Kind:             operation.Kind(),
+		ManagedResource:  managedResource,
+		Type:             operation.Type(),
+		Input:            input,
+		TenantExternalId: data.Tenant.ExternalId,
+		EmailRecipient:   toEmailRecipient(data.Identity),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("execute connector %s: %w", connectorName, err)

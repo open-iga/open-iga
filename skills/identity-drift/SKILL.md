@@ -83,7 +83,11 @@ The output also has the egress of the connector: `allowedDomains` (the hosts tha
 
 ### 4. Ask the user to fill `.env`
 
-List the `name`, `description` and `required` of every variable in the top-level `config` and in each operation's `config` from the inspect output. Ask the user to put the values in `.env` as `NAME=value` lines, and to keep `.env` out of git. Wait until the user confirms `.env` is ready.
+List the `name`, `description` and `required` of every variable in the top-level `config` and in each operation's `config` from the inspect output.
+
+When a system has two or more tenants, also list the exact tenant-scoped `<VAR>__<TENANT>` names alongside the shared names (where `<TENANT>` is the tenant `externalId` in uppercase with every character outside `A-Z0-9` replaced by `_`). Ask the user which values are shared across all tenants (for example `AWS_REGION`) and which belong to each tenant (for example credentials or role ARNs).
+
+Ask the user to put the values in `.env` as `NAME=value` lines, and to keep `.env` out of git. Note that an empty scoped variable (like `VAR__TENANT=`) does not fall back to the shared `VAR`. Wait until the user confirms `.env` is ready.
 
 ### 5. Start a temporary Postgres container
 
@@ -117,7 +121,9 @@ DATABASE_URL="postgres://openiga:${PW}@127.0.0.1:${PORT##*:}/openiga?sslmode=dis
   open-iga connector add --url "<wasm-url>" --sha "<sha256>" --tenant "<externalId>" --env-file .env --json
 ```
 
-If a required variable is missing, `connector add` names it. Tell the user the missing variable names and wait.
+If a required variable is missing or a scoped variable is empty, `connector add` names it per tenant. Tell the user the missing variable names and wait.
+
+After `connector add --json` succeeds, inspect the `tenants[].config` output (it maps each config name to the resolved environment variable name, never values). Verify that no tenant-specific credential fell back to a shared variable unexpectedly. If one did, stop and tell the user before running identity drift.
 
 ### 7. Run identity drift
 
@@ -152,7 +158,8 @@ Always run this at the end, also after a failure:
 
 | Error | Cause | What to do |
 | ----- | ----- | ---------- |
-| `required config <vars> is not set` | One or more connector env vars are missing. | Give the user the variable names to add to `.env`, then retry. |
+| `required env variables are not set` / `is empty: set a value or remove it` | One or more tenants are missing a required env var, or a scoped `<VAR>__<TENANT>` variable is set to an empty value. | Give the user the exact `<VAR>__<TENANT>` (or shared `<VAR>`) names to set, or ask them to remove empty scoped variables from `.env`, then retry. |
+| `tenant external ids collide when normalized for env vars` | Two tenants of the same system normalize to the same `<TENANT>` env suffix (for example `a-b` and `a_b`, or `Prod` and `prod`). | Ask the user for distinct tenant `externalId` values that normalize to different suffixes. |
 | `connector hash mismatch` | The module sha256 does not match `--sha`. | From `open-iga/plugins`: read `connectors.json` again and use the `url` and `sha256` of the same connector. From another publisher: ask the user to check the URL and the sha256. |
 | System name already exists (`onboard system`) | The connector was already added to this database. | Stop this container and start again with a new, empty database. |
 | `identity drift needs an identity source system` / `needs at least one system with accounts` / `supports only one identity source system` | Wrong mix of connectors added. | Add one `source` and at least one `sink`, in a new database if needed. |

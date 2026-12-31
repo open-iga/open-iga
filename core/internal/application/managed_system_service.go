@@ -35,9 +35,15 @@ func (m *ManagedSystemService) Onboard(ctx context.Context, connectorOnboardId s
 		return nil, fmt.Errorf("connector '%s' in state %s: %w", connectorOnboardId, connectorDetails.Status, domain.ErrConnectorNotOnboardable)
 	}
 
-	if missing := connectorDetails.ConnectorSpec.MissingRequiredEnvVars(); len(missing) > 0 {
-		return nil, fmt.Errorf("connector '%s' missing env vars %v: %w", connectorOnboardId, missing, domain.ErrMissingRequiredEnvVars)
+	externalIds := make([]string, 0, len(tenants))
+	for _, tenant := range tenants {
+		externalIds = append(externalIds, tenant.ExternalId)
 	}
+
+	if err := connectorDetails.ConnectorSpec.CheckRequiredConfig(externalIds); err != nil {
+		return nil, fmt.Errorf("connector '%s': %w", connectorOnboardId, err)
+	}
+
 	managedSystem, err := m.managedSystemRepository.CreateManagedSystem(ctx, connectorDetails.ConnectorSpec.Name, connectorDetails.ConnectorUrl, connectorDetails.ConnectorHash, connectorDetails.ConnectorSpec, tenants)
 	if err != nil {
 		m.logger.Warn("failed to create managed system", "connector", connectorDetails.ConnectorSpec.Name)
@@ -78,10 +84,42 @@ func (m *ManagedSystemService) ListTenants(ctx context.Context, managedSystemId 
 }
 
 func (m *ManagedSystemService) OnboardTenant(ctx context.Context, managedSystemId string, externalId string, name string) (*domain.ManagedSystemTenant, bool, error) {
+	managedSystem, err := m.managedSystemRepository.GetManagedSystem(ctx, managedSystemId)
+	if err != nil {
+		return nil, false, fmt.Errorf("onboard tenant: %w", err)
+	}
+
+	existing, err := m.managedSystemRepository.ListManagedSystemTenants(ctx, managedSystemId)
+	if err != nil {
+		return nil, false, fmt.Errorf("onboard tenant: %w", err)
+	}
+
+	if !hasTenantExternalId(existing, externalId) {
+		if err := domain.CheckTenantEnvSuffixCollision(existing, externalId); err != nil {
+			return nil, false, fmt.Errorf("onboard tenant: %w", err)
+		}
+
+		if managedSystem.ConnectorSpec != nil {
+			if err := managedSystem.ConnectorSpec.CheckRequiredConfig([]string{externalId}); err != nil {
+				return nil, false, fmt.Errorf("onboard tenant: %w", err)
+			}
+		}
+	}
+
 	tenant, created, err := m.managedSystemRepository.CreateManagedSystemTenant(ctx, managedSystemId, externalId, name)
 	if err != nil {
 		return nil, false, fmt.Errorf("onboard tenant: %w", err)
 	}
 
 	return tenant, created, nil
+}
+
+func hasTenantExternalId(tenants []*domain.ManagedSystemTenant, externalId string) bool {
+	for _, tenant := range tenants {
+		if tenant.ExternalId == externalId {
+			return true
+		}
+	}
+
+	return false
 }

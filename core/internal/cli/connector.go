@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"maps"
 	"slices"
 	"strings"
 
@@ -209,17 +208,19 @@ func runConnectorTest(cmd *cobra.Command, flags connectorTestFlags, newRuntime f
 		return err
 	}
 
-	if err := checkOperation(spec, flags); err != nil {
+	tenantExternalID := extractTenantExternalID(input)
+	if err := checkOperation(spec, flags, tenantExternalID); err != nil {
 		return err
 	}
 
 	connectorRuntime.CompileConnector(cmd.Context(), source, hash, spec)
 	output, err := connectorRuntime.Execute(cmd.Context(), source, hash, domain.ConnectorInvocation{
-		Kind:            domain.ConnectorKind(flags.kind),
-		ManagedResource: flags.resource,
-		Type:            flags.action,
-		Input:           input,
-		EmailRecipient:  flags.emailRecipient,
+		Kind:             domain.ConnectorKind(flags.kind),
+		ManagedResource:  flags.resource,
+		Type:             flags.action,
+		Input:            input,
+		TenantExternalId: tenantExternalID,
+		EmailRecipient:   flags.emailRecipient,
 	})
 	if err != nil {
 		return fmt.Errorf("the operation failed: %w", err)
@@ -257,16 +258,66 @@ func loadEnvFile(envFile string) error {
 	return nil
 }
 
+func extractTenantExternalID(input json.RawMessage) string {
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(input, &top); err != nil {
+		return ""
+	}
+
+	rawTenant, ok := top["tenant"]
+	if !ok {
+		return ""
+	}
+
+	var tenant map[string]json.RawMessage
+	if err := json.Unmarshal(rawTenant, &tenant); err != nil {
+		return ""
+	}
+
+	rawID, ok := tenant["id"]
+	if !ok {
+		return ""
+	}
+
+	var id string
+	if err := json.Unmarshal(rawID, &id); err != nil {
+		return ""
+	}
+
+	return id
+}
+
 // checkOperation fails before the run when config is missing or the connector does not declare the operation.
-func checkOperation(spec *domain.ConnectorSpec, flags connectorTestFlags) error {
-	if missing := spec.MissingRequiredEnvVars(); len(missing) > 0 {
-		return fmt.Errorf("required config %s is not set: set each one as an env var or in the --env-file file", strings.Join(missing, ", "))
+func checkOperation(spec *domain.ConnectorSpec, flags connectorTestFlags, tenantExternalID string) error {
+	if err := checkConnectorConfig(spec, tenantExternalID); err != nil {
+		return err
 	}
 
 	operation := domain.OperationKey(domain.ConnectorKind(flags.kind), flags.resource, flags.action)
-	declared := slices.Sorted(maps.Keys(spec.ScopedConfigs()))
+	operations := spec.ListOperations()
+	declared := make([]string, 0, len(operations))
+	for _, op := range operations {
+		declared = append(declared, domain.OperationKey(op.Kind, op.Resource, op.Action))
+	}
+
 	if !slices.Contains(declared, operation) {
 		return fmt.Errorf("the connector declares no operation %s: use one of these as <kind>.<resource>.<action>: %s", operation, strings.Join(declared, ", "))
+	}
+
+	return nil
+}
+
+func checkConnectorConfig(spec *domain.ConnectorSpec, tenantExternalID string) error {
+	if tenantExternalID != "" {
+		if err := spec.CheckRequiredConfig([]string{tenantExternalID}); err != nil {
+			return fmt.Errorf("required config is not set: %w: set each one as an env var or in the --env-file file", err)
+		}
+
+		return nil
+	}
+
+	if missing := spec.MissingRequiredEnvVars(); len(missing) > 0 {
+		return fmt.Errorf("required config %s is not set: set each one as an env var or in the --env-file file", strings.Join(missing, ", "))
 	}
 
 	return nil

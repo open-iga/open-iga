@@ -14,3 +14,8 @@ WHERE id = $1;
 -- name: GetManagedSystemByName :one
 SELECT * FROM managed_system
 WHERE name = $1;
+
+-- name: LockManagedSystem :one
+SELECT id FROM managed_system
+WHERE id = $1
+FOR UPDATE;

@@ -35,16 +35,13 @@ type ConnectorDispatchEnvelope struct {
 
 // connectorEntry is a one-shot future for a compile: ready closes when the compile finishes,
 // after which compiled/err are set and safe to read (the close establishes happens-before).
-// Execute waits on ready instead of racing the background compile. configs and endpoints are
-// resolved synchronously up front (not gated by the compile), keyed by domain.OperationKey:
-// configs are what the dispatcher receives, endpoints gate egress per operation. Both are
-// read-only and shared by every Execute.
+// Execute waits on ready instead of racing the background compile, then resolves config and
+// endpoints per invocation from spec for the invocation's tenant.
 type connectorEntry struct {
-	ready     chan struct{}
-	compiled  *extism.CompiledPlugin
-	err       error
-	configs   map[string]map[string]string
-	endpoints map[string][]domain.ResolvedEndpoint
+	ready    chan struct{}
+	compiled *extism.CompiledPlugin
+	err      error
+	spec     *domain.ConnectorSpec
 }
 
 func NewConnectorRuntime(logger *slog.Logger, emailSender contract.EmailSender) *ConnectorRuntime {
@@ -105,15 +102,10 @@ func cacheKey(connectorURL string, hash string) string {
 	return connectorURL + "@" + hash
 }
 
-// CompileConnector resolves the connector's endpoints from the environment and caches a compiled
-// plugin under url+hash. Called post-approval (onboarding) and at startup — by which point the
-// required env is guaranteed set (MissingRequiredEnvVars), and every endpoint var is required.
-//
-// Endpoints resolve synchronously (fast, and available immediately for egress gating). The
-// CPU-heavy compile — fetch+verify+NewCompiledPlugin — runs in the background on a detached
-// context so startup/onboarding returns fast; the entry is published before it starts, so an
-// Execute arriving mid-compile waits (on ready) rather than missing. A failed compile is dropped
-// so a later call retries. No-op if already cached.
+// CompileConnector caches a compiled plugin under url+hash so all tenants of the same connector
+// share one compile. The CPU-heavy compile runs in the background on a detached context; the
+// entry is published before it starts so Execute waits on ready rather than missing. A failed
+// compile is dropped so a later call retries. No-op if already cached.
 func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL string, hash string, spec *domain.ConnectorSpec) {
 	key := cacheKey(connectorURL, hash)
 	// Execute asks for this on every call, so a cached connector must cost no more than a lookup.
@@ -121,7 +113,7 @@ func (c *ConnectorRuntime) CompileConnector(ctx context.Context, connectorURL st
 		return
 	}
 
-	entry := &connectorEntry{ready: make(chan struct{}), configs: spec.ScopedConfigs(), endpoints: spec.ResolveEndpoints(c.logger), err: nil, compiled: nil}
+	entry := &connectorEntry{ready: make(chan struct{}), spec: spec, err: nil, compiled: nil}
 	if _, loaded := c.connectors.LoadOrStore(key, entry); loaded {
 		return
 	}
@@ -257,13 +249,12 @@ func (c *ConnectorRuntime) Execute(ctx context.Context, connectorURL string, has
 		return nil, fmt.Errorf("connector not compiled for %s: %w", connectorURL, entry.err)
 	}
 
-	// Config is the Host's isolation boundary: the runtime looks it up itself, scoped to this
-	// operation (module + operation config, from env) — never taken from the caller.
-	key := domain.OperationKey(invocation.Kind, invocation.ManagedResource, invocation.Type)
-	config, ok := entry.configs[key]
-	if !ok {
-		return nil, fmt.Errorf("connector %s declares no operation %s", connectorURL, key)
+	// Config and endpoints are resolved per invocation for the invocation's tenant before instantiating WASM.
+	config, endpoints, err := entry.spec.ResolveOperation(invocation.Kind, invocation.ManagedResource, invocation.Type, invocation.TenantExternalId)
+	if err != nil {
+		return nil, fmt.Errorf("connector %s: %w", connectorURL, err)
 	}
+
 	envelope := ConnectorDispatchEnvelope{
 		Kind:            invocation.Kind,
 		ManagedResource: invocation.ManagedResource,
@@ -277,7 +268,7 @@ func (c *ConnectorRuntime) Execute(ctx context.Context, connectorURL string, has
 	}
 
 	// Scope egress to this operation's endpoints: the fetch host function reads them off the ctx.
-	ctx = withAllowedEndpoints(ctx, entry.endpoints[key])
+	ctx = withAllowedEndpoints(ctx, endpoints)
 	ctx = withEmailRecipient(ctx, invocation.EmailRecipient)
 
 	// TODO: do not pass the request context; pass a new context with a timeout. A client

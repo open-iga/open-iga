@@ -82,8 +82,128 @@ func TestConnectorAddCommand(t *testing.T) {
 			"connector", "add", "--url", validURL, "--sha", validSha, "--tenant", "123", "--json")
 
 		require.NoError(t, err, jsonStderr)
-		assert.JSONEq(t, `{"id":"sys-2","name":"aws"}`, jsonStdout)
+		assert.JSONEq(t, `{"id":"sys-2","name":"aws","tenants":[{"externalId":"123","config":{}}]}`, jsonStdout)
 		assert.Empty(t, jsonStderr)
+	})
+
+	t.Run("lists per-tenant resolved config var names for scoped and shared fallback values", func(t *testing.T) {
+		unsetEnvForTest(t, "AWS_REGION__123456789012")
+		unsetEnvForTest(t, "AWS_REGION__987654321098")
+		t.Setenv("AWS_REGION", "us-east-1")
+		t.Setenv("AWS_ACCESS_KEY_ID__123456789012", "key-prod")
+		t.Setenv("AWS_ACCESS_KEY_ID__987654321098", "key-staging")
+
+		ctrl := gomock.NewController(t)
+		t.Cleanup(ctrl.Finish)
+
+		connectorService := testutil.NewMockConnectorService(ctrl)
+		managedSystemService := testutil.NewMockManagedSystemService(ctrl)
+
+		required := true
+		spec := &domain.ConnectorSpec{
+			Name: "aws",
+			Config: []domain.Config{
+				{Name: "AWS_REGION", Required: &required},
+				{Name: "AWS_ACCESS_KEY_ID", Required: &required},
+			},
+		}
+		tenants := []domain.NewTenant{
+			{ExternalId: "123456789012", Name: "Production"},
+			{ExternalId: "987654321098", Name: "987654321098"},
+		}
+
+		connectorService.EXPECT().ValidateByUrl(gomock.Any(), validURL, validSha).Return("onboard-scoped")
+		connectorService.EXPECT().GetOnboardedConnectorDetails(gomock.Any(), "onboard-scoped").
+			Return(&domain.ConnectorValidationResult{
+				Status:        domain.ConnectorValidationSuccess,
+				ConnectorSpec: spec,
+			}, true)
+		managedSystemService.EXPECT().Onboard(gomock.Any(), "onboard-scoped", tenants).
+			Return(&domain.ManagedSystem{Id: "sys-scoped", Name: "aws"}, nil)
+
+		openApp := func(context.Context, *slog.Logger) (*contract.RuntimeApplication, func(), error) {
+			return &contract.RuntimeApplication{
+				ConnectorService:     connectorService,
+				ManagedSystemService: managedSystemService,
+			}, func() {}, nil
+		}
+
+		jsonStdout, jsonStderr, err := executeCommand(t, buildRootCommand("dev", serveNothing, openApp),
+			"connector", "add",
+			"--url", validURL,
+			"--sha", validSha,
+			"--tenant", "123456789012=Production",
+			"--tenant", "987654321098",
+			"--json",
+		)
+
+		require.NoError(t, err, jsonStderr)
+		assert.JSONEq(t, `{
+			"id": "sys-scoped",
+			"name": "aws",
+			"tenants": [
+				{
+					"externalId": "123456789012",
+					"config": {
+						"AWS_REGION": "AWS_REGION",
+						"AWS_ACCESS_KEY_ID": "AWS_ACCESS_KEY_ID__123456789012"
+					}
+				},
+				{
+					"externalId": "987654321098",
+					"config": {
+						"AWS_REGION": "AWS_REGION",
+						"AWS_ACCESS_KEY_ID": "AWS_ACCESS_KEY_ID__987654321098"
+					}
+				}
+			]
+		}`, jsonStdout)
+		assert.NotContains(t, jsonStdout, "us-east-1")
+		assert.NotContains(t, jsonStdout, "key-prod")
+		assert.Empty(t, jsonStderr)
+	})
+
+	t.Run("appends an --env-file hint when onboarding fails with missing required config", func(t *testing.T) {
+		t.Setenv("AWS_REGION", "")
+		t.Setenv("AWS_REGION__123456789012", "")
+
+		ctrl := gomock.NewController(t)
+		t.Cleanup(ctrl.Finish)
+
+		connectorService := testutil.NewMockConnectorService(ctrl)
+		managedSystemService := testutil.NewMockManagedSystemService(ctrl)
+
+		required := true
+		spec := &domain.ConnectorSpec{
+			Name:   "aws",
+			Config: []domain.Config{{Name: "AWS_REGION", Required: &required}},
+		}
+		tenants := []domain.NewTenant{{ExternalId: "123456789012", Name: "123456789012"}}
+
+		connectorService.EXPECT().ValidateByUrl(gomock.Any(), validURL, validSha).Return("onboard-missing")
+		connectorService.EXPECT().GetOnboardedConnectorDetails(gomock.Any(), "onboard-missing").
+			Return(&domain.ConnectorValidationResult{
+				Status:        domain.ConnectorValidationSuccess,
+				ConnectorSpec: spec,
+			}, true)
+		managedSystemService.EXPECT().Onboard(gomock.Any(), "onboard-missing", tenants).
+			Return(nil, spec.CheckRequiredConfig([]string{"123456789012"}))
+
+		openApp := func(context.Context, *slog.Logger) (*contract.RuntimeApplication, func(), error) {
+			return &contract.RuntimeApplication{
+				ConnectorService:     connectorService,
+				ManagedSystemService: managedSystemService,
+			}, func() {}, nil
+		}
+
+		stdout, stderr, err := executeCommand(t, buildRootCommand("dev", serveNothing, openApp),
+			"connector", "add", "--url", validURL, "--sha", validSha, "--tenant", "123456789012")
+
+		require.Error(t, err)
+		assert.Empty(t, stdout)
+		assert.Contains(t, stderr, `tenant "123456789012"`)
+		assert.Contains(t, stderr, "AWS_REGION__123456789012")
+		assert.Contains(t, stderr, "--env-file")
 	})
 
 	t.Run("returns the validation error and does not call Onboard", func(t *testing.T) {
@@ -241,6 +361,19 @@ func TestConnectorAddCommand(t *testing.T) {
 			require.Error(t, err, testCase.args)
 			assert.Contains(t, stderr, testCase.expectedError, testCase.args)
 			assert.False(t, opened, testCase.args)
+		}
+	})
+}
+
+func unsetEnvForTest(t *testing.T, key string) {
+	t.Helper()
+	original, existed := os.LookupEnv(key)
+	require.NoError(t, os.Unsetenv(key))
+	t.Cleanup(func() {
+		if existed {
+			_ = os.Setenv(key, original)
+		} else {
+			_ = os.Unsetenv(key)
 		}
 	})
 }
