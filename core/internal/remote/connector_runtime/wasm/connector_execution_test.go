@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/open-iga/core/internal/domain"
@@ -154,5 +155,75 @@ func TestConnectorRuntime_LocalConnectorFromNewRuntime(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorContains(t, err, path)
 		assert.ErrorContains(t, err, "moved or deleted")
+	})
+
+	t.Run("shares one compile across concurrent tenants with distinct scoped env vars", func(t *testing.T) {
+		t.Setenv("TEST_EMAIL_DOMAIN__ACME_PROD", "prod.example.com")
+		t.Setenv("TEST_EMAIL_DOMAIN__ACME_STAGING", "staging.example.com")
+		path := writeTempConnector(t, wasmData)
+
+		rt := NewConnectorRuntime(testutil.NewTestLogger(), &recordingEmailSender{})
+		t.Cleanup(func() { _ = rt.Close(context.Background()) })
+
+		spec, _, hash, err := rt.ValidateLocalConnector(context.Background(), path, wasmData)
+		require.NoError(t, err)
+		rt.CompileConnector(context.Background(), path, hash, spec)
+
+		var wg sync.WaitGroup
+		var prodOut, stagingOut []byte
+		var prodErr, stagingErr error
+
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			prodOut, prodErr = rt.Execute(context.Background(), path, hash, domain.ConnectorInvocation{
+				Kind:             domain.IdentityKind,
+				ManagedResource:  "person",
+				Type:             "list",
+				Input:            json.RawMessage(`{"tenant":{"id":"acme-prod"}}`),
+				TenantExternalId: "acme-prod",
+			})
+		}()
+		go func() {
+			defer wg.Done()
+			stagingOut, stagingErr = rt.Execute(context.Background(), path, hash, domain.ConnectorInvocation{
+				Kind:             domain.IdentityKind,
+				ManagedResource:  "person",
+				Type:             "list",
+				Input:            json.RawMessage(`{"tenant":{"id":"acme-staging"}}`),
+				TenantExternalId: "acme-staging",
+			})
+		}()
+		wg.Wait()
+
+		require.NoError(t, prodErr)
+		require.NoError(t, stagingErr)
+		assert.Contains(t, string(prodOut), "ada@prod.example.com")
+		assert.Contains(t, string(stagingOut), "ada@staging.example.com")
+	})
+
+	t.Run("fails before instantiating WASM when tenant config is missing", func(t *testing.T) {
+		t.Setenv("TEST_EMAIL_DOMAIN", "shared.example.com")
+		t.Setenv("TEST_EMAIL_DOMAIN__BROKEN_TENANT", "")
+		path := writeTempConnector(t, wasmData)
+
+		rt := NewConnectorRuntime(testutil.NewTestLogger(), nil)
+		t.Cleanup(func() { _ = rt.Close(context.Background()) })
+
+		spec, _, hash, err := rt.ValidateLocalConnector(context.Background(), path, wasmData)
+		require.NoError(t, err)
+		rt.CompileConnector(context.Background(), path, hash, spec)
+
+		_, err = rt.Execute(context.Background(), path, hash, domain.ConnectorInvocation{
+			Kind:             domain.IdentityKind,
+			ManagedResource:  "person",
+			Type:             "list",
+			Input:            json.RawMessage(`{"tenant":{"id":"broken-tenant"}}`),
+			TenantExternalId: "broken-tenant",
+		})
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, domain.ErrMissingRequiredEnvVars)
+		assert.ErrorContains(t, err, "TEST_EMAIL_DOMAIN__BROKEN_TENANT is empty")
 	})
 }
