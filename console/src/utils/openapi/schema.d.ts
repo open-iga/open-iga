@@ -348,6 +348,21 @@ export interface components {
                             default?: string;
                         }[];
                     };
+                    list?: {
+                        endpoints: {
+                            method: string;
+                            url: string;
+                            description: string;
+                        }[];
+                        description: string;
+                        config: {
+                            name: string;
+                            description: string;
+                            required: boolean;
+                            /** @description The value the connector uses when the env var is not set. */
+                            default?: string;
+                        }[];
+                    };
                 };
             };
             entitlements?: {
@@ -747,7 +762,7 @@ export interface operations {
                         error?: string;
                         /** @description The connector spec; set when status is success */
                         connectorSpec?: components["schemas"]["connector-spec"];
-                        /** @description Required env variables the connector needs that the core's environment does not have set. Onboarding is blocked while this is non-empty. */
+                        /** @description Required env variables with no shared (unscoped) value set in the core's environment. Informational only; tenant-scoped VAR__TENANT values are checked when onboarding tenants. */
                         missingEnvVars: string[];
                     };
                 };
@@ -943,6 +958,7 @@ export interface operations {
             401: components["responses"]["unauthenticated-error"];
             404: components["responses"]["not-found-error"];
             409: components["responses"]["conflict-error"];
+            422: components["responses"]["unprocessable-entity-error"];
             500: components["responses"]["internal-server-error"];
         };
     };
