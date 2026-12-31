@@ -87,6 +87,8 @@ func TestConnectorAddCommand(t *testing.T) {
 	})
 
 	t.Run("lists per-tenant resolved config var names for scoped and shared fallback values", func(t *testing.T) {
+		unsetEnvForTest(t, "AWS_REGION__123456789012")
+		unsetEnvForTest(t, "AWS_REGION__987654321098")
 		t.Setenv("AWS_REGION", "us-east-1")
 		t.Setenv("AWS_ACCESS_KEY_ID__123456789012", "key-prod")
 		t.Setenv("AWS_ACCESS_KEY_ID__987654321098", "key-staging")
@@ -359,6 +361,19 @@ func TestConnectorAddCommand(t *testing.T) {
 			require.Error(t, err, testCase.args)
 			assert.Contains(t, stderr, testCase.expectedError, testCase.args)
 			assert.False(t, opened, testCase.args)
+		}
+	})
+}
+
+func unsetEnvForTest(t *testing.T, key string) {
+	t.Helper()
+	original, existed := os.LookupEnv(key)
+	require.NoError(t, os.Unsetenv(key))
+	t.Cleanup(func() {
+		if existed {
+			_ = os.Setenv(key, original)
+		} else {
+			_ = os.Unsetenv(key)
 		}
 	})
 }

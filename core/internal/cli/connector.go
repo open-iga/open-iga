@@ -49,12 +49,6 @@ type sentEmail struct {
 	Body    string `json:"body"`
 }
 
-type connectorInputTenant struct {
-	Tenant struct {
-		ID string `json:"id"`
-	} `json:"tenant"`
-}
-
 // emailRecorder keeps the emails of the connector, so connector test prints them and sends nothing.
 type emailRecorder struct {
 	sentEmails []sentEmail
@@ -265,12 +259,32 @@ func loadEnvFile(envFile string) error {
 }
 
 func extractTenantExternalID(input json.RawMessage) string {
-	var payload connectorInputTenant
-	if err := json.Unmarshal(input, &payload); err != nil {
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(input, &top); err != nil {
 		return ""
 	}
 
-	return payload.Tenant.ID
+	rawTenant, ok := top["tenant"]
+	if !ok {
+		return ""
+	}
+
+	var tenant map[string]json.RawMessage
+	if err := json.Unmarshal(rawTenant, &tenant); err != nil {
+		return ""
+	}
+
+	rawID, ok := tenant["id"]
+	if !ok {
+		return ""
+	}
+
+	var id string
+	if err := json.Unmarshal(rawID, &id); err != nil {
+		return ""
+	}
+
+	return id
 }
 
 // checkOperation fails before the run when config is missing or the connector does not declare the operation.

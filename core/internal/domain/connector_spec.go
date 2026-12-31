@@ -288,7 +288,7 @@ func NewConnectorSpec(customSection []byte) (*ConnectorSpec, error) {
 	return &connectorSpec, nil
 }
 
-func (c *ConnectorSpec) requiredConfigNames() []string {
+func (c *ConnectorSpec) getRequiredConfigNames() []string {
 	seen := map[string]bool{}
 	collect := func(configs []Config) []string {
 		var names []string
@@ -314,18 +314,16 @@ func (c *ConnectorSpec) requiredConfigNames() []string {
 	return append(names, operationLevel...)
 }
 
-// MissingRequiredEnvVars returns the names of required config entries, at module level or on any
-// operation, that the core's environment has unset or empty, matching how endpoint templates
-// treat an empty value. Module-level names come first in declaration order, then operation-level
-// ones sorted. Config entries not marked required are allowed to be absent.
+// MissingRequiredEnvVars returns required config names that are unset or empty in the environment.
+// Module-level names come first in declaration order, then sorted operation-level names.
 func (c *ConnectorSpec) MissingRequiredEnvVars() []string {
-	return c.env.MissingRequired(c.requiredConfigNames())
+	return c.env.MissingRequired(c.getRequiredConfigNames())
 }
 
 // CheckRequiredConfig validates all required config entries (module-level and all operations)
 // for each tenant external id, wrapping ErrMissingRequiredEnvVars on failure.
 func (c *ConnectorSpec) CheckRequiredConfig(externalIds []string) error {
-	return c.env.CheckRequired(c.requiredConfigNames(), externalIds)
+	return c.env.CheckRequired(c.getRequiredConfigNames(), externalIds)
 }
 
 // ListConfigSources returns a map of configName -> resolvedEnvVarName (never values) for every

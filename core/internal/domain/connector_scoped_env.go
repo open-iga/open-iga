@@ -80,7 +80,7 @@ func validateOperationEndpointVars(opKey string, endpoints []Endpoint, declared 
 	return errs
 }
 
-func missingRequiredReason(configName string, externalId string, resolved resolvedEnvVar) string {
+func getMissingRequiredReason(configName string, externalId string, resolved resolvedEnvVar) string {
 	if resolved.found && resolved.value != "" {
 		return ""
 	}
@@ -118,7 +118,7 @@ func (e connectorScopedEnv) listMissingForTenant(required []string, externalId s
 	var missing []string
 	for _, name := range required {
 		resolved := e.resolveVar(name, externalId)
-		if reason := missingRequiredReason(name, externalId, resolved); reason != "" {
+		if reason := getMissingRequiredReason(name, externalId, resolved); reason != "" {
 			missing = append(missing, reason)
 		}
 	}
@@ -131,7 +131,7 @@ func (e connectorScopedEnv) substituteEndpointURL(rawURL string, externalId stri
 	for _, match := range endpointVar.FindAllStringSubmatch(rawURL, -1) {
 		placeholder, name := match[0], match[1]
 		resolved := e.resolveVar(name, externalId)
-		if reason := missingRequiredReason(name, externalId, resolved); reason != "" {
+		if reason := getMissingRequiredReason(name, externalId, resolved); reason != "" {
 			return "", fmt.Errorf("%w: endpoint %q requires %s", ErrMissingRequiredEnvVars, rawURL, reason)
 		}
 
@@ -197,7 +197,7 @@ func (e connectorScopedEnv) ResolveConfig(configs []Config, externalId string) (
 	for _, cfg := range configs {
 		resolved := e.resolveVar(cfg.Name, externalId)
 		if cfg.Required != nil && *cfg.Required {
-			if reason := missingRequiredReason(cfg.Name, externalId, resolved); reason != "" {
+			if reason := getMissingRequiredReason(cfg.Name, externalId, resolved); reason != "" {
 				missing = append(missing, reason)
 				continue
 			}
