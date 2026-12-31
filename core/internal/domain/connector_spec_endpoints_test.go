@@ -171,21 +171,38 @@ func TestListActionIsOptionalButScoped(t *testing.T) {
 
 func TestValidateRejectsInvalidEndpointPlaceholders(t *testing.T) {
 	required := true
-	op := &Operation{
-		Description: "read user",
-		Config:      []Config{},
-		Endpoints:   []Endpoint{endpoint("GET", "https://{{BASE-URL}}/v1")},
-	}
-	spec := &ConnectorSpec{
-		Type:           SourceConnector,
-		Name:           "test",
-		Description:    "test connector",
-		Config:         []Config{{Name: "BASE_URL", Description: "base url", Required: &required}},
-		AllowedDomains: []string{"example.com"},
-		Identities:     map[string]IdentityOperations{"employee": {List: op}},
+	testCases := []struct {
+		name string
+		url  string
+	}{
+		{name: "hyphenated name", url: "https://{{BASE-URL}}/v1"},
+		{name: "extra leading brace", url: "https://example.com/{{{BASE_URL}}/v1"},
+		{name: "extra trailing brace", url: "https://example.com/{{BASE_URL}}}/v1"},
+		{name: "unclosed placeholder", url: "https://example.com/{{BASE_URL/v1"},
+		{name: "unmatched closing braces", url: "https://example.com/BASE_URL}}/v1"},
+		{name: "empty placeholder", url: "https://example.com/{{}}/v1"},
+		{name: "non-breaking space", url: "https://example.com/{{\u00a0BASE_URL}}/v1"},
 	}
 
-	err := spec.Validate()
-	require.Error(t, err)
-	assert.ErrorContains(t, err, `invalid placeholder "{{BASE-URL}}"`)
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			op := &Operation{
+				Description: "read user",
+				Config:      []Config{},
+				Endpoints:   []Endpoint{endpoint("GET", testCase.url)},
+			}
+			spec := &ConnectorSpec{
+				Type:           SourceConnector,
+				Name:           "test",
+				Description:    "test connector",
+				Config:         []Config{{Name: "BASE_URL", Description: "base url", Required: &required}},
+				AllowedDomains: []string{"example.com"},
+				Identities:     map[string]IdentityOperations{"employee": {List: op}},
+			}
+
+			err := spec.Validate()
+			require.Error(t, err)
+			assert.ErrorContains(t, err, "invalid placeholder")
+		})
+	}
 }

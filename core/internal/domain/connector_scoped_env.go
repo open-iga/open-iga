@@ -25,12 +25,8 @@ type resolvedEnvVar struct {
 	scoped       bool
 }
 
-var (
-	// endpointVar matches a valid `{{VAR}}` placeholder in an endpoint URL (e.g. https://sts.{{AWS_REGION}}...).
-	endpointVar = regexp.MustCompile(`{{\s*([A-Za-z0-9_]+)\s*}}`)
-	// endpointPlaceholder matches any `{{...}}` token so unsupported placeholder names are rejected at validation time.
-	endpointPlaceholder = regexp.MustCompile(`{{[^}]*}}`)
-)
+// endpointVar matches a valid `{{VAR}}` placeholder in an endpoint URL (e.g. https://sts.{{AWS_REGION}}...).
+var endpointVar = regexp.MustCompile(`{{\s*([A-Za-z0-9_]+)\s*}}`)
 
 // NormalizeTenantEnvSuffix converts a tenant external id to an env var suffix: uppercased with non-[A-Z0-9] replaced by "_".
 func NormalizeTenantEnvSuffix(externalId string) string {
@@ -73,21 +69,62 @@ func notAppEnvKey(value any) error {
 func validateOperationEndpointVars(opKey string, endpoints []Endpoint, declared map[string]bool) []error {
 	var errs []error
 	for _, endpoint := range endpoints {
-		for _, placeholder := range endpointPlaceholder.FindAllString(endpoint.URL, -1) {
-			match := endpointVar.FindStringSubmatch(placeholder)
-			if match == nil {
-				errs = append(errs, fmt.Errorf("operation %s endpoint %q has invalid placeholder %q: use only letters, digits, and underscores", opKey, endpoint.URL, placeholder))
-				continue
-			}
-
-			varName := match[1]
-			if !declared[varName] {
-				errs = append(errs, fmt.Errorf("operation %s endpoint %q references undeclared config %q", opKey, endpoint.URL, varName))
-			}
-		}
+		errs = append(errs, validateEndpointPlaceholders(opKey, endpoint.URL, declared)...)
 	}
 
 	return errs
+}
+
+func validateEndpointPlaceholders(opKey string, rawURL string, declared map[string]bool) []error {
+	var errs []error
+	for cursor := 0; cursor < len(rawURL); {
+		openOffset := strings.Index(rawURL[cursor:], "{{")
+		closeOffset := strings.Index(rawURL[cursor:], "}}")
+		if closeOffset != -1 && (openOffset == -1 || closeOffset < openOffset) {
+			errs = append(errs, fmt.Errorf("operation %s endpoint %q has invalid placeholder %q: use only letters, digits, and underscores", opKey, rawURL, "}}"))
+			cursor += closeOffset + 2
+			continue
+		}
+
+		if openOffset == -1 {
+			break
+		}
+
+		start := cursor + openOffset
+		nextCursor, err := validateSinglePlaceholder(opKey, rawURL, start, declared)
+		if err != nil {
+			errs = append(errs, err)
+		}
+
+		cursor = nextCursor
+	}
+
+	return errs
+}
+
+func validateSinglePlaceholder(opKey string, rawURL string, start int, declared map[string]bool) (int, error) {
+	endOffset := strings.Index(rawURL[start+2:], "}}")
+	if endOffset == -1 {
+		return len(rawURL), fmt.Errorf("operation %s endpoint %q has invalid placeholder %q: use only letters, digits, and underscores", opKey, rawURL, rawURL[start:])
+	}
+
+	end := start + 2 + endOffset + 2
+	for end < len(rawURL) && rawURL[end] == '}' {
+		end++
+	}
+
+	token := rawURL[start:end]
+	match := endpointVar.FindStringSubmatch(token)
+	if match == nil || match[0] != token {
+		return end, fmt.Errorf("operation %s endpoint %q has invalid placeholder %q: use only letters, digits, and underscores", opKey, rawURL, token)
+	}
+
+	varName := match[1]
+	if !declared[varName] {
+		return end, fmt.Errorf("operation %s endpoint %q references undeclared config %q", opKey, rawURL, varName)
+	}
+
+	return end, nil
 }
 
 func getMissingRequiredReason(configName string, externalId string, resolved resolvedEnvVar) string {
