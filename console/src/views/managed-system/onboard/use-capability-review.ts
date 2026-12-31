@@ -22,7 +22,8 @@ const getOperationSections = (spec: ConnectorSpec): OperationSection[] =>
             { id: 'accountActions', groups: spec.actions ?? {} },
             { id: 'entitlements', groups: spec.entitlements ?? {} },
         ])
-        .exhaustive();
+        .exhaustive()
+        .filter((section) => Object.keys(section.groups).length > 0);
 
 const countOperations = (spec: ConnectorSpec, sections: OperationSection[]) => {
     const operations = sections

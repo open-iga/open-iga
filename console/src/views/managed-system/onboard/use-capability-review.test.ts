@@ -47,4 +47,17 @@ describe('useCapabilityReview', () => {
         expect(result.current.sections.map((section) => section.id)).toEqual(['accountActions', 'entitlements']);
         expect(result.current.counts).toEqual({ operations: 3, endpoints: 3, configs: 1 });
     });
+
+    it('should leave out a section without operations', () => {
+        const spec: ConnectorSpec = {
+            ...baseSpec,
+            type: 'sink',
+            actions: { user: { list: operation('https://iam.amazonaws.com/') } },
+        };
+
+        const { result } = renderHook(() => useCapabilityReview(spec));
+
+        expect(result.current.sections).toEqual([{ id: 'accountActions', groups: spec.actions }]);
+        expect(result.current.counts).toEqual({ operations: 1, endpoints: 1, configs: 1 });
+    });
 });
