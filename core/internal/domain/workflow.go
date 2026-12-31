@@ -29,8 +29,10 @@ const (
 // WorkflowTypeSpec says what the runs of a type do: one step per resource of Kind that declares Action, per tenant.
 // Runs start on DefaultCron or when an admin starts them. A type has at most one active run.
 type WorkflowTypeSpec struct {
-	Action string
-	Kind   ConnectorKind
+	// Feature turns the type on or off. A type that is off does not exist for the API, the queues and the schedules.
+	Feature Feature
+	Action  string
+	Kind    ConnectorKind
 	// DefaultCron is the UTC schedule the engine saves at each launch. Empty means no schedule.
 	DefaultCron string
 	// Public types are the only ones the API shows and starts; the others are built into other runs.
@@ -54,25 +56,34 @@ type WorkflowRun struct {
 }
 
 var workflowTypes = map[WorkflowType]WorkflowTypeSpec{
-	WorkflowTypeDiscovery:        {Action: "discover", Kind: EntitlementKind, DefaultCron: "", Public: false},
-	WorkflowTypeIdentitySync:     {Action: "list", Kind: IdentityKind, DefaultCron: "", Public: false},
-	WorkflowTypeAccountDiscovery: {Action: "list", Kind: AccountActionKind, DefaultCron: "", Public: false},
+	WorkflowTypeDiscovery:        {Feature: FeatureDiscovery, Action: "discover", Kind: EntitlementKind, DefaultCron: "", Public: true},
+	WorkflowTypeIdentitySync:     {Feature: FeatureIdentityDrift, Action: "list", Kind: IdentityKind, DefaultCron: "", Public: false},
+	WorkflowTypeAccountDiscovery: {Feature: FeatureIdentityDrift, Action: "list", Kind: AccountActionKind, DefaultCron: "", Public: false},
 	// A drift run has the steps of identity-sync and account-discovery; its finish step detects the drift.
 	// Only drift writes identity sources and accounts, so no other run changes the rows while it detects.
-	WorkflowTypeIdentityDrift: {Action: "", Kind: "", DefaultCron: "", Public: true},
+	WorkflowTypeIdentityDrift: {Feature: FeatureIdentityDrift, Action: "", Kind: "", DefaultCron: "", Public: true},
 }
 
-// GetWorkflowType is false when no workflow type has the name.
+// GetWorkflowType is false when no enabled workflow type has the name.
 func GetWorkflowType(name string) (WorkflowType, WorkflowTypeSpec, bool) {
 	workflowType := WorkflowType(name)
-	spec, ok := workflowTypes[workflowType]
+	spec, ok := ListWorkflowTypes()[workflowType]
 
 	return workflowType, spec, ok
 }
 
-// ListWorkflowTypes returns a copy of all workflow types.
+// ListWorkflowTypes returns a copy of the workflow types of the enabled features.
 func ListWorkflowTypes() map[WorkflowType]WorkflowTypeSpec {
-	return maps.Clone(workflowTypes)
+	return listWorkflowTypesOf(EnabledFeatures)
+}
+
+func listWorkflowTypesOf(features Features) map[WorkflowType]WorkflowTypeSpec {
+	enabledTypes := maps.Clone(workflowTypes)
+	maps.DeleteFunc(enabledTypes, func(_ WorkflowType, spec WorkflowTypeSpec) bool {
+		return !features[spec.Feature]
+	})
+
+	return enabledTypes
 }
 
 // Validate rejects a step name that is empty, has a "/" or is used twice: the engine joins the run id and the step name with "/".
