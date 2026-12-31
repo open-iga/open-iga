@@ -486,6 +486,10 @@ footer.foot {
 }
 
 @media (max-width: 639px), (max-width: 1023px) and (max-aspect-ratio: 13/10) {
+    .page {
+        --stage: 0.42;
+    }
+
     .copy {
         max-width: 560px;
     }
@@ -515,7 +519,7 @@ footer.foot {
 
     .stage {
         top: 76px;
-        height: calc(var(--vh, 100vh) * 0.42);
+        height: calc(var(--vh, 100vh) * var(--stage));
         z-index: 5;
         background: var(--color-bg);
         box-shadow: 0 14px 22px 4px var(--color-bg);
@@ -529,7 +533,7 @@ footer.foot {
     .stop,
     .stop:last-child {
         height: auto;
-        scroll-margin-top: calc(76px + var(--vh, 100vh) * 0.42);
+        scroll-margin-top: calc(76px + var(--vh, 100vh) * var(--stage));
     }
 
     .hold {
@@ -540,11 +544,30 @@ footer.foot {
         align-items: flex-start;
     }
 
+    /* Tall screens need this height, otherwise the page ends before the last scene appears. */
+    .stop:last-child .hold {
+        min-height: calc((var(--vh, 100vh) * (1 - var(--stage)) - 76px) * 0.65 - 97px);
+        padding-bottom: 24px;
+    }
+
     .h1 {
         font-size: 44px;
     }
 
     .h2 {
         font-size: 36px;
+    }
+}
+
+/* On tablets, one section fills exactly the space below the scene. */
+@media (min-width: 640px) and (max-width: 1023px) and (max-aspect-ratio: 13/10) {
+    .stop:not(:last-child) .hold {
+        min-height: calc(var(--vh, 100vh) * (1 - var(--stage)) - 76px);
+    }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) and (max-aspect-ratio: 13/10) and (min-height: 960px) {
+    .page {
+        --stage: 0.54;
     }
 }
