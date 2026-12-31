@@ -28,8 +28,9 @@ get:
                             missingEnvVars:
                                 type: array
                                 description: >-
-                                    Required env variables the connector needs that the core's environment
-                                    does not have set. Onboarding is blocked while this is non-empty.
+                                    Required env variables with no shared (unscoped) value set in the core's
+                                    environment. Informational only; tenant-scoped VAR__TENANT values are checked
+                                    when onboarding tenants.
                                 items:
                                     type: string
                         required: [status, missingEnvVars]
