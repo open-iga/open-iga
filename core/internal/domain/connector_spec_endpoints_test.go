@@ -168,3 +168,24 @@ func TestListActionIsOptionalButScoped(t *testing.T) {
 		assert.ErrorContains(t, err, "declares no operation account-action.iam-user.list")
 	})
 }
+
+func TestValidateRejectsInvalidEndpointPlaceholders(t *testing.T) {
+	required := true
+	op := &Operation{
+		Description: "read user",
+		Config:      []Config{},
+		Endpoints:   []Endpoint{endpoint("GET", "https://{{BASE-URL}}/v1")},
+	}
+	spec := &ConnectorSpec{
+		Type:           SourceConnector,
+		Name:           "test",
+		Description:    "test connector",
+		Config:         []Config{{Name: "BASE_URL", Description: "base url", Required: &required}},
+		AllowedDomains: []string{"example.com"},
+		Identities:     map[string]IdentityOperations{"employee": {List: op}},
+	}
+
+	err := spec.Validate()
+	require.Error(t, err)
+	assert.ErrorContains(t, err, `invalid placeholder "{{BASE-URL}}"`)
+}
