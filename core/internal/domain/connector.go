@@ -18,10 +18,11 @@ const (
 // config is never the caller's to set; the runtime looks it up itself, scoped to this operation,
 // when it builds the wire envelope.
 type ConnectorInvocation struct {
-	Kind            ConnectorKind
-	ManagedResource string
-	Type            string
-	Input           json.RawMessage
+	Kind             ConnectorKind
+	ManagedResource  string
+	Type             string
+	Input            json.RawMessage
+	TenantExternalId string
 	// EmailRecipient is the identity's address from the DB. The host sends connector emails only to it; the connector never sets it.
 	EmailRecipient string
 }

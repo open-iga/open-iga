@@ -1,11 +1,10 @@
 package domain
 
 import (
-	"log/slog"
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func endpoint(method, url string) Endpoint { return Endpoint{Method: method, URL: url} }
@@ -14,35 +13,80 @@ func specWith(actions map[string]AccountActions, ents map[string]UserEntitlement
 	return &ConnectorSpec{Actions: actions, Entitlements: ents}
 }
 
-func TestResolveEndpoints(t *testing.T) {
-	spec := specWith(
-		map[string]AccountActions{
-			"iam-user": {Create: &Operation{Endpoints: []Endpoint{
-				endpoint("post", "https://sts.{{AWS_REGION}}.amazonaws.com/"),
-				endpoint("POST", "https://iam.amazonaws.com/"),
-			}}},
+func TestResolveOperation_EndpointsAndScoping(t *testing.T) {
+	required := true
+	spec := &ConnectorSpec{
+		Config: []Config{{Name: "AWS_REGION", Required: &required}},
+		Actions: map[string]AccountActions{
+			"iam-user": {Create: &Operation{
+				Config: []Config{{Name: "AWS_USER_MANAGEMENT_ROLE", Required: &required}},
+				Endpoints: []Endpoint{
+					endpoint("post", "https://sts.{{AWS_REGION}}.amazonaws.com/"),
+					endpoint("POST", "https://iam.amazonaws.com/"),
+				},
+			}},
 		},
-		map[string]UserEntitlements{
-			"iam-user-group": {Grant: &Operation{Endpoints: []Endpoint{
-				endpoint("POST", "https://sts.{{AWS_REGION}}.amazonaws.com/"),
-			}}},
+		Entitlements: map[string]UserEntitlements{
+			"iam-user-group": {Grant: &Operation{
+				Config: []Config{{Name: "AWS_ENTITLEMENT_ROLE", Required: &required}},
+				Endpoints: []Endpoint{
+					endpoint("POST", "https://sts.{{AWS_REGION}}.amazonaws.com/"),
+				},
+			}},
 		},
-	)
+	}
 
-	t.Run("substitutes vars and keys endpoints by kind.resource.operation", func(t *testing.T) {
-		t.Setenv("AWS_REGION", "us-east-1")
+	t.Run("resolves different endpoints and config per tenant", func(t *testing.T) {
+		t.Setenv("AWS_REGION__PROD_1", "us-east-1")
+		t.Setenv("AWS_USER_MANAGEMENT_ROLE__PROD_1", "arn:prod-user")
+		t.Setenv("AWS_REGION__EU_WEST", "eu-west-1")
+		t.Setenv("AWS_USER_MANAGEMENT_ROLE__EU_WEST", "arn:eu-user")
 
-		resolved := spec.ResolveEndpoints(slog.Default())
+		prodConfig, prodEndpoints, err := spec.ResolveOperation(AccountActionKind, "iam-user", "create", "prod-1")
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{
+			"AWS_REGION":               "us-east-1",
+			"AWS_USER_MANAGEMENT_ROLE": "arn:prod-user",
+		}, prodConfig)
+		assert.Equal(t, []ResolvedEndpoint{
+			{Method: "POST", URL: "https://sts.us-east-1.amazonaws.com/"},
+			{Method: "POST", URL: "https://iam.amazonaws.com/"},
+		}, prodEndpoints)
 
-		assert.Equal(t, map[string][]ResolvedEndpoint{
-			"account-action.iam-user.create": {
-				{Method: "POST", URL: "https://sts.us-east-1.amazonaws.com/"},
-				{Method: "POST", URL: "https://iam.amazonaws.com/"},
+		euConfig, euEndpoints, err := spec.ResolveOperation(AccountActionKind, "iam-user", "create", "eu-west")
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{
+			"AWS_REGION":               "eu-west-1",
+			"AWS_USER_MANAGEMENT_ROLE": "arn:eu-user",
+		}, euConfig)
+		assert.Equal(t, []ResolvedEndpoint{
+			{Method: "POST", URL: "https://sts.eu-west-1.amazonaws.com/"},
+			{Method: "POST", URL: "https://iam.amazonaws.com/"},
+		}, euEndpoints)
+	})
+
+	t.Run("fails when an operation is not declared", func(t *testing.T) {
+		_, _, err := spec.ResolveOperation(AccountActionKind, "iam-user", "list", "prod-1")
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "declares no operation account-action.iam-user.list")
+	})
+
+	t.Run("fails when an endpoint template var is missing or empty", func(t *testing.T) {
+		optional := false
+		epSpec := &ConnectorSpec{
+			Config: []Config{{Name: "ENDPOINT_HOST", Required: &optional}},
+			Actions: map[string]AccountActions{
+				"iam-user": {Read: &Operation{
+					Endpoints: []Endpoint{endpoint("GET", "https://{{ENDPOINT_HOST}}/users")},
+				}},
 			},
-			"entitlement.iam-user-group.grant": {
-				{Method: "POST", URL: "https://sts.us-east-1.amazonaws.com/"},
-			},
-		}, resolved)
+		}
+		t.Setenv("ENDPOINT_HOST__TENANT_A", "")
+
+		_, _, err := epSpec.ResolveOperation(AccountActionKind, "iam-user", "read", "tenant-a")
+		require.Error(t, err)
+		assert.ErrorIs(t, err, ErrMissingRequiredEnvVars)
+		assert.ErrorContains(t, err, "ENDPOINT_HOST__TENANT_A is empty")
 	})
 
 	t.Run("OperationKey separates the same resource and operation under both kinds", func(t *testing.T) {
@@ -50,12 +94,18 @@ func TestResolveEndpoints(t *testing.T) {
 	})
 }
 
-func TestScopedConfigs(t *testing.T) {
+func TestResolveOperation_ConfigScoping(t *testing.T) {
 	required := true
+	optional := false
 	spec := &ConnectorSpec{
 		Config: []Config{{Name: "AWS_REGION", Required: &required}},
 		Actions: map[string]AccountActions{
-			"iam-user": {Create: &Operation{Config: []Config{{Name: "AWS_USER_MANAGEMENT_ROLE", Required: &required}}}},
+			"iam-user": {Create: &Operation{
+				Config: []Config{
+					{Name: "AWS_USER_MANAGEMENT_ROLE", Required: &required},
+					{Name: "OPTIONAL_FLAG", Required: &optional},
+				},
+			}},
 		},
 		Entitlements: map[string]UserEntitlements{
 			"iam-user-group": {Grant: &Operation{Config: []Config{{Name: "AWS_ENTITLEMENT_ROLE", Required: &required}}}},
@@ -67,28 +117,31 @@ func TestScopedConfigs(t *testing.T) {
 		t.Setenv("AWS_USER_MANAGEMENT_ROLE", "arn:user")
 		t.Setenv("AWS_ENTITLEMENT_ROLE", "arn:ent")
 
-		configs := spec.ScopedConfigs()
+		createConfig, _, err := spec.ResolveOperation(AccountActionKind, "iam-user", "create", "")
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{
+			"AWS_REGION":               "us-east-1",
+			"AWS_USER_MANAGEMENT_ROLE": "arn:user",
+		}, createConfig)
 
-		// An operation's role is scoped out of the other kind's config.
-		assert.Equal(t, map[string]map[string]string{
-			"account-action.iam-user.create": {
-				"AWS_REGION":               "us-east-1",
-				"AWS_USER_MANAGEMENT_ROLE": "arn:user",
-			},
-			"entitlement.iam-user-group.grant": {
-				"AWS_REGION":           "us-east-1",
-				"AWS_ENTITLEMENT_ROLE": "arn:ent",
-			},
-		}, configs)
+		grantConfig, _, err := spec.ResolveOperation(EntitlementKind, "iam-user-group", "grant", "")
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{
+			"AWS_REGION":           "us-east-1",
+			"AWS_ENTITLEMENT_ROLE": "arn:ent",
+		}, grantConfig)
 	})
 
-	t.Run("omits keys absent from the environment", func(t *testing.T) {
+	t.Run("omits optional keys absent from the environment", func(t *testing.T) {
 		t.Setenv("AWS_REGION", "us-east-1")
-		os.Unsetenv("AWS_USER_MANAGEMENT_ROLE")
+		t.Setenv("AWS_USER_MANAGEMENT_ROLE", "arn:user")
 
-		configs := spec.ScopedConfigs()
-
-		assert.Equal(t, map[string]string{"AWS_REGION": "us-east-1"}, configs["account-action.iam-user.create"])
+		config, _, err := spec.ResolveOperation(AccountActionKind, "iam-user", "create", "")
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{
+			"AWS_REGION":               "us-east-1",
+			"AWS_USER_MANAGEMENT_ROLE": "arn:user",
+		}, config)
 	})
 }
 
@@ -100,16 +153,18 @@ func TestListActionIsOptionalButScoped(t *testing.T) {
 		t.Setenv("AWS_USER_MANAGEMENT_ROLE", "arn:user")
 		spec := specWith(map[string]AccountActions{"iam-user": {List: list}}, nil)
 
-		assert.Equal(
-			t,
-			map[string]map[string]string{"account-action.iam-user.list": {"AWS_USER_MANAGEMENT_ROLE": "arn:user"}},
-			spec.ScopedConfigs(),
-		)
+		assert.True(t, spec.SupportsAction(AccountActionKind, "iam-user", "list"))
+		config, _, err := spec.ResolveOperation(AccountActionKind, "iam-user", "list", "")
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{"AWS_USER_MANAGEMENT_ROLE": "arn:user"}, config)
 	})
 
 	t.Run("a spec without list still has no list operation", func(t *testing.T) {
 		spec := specWith(map[string]AccountActions{"iam-user": {Create: list}}, nil)
 
-		assert.NotContains(t, spec.ScopedConfigs(), "account-action.iam-user.list")
+		assert.False(t, spec.SupportsAction(AccountActionKind, "iam-user", "list"))
+		_, _, err := spec.ResolveOperation(AccountActionKind, "iam-user", "list", "")
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "declares no operation account-action.iam-user.list")
 	})
 }
