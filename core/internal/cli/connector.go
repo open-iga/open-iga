@@ -149,7 +149,7 @@ func buildConnectorTestCommand() *cobra.Command {
 }
 
 func buildTestRuntime(logger *slog.Logger, emailSender contract.EmailSender) contract.ConnectorRuntime {
-	return wasm.NewConnectorRuntimeWithCacheDir(logger, emailSender, getCompilationCacheDir(logger))
+	return wasm.NewConnectorRuntimeWithCacheDir(logger, emailSender, getCompilationCacheDir(logger), domain.NewUnrestrictedConnectorSpec)
 }
 
 func buildConnectorTestCommandWithRuntime(newRuntime func(*slog.Logger, contract.EmailSender) contract.ConnectorRuntime) *cobra.Command {

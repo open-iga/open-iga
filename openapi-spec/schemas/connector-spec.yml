@@ -60,6 +60,7 @@ properties:
                 disable: *operation
                 delete: *operation
                 read: *operation
+                list: *operation
     entitlements:
         type: object
         additionalProperties:

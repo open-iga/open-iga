@@ -31,6 +31,7 @@ type ConnectorRuntime struct {
 	compiles          sync.WaitGroup
 	emailSender       contract.EmailSender
 	compilationCache  wazero.CompilationCache
+	parseSpec         domain.ConnectorSpecParser
 }
 
 const (
@@ -126,7 +127,7 @@ func (c *ConnectorRuntime) LoadLocalConnector(path string, wasmData []byte, mani
 		return nil, "", fmt.Errorf("connector exceeds max size of %d bytes", maxConnectorSize)
 	}
 
-	spec, err := domain.NewConnectorSpec(manifest)
+	spec, err := c.parseSpec(manifest)
 	if err != nil {
 		return nil, "", fmt.Errorf("invalid connector spec: %w", err)
 	}
@@ -144,7 +145,7 @@ func (c *ConnectorRuntime) readConnectorSpec(ctx context.Context, connectorURL s
 		return nil, nil, fmt.Errorf("custom section is invalid: %w", err)
 	}
 
-	spec, err := domain.NewConnectorSpec(customSection)
+	spec, err := c.parseSpec(customSection)
 	if err != nil {
 		return nil, nil, fmt.Errorf("invalid connector spec: %w", err)
 	}

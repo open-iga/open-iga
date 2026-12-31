@@ -97,7 +97,7 @@ Disabled accounts and service accounts are not reported. If a system cannot be r
 - Identity drift calls only the `list` operations of a connector. No OpenIGA workflow calls an operation that changes an account.
 - A connector can also declare write operations, for example `disable`. Only `open-iga connector test` can run them, and only when you name the operation.
 - Give OpenIGA credentials that can only read. Then the system itself blocks every change.
-- For now, the AWS connector needs a value for all of its role variables. Identity drift uses only `AWS_USER_DISCOVERY_ROLE`.
+- Operations of disabled features are ignored, not saved, and need no config.
 
 ## Security
 

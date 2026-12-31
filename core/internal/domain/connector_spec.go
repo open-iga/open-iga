@@ -51,25 +51,24 @@ type DeclaredOperation struct {
 }
 
 type AccountActions struct {
-	Create  *Operation `json:"create"`
-	Enable  *Operation `json:"enable"`
-	Disable *Operation `json:"disable"`
-	Delete  *Operation `json:"delete"`
-	Read    *Operation `json:"read"`
-	// List is optional: connectors without it cannot be backfilled.
-	List *Operation `json:"list"`
+	Create  *Operation `json:"create,omitempty"`
+	Enable  *Operation `json:"enable,omitempty"`
+	Disable *Operation `json:"disable,omitempty"`
+	Delete  *Operation `json:"delete,omitempty"`
+	Read    *Operation `json:"read,omitempty"`
+	List    *Operation `json:"list,omitempty"`
 }
 
 type UserEntitlements struct {
-	Discover *Operation `json:"discover"`
-	Grant    *Operation `json:"grant"`
-	Revoke   *Operation `json:"revoke"`
-	Read     *Operation `json:"read"`
+	Discover *Operation `json:"discover,omitempty"`
+	Grant    *Operation `json:"grant,omitempty"`
+	Revoke   *Operation `json:"revoke,omitempty"`
+	Read     *Operation `json:"read,omitempty"`
 }
 
 // IdentityOperations are the operations of a source connector on one resource.
 type IdentityOperations struct {
-	List *Operation `json:"list"`
+	List *Operation `json:"list,omitempty"`
 }
 
 // ConnectorSpec is the manifest the connector SDK builds. A source declares only identities and a sink
@@ -85,6 +84,22 @@ type ConnectorSpec struct {
 	Identities     map[string]IdentityOperations `json:"identities,omitempty"`
 
 	env connectorScopedEnv
+}
+
+// ConnectorSpecParser decodes and validates the manifest of a connector.
+type ConnectorSpecParser func(manifest []byte) (*ConnectorSpec, error)
+
+// connectorTypeKinds are the kinds of operations that a connector type declares.
+var connectorTypeKinds = map[ConnectorType][]ConnectorKind{
+	SourceConnector: {IdentityKind},
+	SinkConnector:   {AccountActionKind, EntitlementKind},
+}
+
+// connectorKindSections names the manifest section of a kind in error messages.
+var connectorKindSections = map[ConnectorKind]string{
+	AccountActionKind: "account actions",
+	EntitlementKind:   "entitlements",
+	IdentityKind:      "identities",
 }
 
 var templateUrl = regexp.MustCompile(`^https?://[\w.\-{}]+(/.*)?$`)
@@ -128,31 +143,37 @@ func (o Operation) Validate() error {
 	)
 }
 
+// Validate checks each declared operation. Which operations are required depends on the enabled features.
+// TODO: restore validation.Required on these fields when FeatureWrite is also supported.
 func (a AccountActions) Validate() error {
 	return validation.ValidateStruct(
 		&a,
-		validation.Field(&a.Create, validation.Required),
-		validation.Field(&a.Enable, validation.Required),
-		validation.Field(&a.Disable, validation.Required),
-		validation.Field(&a.Delete, validation.Required),
-		validation.Field(&a.Read, validation.Required),
+		validation.Field(&a.Create),
+		validation.Field(&a.Enable),
+		validation.Field(&a.Disable),
+		validation.Field(&a.Delete),
+		validation.Field(&a.Read),
+		validation.Field(&a.List),
 	)
 }
 
+// TODO: restore validation.Required on these fields when FeatureWrite is also supported.
 func (e UserEntitlements) Validate() error {
 	return validation.ValidateStruct(
 		&e,
-		validation.Field(&e.Discover, validation.Required),
-		validation.Field(&e.Grant, validation.Required),
-		validation.Field(&e.Revoke, validation.Required),
-		validation.Field(&e.Read, validation.Required),
+		validation.Field(&e.Discover),
+		validation.Field(&e.Grant),
+		validation.Field(&e.Revoke),
+		validation.Field(&e.Read),
 	)
 }
 
+// TODO: restore validation.Required on List when FeatureWrite is also supported.
 func (i IdentityOperations) Validate() error {
-	return validation.ValidateStruct(&i, validation.Field(&i.List, validation.Required))
+	return validation.ValidateStruct(&i, validation.Field(&i.List))
 }
 
+// Validate checks everything the connector declares, but not which operations it must declare.
 func (c *ConnectorSpec) Validate() error {
 	structErr := validation.ValidateStruct(
 		c,
@@ -199,23 +220,98 @@ func (c *ConnectorSpec) validateResourceNames() error {
 	return errors.Join(errs...)
 }
 
-// validateOperationSections checks that a connector declares the operations of its type and no others.
-// The sections of the other type may be absent or empty.
+// validateOperationSections rejects operations of the other connector type. Those sections may be absent or empty.
 func (c *ConnectorSpec) validateOperationSections() error {
 	switch c.Type {
 	case SourceConnector:
-		return errors.Join(
-			errorIf(len(c.Identities) == 0, "a source connector must declare identities"),
-			errorIf(len(c.Actions) > 0 || len(c.Entitlements) > 0, "a source connector cannot declare account actions or entitlements"),
-		)
+		return errorIf(len(c.Actions) > 0 || len(c.Entitlements) > 0, "a source connector cannot declare account actions or entitlements")
 	case SinkConnector:
-		return errors.Join(
-			errorIf(len(c.Actions) == 0 || len(c.Entitlements) == 0, "a sink connector must declare account actions and entitlements"),
-			errorIf(len(c.Identities) > 0, "a sink connector cannot declare identities"),
-		)
+		return errorIf(len(c.Identities) > 0, "a sink connector cannot declare identities")
 	}
 
 	return nil
+}
+
+// keepEnabledOperations removes the operations of disabled features. A resource stays, also with no operation left,
+// so validateRequiredOperations can report what it misses. A kind with no enabled operation is removed.
+func (c *ConnectorSpec) keepEnabledOperations(features Features) {
+	for resource, actions := range c.Actions {
+		c.Actions[resource] = AccountActions{
+			Create:  features.keepEnabled(AccountActionKind, "create", actions.Create),
+			Enable:  features.keepEnabled(AccountActionKind, "enable", actions.Enable),
+			Disable: features.keepEnabled(AccountActionKind, "disable", actions.Disable),
+			Delete:  features.keepEnabled(AccountActionKind, "delete", actions.Delete),
+			Read:    features.keepEnabled(AccountActionKind, "read", actions.Read),
+			List:    features.keepEnabled(AccountActionKind, "list", actions.List),
+		}
+	}
+
+	for resource, entitlements := range c.Entitlements {
+		c.Entitlements[resource] = UserEntitlements{
+			Discover: features.keepEnabled(EntitlementKind, "discover", entitlements.Discover),
+			Grant:    features.keepEnabled(EntitlementKind, "grant", entitlements.Grant),
+			Revoke:   features.keepEnabled(EntitlementKind, "revoke", entitlements.Revoke),
+			Read:     features.keepEnabled(EntitlementKind, "read", entitlements.Read),
+		}
+	}
+
+	for resource, identities := range c.Identities {
+		c.Identities[resource] = IdentityOperations{List: features.keepEnabled(IdentityKind, "list", identities.List)}
+	}
+
+	if len(features.listEnabledActions(AccountActionKind)) == 0 {
+		c.Actions = nil
+	}
+
+	if len(features.listEnabledActions(EntitlementKind)) == 0 {
+		c.Entitlements = nil
+	}
+
+	if len(features.listEnabledActions(IdentityKind)) == 0 {
+		c.Identities = nil
+	}
+}
+
+// validateRequiredOperations checks that every resource declares every enabled operation of its kind.
+func (c *ConnectorSpec) validateRequiredOperations(features Features) error {
+	kinds, ok := connectorTypeKinds[c.Type]
+	if !ok {
+		return nil
+	}
+
+	var errs []error
+	usesConnectorType := false
+	for _, kind := range kinds {
+		actions := features.listEnabledActions(kind)
+		if len(actions) == 0 {
+			continue
+		}
+
+		usesConnectorType = true
+		errs = append(errs, c.validateRequiredActions(kind, actions))
+	}
+
+	if !usesConnectorType {
+		return fmt.Errorf("no enabled feature uses a %s connector", c.Type)
+	}
+
+	return errors.Join(errs...)
+}
+
+func (c *ConnectorSpec) validateRequiredActions(kind ConnectorKind, actions []string) error {
+	resources := c.ListResources(kind)
+	if len(resources) == 0 {
+		return fmt.Errorf("a %s connector must declare %s", c.Type, connectorKindSections[kind])
+	}
+
+	var errs []error
+	for _, resource := range resources {
+		for _, action := range actions {
+			errs = append(errs, errorIf(!c.SupportsAction(kind, resource, action), fmt.Sprintf("operation %s is required", OperationKey(kind, resource, action))))
+		}
+	}
+
+	return errors.Join(errs...)
 }
 
 func errorIf(failed bool, message string) error {
@@ -224,26 +320,6 @@ func errorIf(failed bool, message string) error {
 	}
 
 	return nil
-}
-
-// SupportsResource is true when the connector has operations of the kind on the resource.
-func (c *ConnectorSpec) SupportsResource(kind ConnectorKind, resource string) bool {
-	switch kind {
-	case AccountActionKind:
-		_, ok := c.Actions[resource]
-
-		return ok
-	case EntitlementKind:
-		_, ok := c.Entitlements[resource]
-
-		return ok
-	case IdentityKind:
-		_, ok := c.Identities[resource]
-
-		return ok
-	}
-
-	return false
 }
 
 // ListResources returns the resources that have operations of the kind, sorted so the same spec gives the same list.
@@ -272,17 +348,48 @@ func (c *ConnectorSpec) SupportsAction(kind ConnectorKind, resource string, acti
 	return declared
 }
 
-// NewConnectorSpec decodes the custom section byte and returns the connector spec
-func NewConnectorSpec(customSection []byte) (*ConnectorSpec, error) {
-	var connectorSpec ConnectorSpec
+// NewConnectorSpec decodes the manifest, keeps only the operations of the enabled features and validates them.
+func NewConnectorSpec(manifest []byte) (*ConnectorSpec, error) {
+	return newConnectorSpecWithFeatures(manifest, EnabledFeatures)
+}
 
-	dec := json.NewDecoder(bytes.NewReader(customSection))
-	if err := dec.Decode(&connectorSpec); err != nil {
-		return nil, fmt.Errorf("invalid connector spec: %w", err)
+// NewUnrestrictedConnectorSpec keeps every declared operation and requires none, so developers can test any operation.
+func NewUnrestrictedConnectorSpec(manifest []byte) (*ConnectorSpec, error) {
+	connectorSpec, err := decodeConnectorSpec(manifest)
+	if err != nil {
+		return nil, err
 	}
 
 	if err := connectorSpec.Validate(); err != nil {
 		return nil, fmt.Errorf("connector spec validation failed: %w", err)
+	}
+
+	return connectorSpec, nil
+}
+
+func newConnectorSpecWithFeatures(manifest []byte, features Features) (*ConnectorSpec, error) {
+	connectorSpec, err := decodeConnectorSpec(manifest)
+	if err != nil {
+		return nil, err
+	}
+
+	// Check the sections before the disabled operations are removed, else a wrong section could disappear unseen.
+	if err := connectorSpec.validateOperationSections(); err != nil {
+		return nil, fmt.Errorf("connector spec validation failed: %w", err)
+	}
+
+	connectorSpec.keepEnabledOperations(features)
+	if err := errors.Join(connectorSpec.Validate(), connectorSpec.validateRequiredOperations(features)); err != nil {
+		return nil, fmt.Errorf("connector spec validation failed: %w", err)
+	}
+
+	return connectorSpec, nil
+}
+
+func decodeConnectorSpec(manifest []byte) (*ConnectorSpec, error) {
+	var connectorSpec ConnectorSpec
+	if err := json.NewDecoder(bytes.NewReader(manifest)).Decode(&connectorSpec); err != nil {
+		return nil, fmt.Errorf("invalid connector spec: %w", err)
 	}
 
 	return &connectorSpec, nil

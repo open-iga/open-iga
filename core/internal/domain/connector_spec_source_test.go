@@ -94,7 +94,7 @@ func TestNewConnectorSpec_ChecksSectionsAgainstTheType(t *testing.T) {
 			"a source connector must declare identities",
 		},
 		{"sink with identities", sinkManifest, "a sink connector cannot declare identities"},
-		{"sink without account actions", sinkManifest, "a sink connector must declare account actions and entitlements"},
+		{"sink without account actions", strings.Replace(sinkManifest, `"identities": {`, `"unused": {`, 1), "a sink connector must declare account actions"},
 	}
 
 	for _, test := range tests {

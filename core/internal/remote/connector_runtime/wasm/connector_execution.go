@@ -53,13 +53,15 @@ func NewConnectorRuntime(logger *slog.Logger, emailSender contract.EmailSender) 
 		compiles:          sync.WaitGroup{},
 		emailSender:       emailSender,
 		compilationCache:  nil,
+		parseSpec:         domain.NewConnectorSpec,
 	}
 }
 
 // NewConnectorRuntimeWithCacheDir creates a runtime with an on-disk compilation cache for short-lived CLI runs.
-func NewConnectorRuntimeWithCacheDir(logger *slog.Logger, emailSender contract.EmailSender, cacheDir string) *ConnectorRuntime {
+func NewConnectorRuntimeWithCacheDir(logger *slog.Logger, emailSender contract.EmailSender, cacheDir string, parseSpec domain.ConnectorSpecParser) *ConnectorRuntime {
 	runtime := NewConnectorRuntime(logger, emailSender)
 	runtime.compilationCache = openCompilationCache(cacheDir, logger)
+	runtime.parseSpec = parseSpec
 
 	return runtime
 }

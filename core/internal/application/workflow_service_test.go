@@ -184,7 +184,7 @@ func TestWorkflowService_GetWorkflow(t *testing.T) {
 		spec, err := svc.GetWorkflow(ctx, "identity-drift")
 
 		require.NoError(t, err)
-		assert.Equal(t, domain.WorkflowTypeSpec{Action: "", Kind: "", DefaultCron: "", Public: true}, spec)
+		assert.Equal(t, domain.WorkflowTypeSpec{Feature: domain.FeatureIdentityDrift, Action: "", Kind: "", DefaultCron: "", Public: true}, spec)
 	})
 
 	t.Run("fails for a workflow that is not built in or not public", func(t *testing.T) {

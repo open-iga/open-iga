@@ -38,7 +38,7 @@ Use the open-iga connector SDK (`@open-iga/connector-sdk`) to build connectors. 
 - The connector URL must use HTTPS. open-iga blocks private (RFC 1918 and IPv6 unique local), loopback, link-local, multicast and unspecified addresses, also after a redirect. It does not block shared address space (`100.64.0.0/10`). An internal registry on a blocked address does not work.
 - The module can be at most 32 MiB. Validation stops after 2 minutes.
 - The sha256 of the downloaded module must match `connectorSha`. Send `connectorSha` as bare lowercase hex, without a `sha256:` prefix. Only the console removes that prefix for you.
-- A sink connector must declare account actions (`create`, `enable`, `disable`, `delete`, `read`; `list` is optional) and entitlements (`discover`, `grant`, `revoke`, `read`). It cannot declare identities.
+- A sink connector must declare account actions (`list` on every account resource) and cannot declare identities. Operations of disabled features (`create`, `enable`, `disable`, `delete`, `read` on account actions, and all entitlement operations) are ignored: open-iga does not save them, cannot run them, and does not check their config.
 - A source connector must declare identities (`list`). It cannot declare account actions or entitlements.
 - A resource name cannot have a `/`. open-iga rejects the manifest, so the connector cannot be onboarded.
 - The connector gets its config only from environment variables of the open-iga server. A config name cannot be one of the variables of open-iga itself, for example `DATABASE_URL`.
@@ -79,6 +79,9 @@ Use the open-iga connector SDK (`@open-iga/connector-sdk`) to build connectors. 
 | `failed`: `connector exceeds max size` | The module is larger than 32 MiB. | Make the module smaller. |
 | `failed`: `failed to find custom section` | The module has no `openiga:manifest` section. | Build the connector with the SDK, or write the section with your toolchain. |
 | `failed`: `connector spec validation failed` | The manifest is not valid (for example, a config name contains `__` or ends in `_`, or an endpoint `{{VAR}}` is not declared in `config`). | Fix the connector definition and build again. |
+| `failed`: `operation <kind>.<resource>.<action> is required` | A resource does not declare an operation of an enabled feature (for example `account-action.<resource>.list`). | Add the operation to the resource and build again. |
+| `failed`: `a sink connector must declare account actions` / `a sink connector must declare entitlements` / `a source connector must declare identities` | A connector is missing a section that an enabled feature needs. | Add the section for that connector type and build again. |
+| `failed`: `no enabled feature uses a sink connector` / `no enabled feature uses a source connector` | No enabled feature uses that connector type. | Enable a feature that uses it, or onboard a connector of an enabled type. |
 | `404` on `getConnectorOnboardingRequestDetails` | The onboarding id does not exist, or open-iga restarted. | Call `onboardConnector` again. |
 | `404` on `onboardManagedSystem` | The onboarding id does not exist, validation did not succeed, or a required env var is missing or empty for a tenant. | Read the message. Set each missing `<VAR>__<TENANT>` (or shared `<VAR>`) or remove empty scoped variables, then try again. |
 | `409` on `onboardManagedSystem` | A managed system with the same name exists. | Change the name in the manifest. |
