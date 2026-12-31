@@ -2,6 +2,9 @@
 
 Static marketing site for OpenIGA, built with Vite, React, and TypeScript.
 
+> [!NOTE]
+> The design of this website was developed in several iterations with LLMs. The code is generated completely by LLMs, because it has no real impact on users.
+
 ## Edit content
 
 All visible text lives in `content/` as Markdown files with YAML frontmatter:
@@ -24,6 +27,6 @@ Run from `website/` (or use `task website:<name>` from the repository root):
 - `bun run typecheck`: typecheck `src/` and `build/`.
 - `bun run lint`: run the linter on `src/` and `build/`.
 - `bun run pretty`: format `src/` and `build/`.
-- `bun run test`: run unit tests for content parsing.
+- `bun run test`: run the unit tests.
 - `bun run build`: build and prerender the static site into `dist/`.
 - `bun run preview`: serve `dist/` locally.
