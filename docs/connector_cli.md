@@ -6,7 +6,7 @@ summary: `open-iga connector inspect` lists the operations, config, endpoints an
 
 ## Purpose
 
-Developers and LLMs test a connector before they publish it, or inspect a published connector before onboarding it. The CLI runs the connector the same way as the core does in production, so a test that passes in the CLI passes in production.
+Developers and LLMs test a connector before they publish it, or inspect a published connector before onboarding it. The CLI runs the connector the same way as the core does in production, except that `connector test` can also run operations of disabled features.
 
 ## Terms
 
@@ -14,11 +14,11 @@ Developers and LLMs test a connector before they publish it, or inspect a publis
 
 ## How it works
 
-Run `open-iga connector inspect` first to find the operations and the config of a connector. Pass `--wasm` for a local file, or `--url` and `--sha` for an HTTPS URL. It validates the manifest and runs no operation.
+Run `open-iga connector inspect` first to find the operations and the config of a connector. Pass `--wasm` for a local file, or `--url` and `--sha` for an HTTPS URL. It validates the manifest, shows only the operations of the enabled features, and runs no operation.
 
 For `--url`, pass `--sha` with the 64-character hex sha256 from the publisher (for the open-iga connectors, the `.wasm.hash.txt` file of the GitHub release). open-iga downloads the module over HTTPS (up to 32 MiB), blocks non-public addresses, and verifies the sha256 before reading, caching or running the module, the same as connector onboarding (see `connector-onboarding`).
 
-`open-iga connector test` runs an operation:
+`open-iga connector test` runs any declared operation, including operations of disabled features:
 
 1. open-iga reads the env file given with `--env-file`. Env vars that are already set win.
 2. open-iga reads the module from `--wasm`, or downloads and verifies it from `--url` with `--sha`, and validates its manifest. When the module's sha256 is already in the user cache (`open-iga/connector-manifests`), open-iga reuses the cached manifest and skips WASM validation.

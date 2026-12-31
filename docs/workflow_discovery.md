@@ -27,7 +27,7 @@ Discovery fills the entitlement catalog. The catalog is the list of entitlements
 
 - `discovery` is a built-in workflow. An admin cannot create, change or delete it. Only the built-in workflows exist.
 - Discovery reads only entitlements of sink connectors. The [identity sync workflow](workflow_identity_sync.md) reads identities from source connectors, and the [account discovery workflow](workflow_account_discovery.md) reads accounts from sink connectors.
-- `discovery` is internal. It has no schedule, and the API does not show or start it.
+- `discovery` is disabled by its feature flag. It has no schedule, and the API does not show or start it.
 - A failed step does not stop the other steps. A failed step is not retried.
 - If no managed system has an entitlement resource with `discover`, open-iga does not start a run.
 - open-iga adds and updates entitlements in the catalog. It does not remove an entitlement that is gone from the system.
