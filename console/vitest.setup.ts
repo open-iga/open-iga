@@ -4,6 +4,7 @@ import { mockServer } from './src/test-utils/msw';
 vi.mock('sonner', () => ({
     toast: {
         error: vi.fn(),
+        success: vi.fn(),
     },
 }));
 
