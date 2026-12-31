@@ -97,47 +97,99 @@ func (m *ManagedSystemRepository) rollback(ctx context.Context, tx pgx.Tx) {
 	}
 }
 
-// CreateManagedSystemTenant is idempotent: if a tenant with the same external id
-// already exists for the managed system, the existing row is returned with created=false.
+// CreateManagedSystemTenant serializes tenant creation per managed system, rejects normalized env suffix collisions,
+// and returns the existing row with created=false when externalID already exists.
 func (m *ManagedSystemRepository) CreateManagedSystemTenant(ctx context.Context, managedSystemID string, externalID string, name string) (tenant *domain.ManagedSystemTenant, created bool, err error) {
 	id, err := uuid.Parse(managedSystemID)
 	if err != nil {
 		return nil, false, fmt.Errorf("%w: %s", domain.ErrManagedSystemNotFound, managedSystemID)
 	}
 
-	row, err := m.queries.CreateManagedSystemTenant(ctx, db.CreateManagedSystemTenantParams{
+	tx, err := m.pool.Begin(ctx)
+	if err != nil {
+		return nil, false, fmt.Errorf("begin managed system tenant transaction: %w", err)
+	}
+	defer m.rollback(ctx, tx)
+
+	queries := m.queries.WithTx(tx)
+	if err = lockManagedSystem(ctx, queries, id, managedSystemID); err != nil {
+		return nil, false, err
+	}
+
+	existing, err := checkExistingTenantBeforeCreate(ctx, queries, id, externalID)
+	if err != nil {
+		return nil, false, err
+	}
+
+	if existing != nil {
+		return existing, false, nil
+	}
+
+	row, err := queries.CreateManagedSystemTenant(ctx, db.CreateManagedSystemTenantParams{
 		ManagedSystemID: id,
 		ExternalID:      externalID,
 		Name:            name,
 	})
-	if err == nil {
-		return row.ToDomain(), true, nil
+	if err != nil {
+		return nil, false, toCreateTenantError(err, managedSystemID, name)
 	}
 
+	if err := tx.Commit(ctx); err != nil {
+		return nil, false, fmt.Errorf("commit managed system tenant: %w", err)
+	}
+
+	return row.ToDomain(), true, nil
+}
+
+func lockManagedSystem(ctx context.Context, queries *db.Queries, id uuid.UUID, managedSystemID string) error {
+	if _, err := queries.LockManagedSystem(ctx, id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("%w: %s", domain.ErrManagedSystemNotFound, managedSystemID)
+		}
+
+		return fmt.Errorf("lock managed system: %w", err)
+	}
+
+	return nil
+}
+
+func checkExistingTenantBeforeCreate(ctx context.Context, queries *db.Queries, managedSystemID uuid.UUID, externalID string) (*domain.ManagedSystemTenant, error) {
+	rows, err := queries.ListManagedSystemTenants(ctx, managedSystemID)
+	if err != nil {
+		return nil, fmt.Errorf("list managed system tenants: %w", err)
+	}
+
+	tenants := make([]*domain.ManagedSystemTenant, len(rows))
+	for i := range rows {
+		tenant := rows[i].ToDomain()
+		if tenant.ExternalId == externalID {
+			return tenant, nil
+		}
+
+		tenants[i] = tenant
+	}
+
+	if err := domain.CheckTenantEnvSuffixCollision(tenants, externalID); err != nil {
+		return nil, fmt.Errorf("check tenant env suffix collision: %w", err)
+	}
+
+	return nil, nil
+}
+
+func toCreateTenantError(err error, managedSystemID string, name string) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
 		switch pgErr.Code {
 		case pgForeignKeyViolation:
-			return nil, false, fmt.Errorf("%w: %s", domain.ErrManagedSystemNotFound, managedSystemID)
+			return fmt.Errorf("%w: %s", domain.ErrManagedSystemNotFound, managedSystemID)
 		case pgUniqueViolation:
-			// A clashing name (distinct external id) is a real conflict, not an idempotent retry.
 			if pgErr.ConstraintName == "idx_unique_managed_system_tenant_name" {
-				return nil, false, fmt.Errorf("%w: %s", domain.ErrTenantNameExists, name)
+				return fmt.Errorf("%w: %s", domain.ErrTenantNameExists, name)
 			}
-			// Same external id in the same system: idempotent, return the existing row.
-			existing, getErr := m.queries.GetManagedSystemTenantByExternalId(ctx, db.GetManagedSystemTenantByExternalIdParams{
-				ManagedSystemID: id,
-				ExternalID:      externalID,
-			})
-			if getErr != nil {
-				m.logger.Error("failed to get existing managed system tenant by external ID", "error", getErr)
-				return nil, false, fmt.Errorf("failed to fetch existing managed system tenant: %w", getErr)
-			}
-			return existing.ToDomain(), false, nil
 		}
 	}
 
-	return nil, false, fmt.Errorf("failed to create managed system tenant: %w", err)
+	return fmt.Errorf("failed to create managed system tenant: %w", err)
 }
 
 func (m *ManagedSystemRepository) GetManagedSystem(ctx context.Context, managedSystemID string) (*domain.ManagedSystem, error) {
