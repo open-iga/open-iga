@@ -540,6 +540,12 @@ footer.foot {
         align-items: flex-start;
     }
 
+    /* Tall screens need this height, otherwise the page ends before the last scene appears. */
+    .stop:last-child .hold {
+        min-height: calc(var(--vh, 100vh) * 0.58 - 560px);
+        padding-bottom: 24px;
+    }
+
     .h1 {
         font-size: 44px;
     }
