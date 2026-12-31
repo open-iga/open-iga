@@ -31,8 +31,7 @@ type ConnectorRuntime interface {
 	ValidateLocalConnector(ctx context.Context, path string, wasmData []byte) (*domain.ConnectorSpec, []byte, string, error)
 	// LoadLocalConnector registers an already-validated local WASM module from its cached manifest bytes.
 	LoadLocalConnector(path string, wasmData []byte, manifest []byte) (*domain.ConnectorSpec, string, error)
-	// CompileConnector resolves endpoints from the environment and caches a compiled connector for
-	// url+hash. Called post-approval and at startup, once the env is guaranteed complete.
+	// CompileConnector caches a compiled connector for url+hash. Called post-approval and at startup.
 	CompileConnector(ctx context.Context, url string, hash string, spec *domain.ConnectorSpec)
 	// Execute runs one invocation on the connector cached for url+hash, returning its raw JSON output.
 	Execute(ctx context.Context, url string, hash string, invocation domain.ConnectorInvocation) ([]byte, error)

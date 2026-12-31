@@ -51,7 +51,11 @@ func (h *Handler) OnboardManagedSystemTenant(ctx context.Context, request genera
 			return generated.OnboardManagedSystemTenant404JSONResponse{Message: err.Error()}, nil
 		}
 
-		if errors.Is(err, domain.ErrTenantNameExists) {
+		if errors.Is(err, domain.ErrMissingRequiredEnvVars) {
+			return generated.OnboardManagedSystemTenant422JSONResponse{Message: err.Error()}, nil
+		}
+
+		if errors.Is(err, domain.ErrTenantNameExists) || errors.Is(err, domain.ErrTenantEnvSuffixCollision) {
 			return generated.OnboardManagedSystemTenant409JSONResponse{Message: err.Error()}, nil
 		}
 

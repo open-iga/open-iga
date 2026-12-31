@@ -158,6 +158,36 @@ func TestHandler_OnboardManagedSystemTenant(t *testing.T) {
 		assert.JSONEq(t, `{"id": "tenant-id"}`, rec.Body.String())
 	})
 
+	t.Run("returns 422 when required env vars are missing for the tenant", func(t *testing.T) {
+		router, managedSystemServiceMock := setupRouterWithMockManagedSystemService(t)
+		managedSystemServiceMock.EXPECT().
+			OnboardTenant(gomock.Any(), "system-id", "realm-a", "Realm A").
+			Return(nil, false, domain.ErrMissingRequiredEnvVars)
+
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+		assert.JSONEq(t, `{"message": "required env variables are not set on the core"}`, rec.Body.String())
+	})
+
+	t.Run("returns 409 when the tenant external id collides on env var suffix", func(t *testing.T) {
+		router, managedSystemServiceMock := setupRouterWithMockManagedSystemService(t)
+		managedSystemServiceMock.EXPECT().
+			OnboardTenant(gomock.Any(), "system-id", "realm-a", "Realm A").
+			Return(nil, false, domain.ErrTenantEnvSuffixCollision)
+
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		assert.Equal(t, http.StatusConflict, rec.Code)
+		assert.JSONEq(t, `{"message": "tenant external ids collide when normalized for env vars"}`, rec.Body.String())
+	})
+
 	t.Run("returns 201 with the tenant id when a new tenant is onboarded", func(t *testing.T) {
 		router, managedSystemServiceMock := setupRouterWithMockManagedSystemService(t)
 		managedSystemServiceMock.EXPECT().
