@@ -51,6 +51,7 @@ The connector runtime runs connector code safely. A connector is code from outsi
 | ----- | ----- | ---------- |
 | `connector not loaded` | The connector is not onboarded, or it was not compiled yet. | Onboard the connector. Check the start logs. |
 | `connector not compiled` | The download, the sha256 check or the compile failed. | Check that the URL works and the file did not change. |
-| `declares no operation` | The manifest does not declare the operation, or the operation's feature is disabled. | Declare the operation in the connector and onboard it again, or enable its feature. |
+| `declares no operation` | The manifest does not declare the operation, or the operation's feature is disabled. | Declare the operation in the connector and onboard it again. If the feature is disabled, enable it in a release and onboard the connector again. Restarting Core does not apply the change. |
+
 | `connector dispatch failed` | The connector returned an `error`, ran out of memory or ran longer than 60 seconds. | Read the message. Fix the connector. |
 | `sendEmail` result code `1` | No identity, SMTP not set, or the payload is not valid. | Read the open-iga logs. |
