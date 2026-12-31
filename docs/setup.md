@@ -36,7 +36,7 @@ This doc tells how to start open-iga and which configuration it needs.
 - `HOST_URL` is the URL where users open the console. The Google callback goes to a console page.
 - `open-iga serve` serves both the API (`/api` and `/api/*`) and the embedded console (all other paths, falling back to `index.html` for SPA routes) on `PORT`. Both share the same origin, which the `SameSite=Lax` and `Secure` session cookie needs.
 - `open-iga serve` reads the env file given with `--env-file` (default `.env`). A variable that is already set in the environment wins over the file. If open-iga cannot read the file, it skips it.
-- Connector variables, for example `AWS_REGION`, go in the same environment. See `connector-onboarding`.
+- Connector variables, for example `AWS_REGION` or tenant-scoped `AWS_ACCESS_KEY_ID__123456789012`, go in the same environment. See `connector-onboarding`.
 - SMTP is optional: no `SMTP_*` variable is required. For now no connector operation sends an email, so SMTP has no effect. Without `SMTP_HOST`, open-iga does not send emails, so connectors cannot send credentials. If `SMTP_HOST` is set, `SMTP_FROM` is required. open-iga uses STARTTLS on `SMTP_PORT` (default `587`). If the server does not support STARTTLS, open-iga does not send. The exception is an SMTP server on `localhost`, `127.0.0.1` or `::1`: open-iga then sends without TLS.
 - OpenTelemetry is optional. Set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` to export each signal. An empty value disables that signal.
 - The workflow engine uses the same database, in the schema `dbos`. If it cannot start, open-iga tries again every 10 seconds. The workflow API fails until it starts.
@@ -64,6 +64,6 @@ This doc tells how to start open-iga and which configuration it needs.
 | Start fails: `invalid configuration` | A required variable is missing, or a value is not valid (for example `HOST_URL` is not a URL). | Run `open-iga env`. Set the variable. |
 | Start fails: `ADMIN_USER is required` | No admin exists and `ADMIN_USER_EMAIL` is not set. | Set `ADMIN_USER_EMAIL`. |
 | Start fails: `error running migration` | open-iga cannot reach the database, or a migration failed. | Check `DATABASE_URL` and the database. |
-| Start fails: `missing required env vars` | An onboarded connector needs a variable that is not set. | Set the variable. |
+| Start fails: `missing required env vars` / `connector config check failed` | An onboarded connector needs a variable that is not set, or a scoped `<VAR>__<TENANT>` variable is empty for a tenant. | Set `<VAR>__<TENANT>` (or shared `<VAR>`) or remove empty scoped variables. |
 | Google shows `redirect_uri_mismatch` | The redirect URI in GCP does not match `HOST_URL/auth/google/callback`. | Add the exact URI to the OAuth client. |
 | `500` `workflow engine is not ready` | The workflow engine has not started yet. | Wait, then check the database. |

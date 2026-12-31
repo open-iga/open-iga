@@ -28,7 +28,7 @@ For `--url`, pass `--sha` with the 64-character hex sha256 from the publisher (f
 
 ## Rules and limits
 
-- `connector inspect` and `connector test` need no database and no core env vars. `connector add` saves the connector as a managed system and needs `DATABASE_URL` (see `connector-onboarding`).
+- `connector inspect` and `connector test` need no database and no core env vars. `connector add` saves the connector as a managed system, validates required config per tenant, and needs `DATABASE_URL` (see `connector-onboarding`).
 - `connector inspect`, `connector test` and `connector add` accept either `--wasm` or `--url`, not both. `--url` requires `--sha` (bare 64-character hex sha256 from the publisher), HTTPS on a public address, and a module up to 32 MiB. `--sha` cannot be used with `--wasm`.
 - Use `--wasm` only for a connector that you built yourself. open-iga trusts the local file and does not check it against a sha256 from the publisher. For a connector from the internet, use `--url` with `--sha`; do not download it and pass it with `--wasm`.
 - A local connector added with `connector add --wasm` must stay at the same path and must not change after it is added. Later commands read the file from that path and check its sha256.
@@ -46,7 +46,7 @@ For `--url`, pass `--sha` with the 64-character hex sha256 from the publisher (f
   - Output on success, to stdout: `{"name", "type", "description", "sha256", "allowedDomains", "config", "operations": [{"kind", "resource", "action", "description", "endpoints", "config"}]}`. The top-level `config` applies to all operations.
 - CLI: `open-iga connector test (--wasm <path> | --url <https-url> --sha <sha256>) --kind <kind> --resource <resource> --action <action> [--input <json> | --input -] [--email-recipient <email>] [--env-file <path>] [--verbose]`
   - Pass either `--wasm` or `--url` with `--sha`, not both.
-  - `--input` is the operation input as JSON. The default is `{}`. `-` reads it from stdin.
+  - `--input` is the operation input as JSON. The default is `{}`. `-` reads it from stdin. When `tenant.id` is present in `--input`, open-iga resolves tenant-scoped env vars (`<VAR>__<TENANT>`, then `<VAR>`, then the manifest `default`); without `tenant.id`, it uses only unscoped vars.
   - `--verbose` also prints the runtime info logs to stderr. Without it, stderr has only warnings and errors.
   - Output on success, to stdout: `{"output": <connector output>, "sentEmails": [{"to", "subject", "body"}]}`.
 - Exit codes: `0` success, `1` error. On an error, stderr has the cause and what to do.
@@ -69,7 +69,7 @@ For `--url`, pass `--sha` with the 64-character hex sha256 from the publisher (f
 | `failed to fetch connector` | The host is not public, or the network failed. | Use a public HTTPS URL and check that it works. |
 | `unexpected status 404 fetching connector` | The URL returned HTTP 404 (not found). | Check that the connector URL and release version exist. |
 | `connector exceeds max size` | The module is larger than 32 MiB. | Make the module smaller. |
-| `required config ... is not set` | The connector needs config that is not in the env. | Set the env var, or add it to the `--env-file` file. |
+| `required config ... is not set` / `required env variables are not set` | The connector needs config that is not set, or a scoped `<VAR>__<TENANT>` variable is empty. | Set the env var (or remove an empty scoped var), or update the `--env-file` file. |
 | `the connector declares no operation ...` | The kind, resource or action is wrong. | Use one of the operations that the error lists. |
 | `is not a valid connector` | The file is not a WASM module, or its manifest is missing or not valid. | Build the connector with the connector SDK. |
 | `--input is not valid JSON` | The input cannot be parsed. | Pass a JSON object. |

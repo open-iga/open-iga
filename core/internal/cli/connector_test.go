@@ -98,6 +98,18 @@ func TestConnectorTestCommand(t *testing.T) {
 		assert.Contains(t, stdout, `Password: S3cret!pw`)
 	})
 
+	t.Run("uses tenant-scoped env vars when --input contains tenant.id", func(t *testing.T) {
+		isolateValidationCache(t)
+		t.Setenv("TEST_EMAIL_DOMAIN", "")
+		t.Setenv("TEST_EMAIL_DOMAIN__ACME", "acme.example.com")
+
+		stdout, stderr, err := runConnectorTestCommand(t, "", buildPersonListArgs(buildTestConnector(t),
+			"--input", `{"tenant":{"id":"acme"}}`)...)
+
+		require.NoError(t, err, stderr)
+		assert.Contains(t, stdout, `"email": "ada@acme.example.com"`)
+	})
+
 	t.Run("skips wasm validation and reuses compiled wasm on repeat runs of an unchanged module", func(t *testing.T) {
 		isolateValidationCache(t)
 		t.Setenv("TEST_EMAIL_DOMAIN", "example.com")

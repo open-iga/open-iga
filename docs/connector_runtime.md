@@ -29,7 +29,7 @@ The connector runtime runs connector code safely. A connector is code from outsi
 
 - Each operation can use at most 50 MiB of memory and 60 seconds.
 - The connector has no direct network access. All requests go through `fetch` (see `egress.md`).
-- The connector gets only the config that the manifest declares for the operation (see `connector-onboarding`).
+- The connector gets only the config that the manifest declares for the operation, resolved for the running tenant (`<VAR>__<TENANT>`, then `<VAR>`, then the manifest `default` for optional config). An empty scoped variable does not fall back to `<VAR>` (see `connector-onboarding`).
 - `sendEmail` sends a credentials email only to the identity of the operation. The connector cannot choose the recipient.
 - The email uses a fixed template with these fields: `system`, `loginUrl`, `username`, `password`, `passwordChangeRequired` and `reason` (`reenabled` for an account that is enabled again).
 - `sendEmail` fails if the operation has no identity or SMTP is not set (see `setup`). The connector gets only a result code, not the cause. open-iga logs the cause.
