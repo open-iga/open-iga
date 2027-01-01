@@ -20,7 +20,7 @@ const TILT = 52;
 const TURN = -25;
 const SCENE_WIDTH = 1130;
 const SCENE_HEIGHT = 940;
-const PHONE_WIDTHS = [860, 1170, 1170, 1160, 880, 1000, 820] as const;
+const PHONE_WIDTHS = [860, 1170, 1170, 1160, 1060, 1000, 900] as const;
 
 export function clamp(value: number, min = 0, max = 1): number {
     return Math.max(min, Math.min(max, value));
@@ -96,7 +96,7 @@ export function computeTargetPosition(
 
 export function computeCopyOpacity(position: number, index: number, isWide: boolean): number {
     if (!isWide) {
-        return 1;
+        return Math.round(position) === index ? 1 : 0.25;
     }
 
     return clamp(1.3 - 4.6 * Math.abs(position - index));

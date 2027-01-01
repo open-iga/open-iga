@@ -55,7 +55,8 @@ describe('camera', () => {
     it('computes copy opacity and reduced-motion position stepping', () => {
         expect(computeCopyOpacity(1, 1, true)).toBe(1);
         expect(computeCopyOpacity(1.5, 1, true)).toBe(0);
-        expect(computeCopyOpacity(1.5, 1, false)).toBe(1);
+        expect(computeCopyOpacity(1, 1, false)).toBe(1);
+        expect(computeCopyOpacity(2, 1, false)).toBe(0.25);
 
         expect(stepPosition(0.2, 1.4, 0.016, true)).toBe(1);
         expect(stepPosition(-1, 2.3, 0.016, false)).toBe(2.3);

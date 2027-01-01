@@ -132,7 +132,6 @@ export type NextContent = {
     secondaryAction: LinkItem;
     scene: {
         layers: RoadmapLayer[];
-        moreLabel: string;
     };
 };
 

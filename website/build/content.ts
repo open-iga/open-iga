@@ -397,7 +397,6 @@ function parseNext(contentDir: string, file: string): NextContent {
         secondaryAction: readLink(file, frontmatter, 'secondaryAction'),
         scene: {
             layers,
-            moreLabel: readString(file, scene, 'moreLabel', 'scene'),
         },
     };
 }

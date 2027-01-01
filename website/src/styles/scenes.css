@@ -70,9 +70,7 @@
 .ground > i {
     position: absolute;
     inset: -60px;
-    background:
-        linear-gradient(var(--color-grid) 1px, transparent 1px) 0 0 / 60px 60px,
-        linear-gradient(90deg, var(--color-grid) 1px, transparent 1px) 0 0 / 60px 60px;
+    background: radial-gradient(circle, var(--color-dot) 2.6px, transparent 3.4px) 0 0 / 60px 60px;
 }
 
 /* Paused while hidden, so only the scene on screen uses the phone. */
@@ -168,9 +166,7 @@
     }
 
     .ground > i {
-        background:
-            linear-gradient(var(--color-grid-small) 3px, transparent 3px) 0 0 / 60px 60px,
-            linear-gradient(90deg, var(--color-grid-small) 3px, transparent 3px) 0 0 / 60px 60px;
+        background-image: radial-gradient(circle, var(--color-dot-small) 4px, transparent 5px);
     }
 }
 
@@ -646,9 +642,9 @@
 /* Next scene */
 .next-layer {
     box-sizing: border-box;
-    width: 560px;
+    width: 620px;
     height: 360px;
-    padding: 0 34px 24px;
+    padding: 0 34px 20px;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
@@ -680,29 +676,6 @@
     color: var(--color-text-strong);
 }
 
-.next-more {
-    white-space: nowrap;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 18px;
-    font-size: 29px;
-    line-height: 1.3;
-    font-weight: 600;
-}
-
-.next-more-dots {
-    display: flex;
-    gap: 14px;
-}
-
-.next-more-dot {
-    width: 13px;
-    height: 13px;
-    border-radius: 50%;
-    background: var(--color-primary-light);
-}
-
 @media (min-width: 640px) and (max-width: 1023px) and (min-aspect-ratio: 1301/1000) {
     .g .sub {
         display: none;
@@ -725,6 +698,17 @@
 
     .g .mid {
         font-size: 34px;
+    }
+
+    .g .next-layer .big {
+        white-space: nowrap;
+        font-size: 34px;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+    }
+
+    .g .next-layer-detail {
+        font-size: 25px;
     }
 }
 

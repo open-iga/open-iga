@@ -8,9 +8,7 @@ type NextSceneProps = {
 
 export function NextScene({ scene }: NextSceneProps) {
     const count = scene.layers.length;
-    const stepZ = count <= 4 ? 90 : Math.max(55, Math.round(270 / (count - 1)));
-    const topZ = count <= 1 ? 20 : 115 + (count - 2) * stepZ;
-    const moreDelay = `${Number(Math.max(0.5, count * 0.12 + 0.02).toFixed(2))}s`;
+    const stepZ = count <= 5 ? 90 : Math.max(55, Math.round(360 / (count - 1)));
 
     return (
         <div className="g stopg">
@@ -22,7 +20,7 @@ export function NextScene({ scene }: NextSceneProps) {
                     <>
                         <span className="big">
                             {layer.name}
-                            {layer.detail ? <span className="sub next-layer-detail">{layer.detail}</span> : null}
+                            {layer.detail ? <span className="next-layer-detail">{layer.detail}</span> : null}
                         </span>
                         <span
                             className={
@@ -48,18 +46,6 @@ export function NextScene({ scene }: NextSceneProps) {
                     </div>
                 );
             })}
-
-            <div
-                className="it face next-more"
-                style={{ '--x': '55px', '--y': '48px', '--z': `${topZ - 5}px`, '--t': moreDelay } as CssVars}
-            >
-                <span className="next-more-dots">
-                    <span className="next-more-dot" />
-                    <span className="next-more-dot" />
-                    <span className="next-more-dot" />
-                </span>
-                <span className="mid">{scene.moreLabel}</span>
-            </div>
         </div>
     );
 }

@@ -23,8 +23,9 @@
     --color-box-mid-top: #151a1a;
     --color-box-mid-side: #0d1111;
     --color-box-mid-edge: #080b0b;
-    --color-grid: #222525;
-    --color-grid-small: #141616;
+
+    --color-dot: #3a4343;
+    --color-dot-small: #333b3b;
 
     --color-border: #3f3f46;
     --color-border-dashed: #71717a;
