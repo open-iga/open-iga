@@ -1,0 +1,4 @@
+# Only PRs that change nothing outside website/ get the label.
+website:
+    - changed-files:
+          - any-glob-to-all-files: 'website/**'

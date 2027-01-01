@@ -17,6 +17,7 @@ import {
     type CameraState,
     type StopMeasure,
 } from './camera.ts';
+import { watchSwipes, type SwipeStop } from './swipe.ts';
 
 type WireElements = {
     group: HTMLElement;
@@ -48,7 +49,9 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
 
         const stage = root.querySelector<HTMLElement>('.stage');
 
-        if (!stage) {
+        const header = root.querySelector<HTMLElement>('.head');
+
+        if (!stage || !header) {
             return;
         }
 
@@ -57,9 +60,9 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
         const stops = Array.from(root.querySelectorAll<HTMLElement>('.stop'));
         const linkGroups = Array.from(stage.querySelectorAll<HTMLElement>('.link'));
         const base = linkGroups[0];
-        const grid = base?.querySelector<HTMLElement>('.ground i');
+        const dots = base?.querySelector<HTMLElement>('.ground i');
 
-        if (!base || !grid) {
+        if (!base || !dots) {
             return;
         }
 
@@ -78,6 +81,7 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
             .map((stop) => stop.querySelector<HTMLElement>('.copy'))
             .filter((copy): copy is HTMLElement => copy !== null);
         const navLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.head .nav a'));
+        const progressMarks = Array.from(stage.querySelectorAll<HTMLElement>('.progress > i'));
         const { tilt, turn } = computeCamera(0, 0, 0, true, 0);
         stage.style.setProperty('--rx', `${tilt}deg`);
         stage.style.setProperty('--rz', `${turn}deg`);
@@ -112,6 +116,9 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
             if (nearest !== markedStop) {
                 markedStop = nearest;
                 markCurrentLink(navLinks, nearest);
+                progressMarks.forEach((mark, index) => {
+                    mark.dataset.current = String(index === nearest);
+                });
             }
         };
 
@@ -167,7 +174,7 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
             const transform = formatFlatTransform(computeCamera(1, stageWidth, stageHeight, isWide, maxWideWidth));
             base.style.visibility = 'visible';
             base.style.transform = transform;
-            grid.style.translate = '';
+            dots.style.translate = '';
 
             wires.forEach((wire) => {
                 wire.group.style.visibility = wire === behind || wire === ahead ? 'visible' : 'hidden';
@@ -237,7 +244,7 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
             lastTime = now;
             position = stepPosition(position, target, dt, calmQuery.matches);
             placeScene();
-            grid.style.translate = `0 ${-((position * JOURNEY_STEP) % 60)}px`;
+            dots.style.translate = `0 ${-((position * JOURNEY_STEP) % 60)}px`;
 
             if (position !== target && !calmQuery.matches) {
                 rafId = window.requestAnimationFrame(draw);
@@ -263,7 +270,7 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
 
             stageWidth = stage.offsetWidth;
             stageHeight = stage.offsetHeight;
-            scrollOffset = isWide ? 0 : 76 + stageHeight;
+            scrollOffset = isWide ? 0 : header.offsetHeight + stageHeight;
             viewHeight = document.documentElement.clientHeight - scrollOffset;
             measures = stops.map((stop) => ({
                 top: stop.getBoundingClientRect().top + window.scrollY,
@@ -281,7 +288,22 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
             measureLayout(false);
         };
 
+        const getSwipeStops = (): SwipeStop[] => {
+            const pageEnd = document.documentElement.scrollHeight - window.innerHeight;
+            const swipeStops = stops.map((element, index) => {
+                const scrollY = Math.min((measures[index]?.top ?? 0) - scrollOffset, pageEnd);
+                const textHeight = element.querySelector<HTMLElement>('.hold')?.offsetHeight ?? 0;
+                const hiddenHeight = textHeight - viewHeight;
+
+                return { element, scrollY, endScrollY: scrollY + (hiddenHeight > 2 ? hiddenHeight : 0) };
+            });
+            const footer = root.querySelector<HTMLElement>('.foot');
+
+            return footer ? [...swipeStops, { element: footer, scrollY: pageEnd, endScrollY: pageEnd }] : swipeStops;
+        };
+
         measureLayout(true);
+        const stopWatchingSwipes = watchSwipes(getSwipeStops);
 
         const observer = new ResizeObserver(handleResize);
         observer.observe(root);
@@ -293,6 +315,7 @@ export function useJourney(rootRef: RefObject<HTMLDivElement | null>): void {
             window.cancelAnimationFrame(rafId);
             window.clearTimeout(settleTimer);
             observer.disconnect();
+            stopWatchingSwipes();
             window.removeEventListener('resize', handleResize);
             window.removeEventListener('scroll', kick);
             calmQuery.removeEventListener('change', kick);

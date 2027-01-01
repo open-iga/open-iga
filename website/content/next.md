@@ -12,11 +12,13 @@ scene:
       status: In beta
     - name: Grant and revoke
       status: Later
-    - name: Offboarding
+    - name: Self-service
+      detail: With approvals and audit logs
       status: Later
-    - name: JML flows
+    - name: JML
       detail: Joiner, mover, leaver
       status: Later
-  moreLabel: Many more governance workflows
+    - name: Many more governance flows
+      status: Later
 ---
 We’re building a full governance tool: who has access, why, and when it should end. The beta is how we find out if the first piece earns your trust.

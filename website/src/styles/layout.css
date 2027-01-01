@@ -24,6 +24,7 @@ button {
 
 .page {
     --vh: 100vh;
+    overflow-x: clip;
     background: var(--color-bg);
     color: var(--color-text);
     font-family: var(--font-sans);
@@ -201,10 +202,13 @@ header.head::before {
 .stop {
     position: relative;
     height: calc(var(--vh, 100vh) * 1.8);
+    /* The snap area is one screen high, so a swipe cannot end in the middle of a stop. */
+    scroll-margin-bottom: calc(var(--vh, 100vh) * -0.8);
 }
 
 .stop:last-child {
     height: auto;
+    scroll-margin-bottom: 0;
 }
 
 .hold {
@@ -332,6 +336,10 @@ header.head::before {
     color: var(--color-primary-light);
     font-size: 16px;
     font-weight: 600;
+}
+
+.progress {
+    display: none;
 }
 
 footer.foot {
@@ -486,12 +494,22 @@ footer.foot {
 }
 
 @media (max-width: 639px), (max-width: 1023px) and (max-aspect-ratio: 13/10) {
+    /* The scene gets the height that the longest text (344px) does not need. */
     .page {
-        --stage: 0.42;
+        --head: 64px;
+        --stage: clamp(
+            var(--vh, 100vh) * 0.34,
+            var(--vh, 100vh) - var(--head) - 344px,
+            min(var(--vh, 100vh) * 0.56, 105vw)
+        );
     }
 
     .copy {
         max-width: 560px;
+    }
+
+    header.head {
+        height: var(--head);
     }
 
     header.head::before {
@@ -499,7 +517,7 @@ footer.foot {
     }
 
     footer.foot {
-        padding: 28px 20px;
+        padding: 20px;
     }
 
     .prompt {
@@ -518,11 +536,11 @@ footer.foot {
     }
 
     .stage {
-        top: 76px;
-        height: calc(var(--vh, 100vh) * var(--stage));
+        top: var(--head);
+        height: var(--stage);
         z-index: 5;
         background: var(--color-bg);
-        box-shadow: 0 14px 22px 4px var(--color-bg);
+        box-shadow: 0 6px 12px 0 var(--color-bg);
     }
 
     .stage::after {
@@ -530,44 +548,110 @@ footer.foot {
             linear-gradient(transparent 80%, var(--color-bg)), linear-gradient(var(--color-bg) 8%, transparent 20%);
     }
 
+    .progress {
+        position: absolute;
+        z-index: 1;
+        left: 50%;
+        bottom: 4px;
+        translate: -50% 0;
+        display: flex;
+        gap: 6px;
+    }
+
+    .progress > i {
+        width: 8px;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--color-border);
+        transition:
+            width 0.4s,
+            background-color 0.4s;
+    }
+
+    .progress > i[data-current='true'] {
+        width: 28px;
+        background: var(--color-primary-light);
+    }
+
     .stop,
     .stop:last-child {
         height: auto;
-        scroll-margin-top: calc(76px + var(--vh, 100vh) * var(--stage));
+        scroll-margin-top: calc(var(--head) + var(--stage));
+        scroll-margin-bottom: 0;
     }
 
+    /* One section fills exactly the space below the scene. */
     .hold {
         position: static;
-        height: auto;
-        min-height: calc(var(--vh, 100vh) * 0.62);
-        padding: 28px 20px 72px;
-        align-items: flex-start;
-    }
-
-    /* Tall screens need this height, otherwise the page ends before the last scene appears. */
-    .stop:last-child .hold {
-        min-height: calc((var(--vh, 100vh) * (1 - var(--stage)) - 76px) * 0.65 - 97px);
-        padding-bottom: 24px;
+        min-height: calc(var(--vh, 100vh) - var(--head) - var(--stage));
+        padding: 20px;
     }
 
     .h1 {
-        font-size: 44px;
+        font-size: clamp(32px, 10vw, 48px);
     }
 
     .h2 {
-        font-size: 36px;
+        font-size: clamp(30px, 8.7vw, 42px);
+    }
+
+    .copy-body p,
+    .copy--hero .copy-body p {
+        margin-top: 16px;
+        font-size: 18px;
+    }
+
+    .copy-note,
+    .copy--hero .copy-note {
+        margin-top: 14px;
+        font-size: 15px;
+    }
+
+    .copy-actions,
+    .copy--next .copy-actions,
+    .pbox {
+        margin-top: 20px;
+    }
+
+    .copy--next .copy-actions {
+        margin-top: 12px;
+    }
+
+    .copy-actions {
+        gap: 8px;
+    }
+
+    .btn-primary,
+    .btn-secondary,
+    .btn-prompt {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        min-height: 48px;
+        padding: 10px clamp(10px, 3.6vw, 22px);
+        font-size: clamp(15px, 4vw, 17px);
     }
 }
 
-/* On tablets, one section fills exactly the space below the scene. */
-@media (min-width: 640px) and (max-width: 1023px) and (max-aspect-ratio: 13/10) {
-    .stop:not(:last-child) .hold {
-        min-height: calc(var(--vh, 100vh) * (1 - var(--stage)) - 76px);
+/* One swipe moves one section. swipe.ts selects the section where a swipe can end. */
+@media (pointer: coarse) {
+    html {
+        scroll-snap-type: y mandatory;
+    }
+
+    .stop {
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+    }
+
+    footer.foot {
+        scroll-snap-align: end;
     }
 }
 
-@media (min-width: 640px) and (max-width: 1023px) and (max-aspect-ratio: 13/10) and (min-height: 960px) {
-    .page {
-        --stage: 0.54;
+@media (prefers-reduced-motion: reduce) {
+    .progress > i {
+        transition: none;
     }
 }

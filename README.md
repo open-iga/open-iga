@@ -7,7 +7,7 @@
 Website: [openiga.dev](https://openiga.dev/)
 
 > [!NOTE]
-> **Status: beta, read-only.** Today, OpenIGA finds identity drift. It compares the people in your HR system with the accounts in your apps, and reports accounts of people who left the company (orphaned accounts) and accounts that belong to nobody. It does not change any account. See [what read-only means](#what-read-only-means).
+> OpenIGA is getting ready for its beta release in January 2027.
 
 ## Why OpenIGA
 

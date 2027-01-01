@@ -6,7 +6,8 @@
             "initial-version": "0.1.0",
             "include-component-in-tag": false,
             "bump-minor-pre-major": true,
-            "changelog-type": "github"
+            "changelog-type": "github",
+            "exclude-paths": ["website"]
         }
     }
 }

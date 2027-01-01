@@ -1,0 +1,5 @@
+# GitHub writes the release notes and can only leave out PRs by label.
+changelog:
+    exclude:
+        labels:
+            - website

@@ -20,6 +20,7 @@ type AppProps = {
 type CopyTarget = 'top' | 'end';
 
 const WIRE_INDICES = [0, 1, 2, 3, 4, 5] as const;
+const STOP_INDICES = [0, 1, 2, 3, 4, 5, 6] as const;
 const COPIED_DURATION_MS = 2000;
 
 export function App({ content }: AppProps) {
@@ -90,6 +91,12 @@ export function App({ content }: AppProps) {
                     </div>
                     <div className="glide">
                         <NextScene scene={next.scene} />
+                    </div>
+
+                    <div className="progress">
+                        {STOP_INDICES.map((index) => (
+                            <i key={index} />
+                        ))}
                     </div>
                 </div>
 
