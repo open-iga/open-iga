@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0 (2027-01-01)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+* chore: update console by @renovate[bot] in https://github.com/open-iga/open-iga/pull/91
+* chore: update core by @renovate[bot] in https://github.com/open-iga/open-iga/pull/92
+* chore: rewrite the README and change the license to Apache 2.0 by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/94
+* chore: add depguard layer import rules by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/95
+* chore: link to the website from the README by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/100
+* feat: tenant scoped connector config by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/105
+* chore: workflow feature flags by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/106
+* feat: support tenant-scoped env vars in console onboarding and tenant management by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/107
+
+
+**Full Changelog**: https://github.com/open-iga/open-iga/compare/v0.4.0...v0.5.0
+
 ## 0.4.0 (2026-12-30)
 
 ## What's Changed
