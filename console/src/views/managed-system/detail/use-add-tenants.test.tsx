@@ -4,6 +4,7 @@ import { mockHttpHandlers, mockServer } from '@/test-utils/msw.ts';
 import { HttpResponse } from 'msw';
 import { act, renderHook } from '@testing-library/react';
 import { Wrapper } from '@/test-utils/common-wrappers.tsx';
+import { fetchClient } from '@/utils/openapi/client.ts';
 
 vi.mock('@/utils/openapi/client.ts');
 
@@ -74,7 +75,29 @@ describe('useAddTenants', () => {
         });
 
         expect(ok).toBe(false);
-        expect(mockedToastError).toHaveBeenCalledWith(message);
+        expect(mockedToastError).toHaveBeenCalledWith('managedSystems.detail.tenantsPanel.addError', {
+            description: message,
+        });
+        expect(mockedToastSuccess).not.toHaveBeenCalled();
+    });
+
+    it('should surface the error message when fetchClient rejects as production middleware does', async () => {
+        const message =
+            'required env variables are not set on the core: tenant "123456789012": AWS_REGION__123456789012';
+        const postSpy = vi.spyOn(fetchClient, 'POST').mockRejectedValueOnce(new Error(message));
+
+        const { result } = renderHook(() => useAddTenants('sys-1'), { wrapper: Wrapper });
+
+        let ok = true;
+        await act(async () => {
+            ok = await result.current.addTenants([{ externalId: '123456789012', name: 'Production' }]);
+        });
+
+        postSpy.mockRestore();
+        expect(ok).toBe(false);
+        expect(mockedToastError).toHaveBeenCalledWith('managedSystems.detail.tenantsPanel.addError', {
+            description: message,
+        });
         expect(mockedToastSuccess).not.toHaveBeenCalled();
     });
 });
