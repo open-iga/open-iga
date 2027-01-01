@@ -73,8 +73,8 @@ const ReviewPanel = ({ spec, missingEnvVars }: { spec: ConnectorSpec; missingEnv
                 </div>
             </div>
             {missingEnvVars.length > 0 && (
-                <div className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-                    <ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+                <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+                    <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden />
                     <div className="flex flex-col gap-1 text-sm">
                         <p className="font-medium">{t('managedSystems.onboard.review.missingEnvHeading')}</p>
                         <p className="text-xs leading-relaxed text-muted-foreground">
@@ -248,10 +248,7 @@ export const OnboardingSheet = () => {
                                     >
                                         {t('managedSystems.onboard.reject')}
                                     </Button>
-                                    <Button
-                                        disabled={busy || missingEnvVars.length > 0}
-                                        onClick={() => setTenantStep(true)}
-                                    >
+                                    <Button disabled={busy} onClick={() => setTenantStep(true)}>
                                         {t('managedSystems.onboard.next')}
                                     </Button>
                                 </>
