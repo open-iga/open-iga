@@ -16,7 +16,7 @@ IGA is notorious for hard onboarding. Even to try a product, you often need a sa
 - **Easy to try.** One binary, one empty PostgreSQL database and your credentials. No server, sign-in or web app is needed to get the first findings.
 - **LLM-native.** The binary contains step-by-step skills and the full documentation. All commands have JSON output, so an agent can do the setup and explain the result.
 - **Read-only first.** Look at real findings before you trust it with more.
-- **Developer-first.** Connectors are plain TypeScript, compiled to WebAssembly. Write one for your internal tool and test it from the command line.
+- **Developer-first.** Connectors are plain TypeScript, compiled to WebAssembly. Write one for any tool with a public HTTPS API, and test it from the command line.
 - **Open source and self-hosted.** Your identity data stays in your own database.
 
 ## Quick start with an LLM
@@ -36,10 +36,12 @@ IGA is notorious for hard onboarding. Even to try a product, you often need a sa
 
    ```text
    Find identity drift between our HR system and our apps with OpenIGA.
+   Never read .env or ask for secrets in chat.
    Run `open-iga skills` first and follow the identity-drift skill.
+   If a system has no connector, tell me and offer to write one with the build-connector skill.
    ```
 
-The agent inspects the connectors, tells you which credentials to put in `.env`, starts a temporary database, runs the check and reports the findings. The skill tells the agent never to read `.env` and never to ask for a secret in the chat.
+The agent inspects each connector, shows its allowed domains and endpoints for your approval, and tells you which credentials to put in `.env`. Only after you approve and confirm `.env` is ready does it start a temporary database, add the connectors, run the check and report the findings. The skills tell the agent never to read `.env` and never to ask for a secret in chat.
 
 The findings contain names of accounts and email addresses, and the agent reads them. Use an LLM that your company allows for this data.
 
@@ -110,9 +112,10 @@ Details: [egress](docs/egress.md), [connector runtime](docs/connector_runtime.md
 
 ## Connectors
 
-The connectors and the SDK are in [open-iga/plugins](https://github.com/open-iga/plugins). OpenIGA accepts any connector that is built with the SDK, also your own:
+The connectors and the SDK are in [open-iga/plugins](https://github.com/open-iga/plugins). OpenIGA accepts any connector that is built with the SDK, also your own. To write a connector with an LLM, run `open-iga skills build-connector`:
 
 ```sh
+open-iga skills build-connector
 open-iga connector inspect --wasm my-connector.wasm
 open-iga connector test --help
 ```
@@ -132,7 +135,7 @@ You can run the read-only drift check on production systems with read-only crede
 No. All commands work without one. OpenIGA itself sends no data to an LLM.
 
 **Which HR systems and apps does it support?**
-Personio and AWS IAM today. You can write a connector for other systems with the [connector SDK](https://www.npmjs.com/package/@open-iga/connector-sdk).
+Personio and AWS IAM today. You can write a connector for other systems with the [connector SDK](https://www.npmjs.com/package/@open-iga/connector-sdk) (or let an LLM build one with `open-iga skills build-connector`).
 
 ## Documentation
 

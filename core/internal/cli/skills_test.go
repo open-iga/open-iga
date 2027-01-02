@@ -34,25 +34,27 @@ func TestSkillsCommand(t *testing.T) {
 	})
 
 	t.Run("prints a skill by its name", func(t *testing.T) {
-		expected, err := os.ReadFile(filepath.Join(skillsDir, "identity-drift", "SKILL.md"))
-		require.NoError(t, err)
+		for _, name := range []string{"build-connector", "identity-drift"} {
+			expected, err := os.ReadFile(filepath.Join(skillsDir, name, "SKILL.md"))
+			require.NoError(t, err)
 
-		stdout, stderr, err := executeCommand(t, buildTestRootCommand(), "skills", "identity-drift")
-		require.NoError(t, err, stderr)
-		assert.Equal(t, string(expected), stdout)
+			stdout, stderr, err := executeCommand(t, buildTestRootCommand(), "skills", name)
+			require.NoError(t, err, stderr)
+			assert.Equal(t, string(expected), stdout)
 
-		stdout, stderr, err = executeCommand(t, buildTestRootCommand(), "skills", "identity-drift", "--json")
-		require.NoError(t, err, stderr)
+			stdout, stderr, err = executeCommand(t, buildTestRootCommand(), "skills", name, "--json")
+			require.NoError(t, err, stderr)
 
-		var result skillOutput
-		require.NoError(t, json.Unmarshal([]byte(stdout), &result))
-		assert.Equal(t, skillOutput{Name: "identity-drift", Content: string(expected)}, result)
+			var result skillOutput
+			require.NoError(t, json.Unmarshal([]byte(stdout), &result))
+			assert.Equal(t, skillOutput{Name: name, Content: string(expected)}, result)
+		}
 	})
 
 	t.Run("fails and lists the skills when the name is unknown", func(t *testing.T) {
 		_, stderr, err := executeCommand(t, buildTestRootCommand(), "skills", "missing")
 
 		require.Error(t, err)
-		assert.Contains(t, stderr, `unknown skill "missing": pass one of: identity-drift`)
+		assert.Contains(t, stderr, `unknown skill "missing": pass one of: build-connector, identity-drift`)
 	})
 }
