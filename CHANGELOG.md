@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 (2027-01-02)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+* feat: add build-connector skill to the CLI by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/110
+* chore: run the labeler on pull_request by @Prasanna-ramesh in https://github.com/open-iga/open-iga/pull/112
+
+
+**Full Changelog**: https://github.com/open-iga/open-iga/compare/v0.5.0...v0.6.0
+
 ## 0.5.0 (2027-01-01)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
