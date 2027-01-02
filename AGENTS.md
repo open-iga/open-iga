@@ -33,8 +33,10 @@ The CLI test connector (`core/internal/cli/testdata/connector`) is a connector b
 - Review findings (CodeRabbit, code review): check the finding against the code first, and say whether it is valid and what it costs before changing anything.
 - I review all the work, so do not commit or push unless I ask.
 - Commits: `feat:`, `fix:`, `refactor:` or `chore:` prefix, one line with a precise summary. Leave PR descriptions empty; CodeRabbit fills them in.
-- When a change affects a feature's behavior, rules, interfaces or errors, update its file in `docs/` in the same PR. When you add or remove a doc, update `llms.txt`. When you add or remove a skill in `skills/`, update `skills/skills.txt`.
+- When a change affects a feature's behavior, rules, interfaces or errors, update its file in `docs/` in the same PR. When you add or remove a doc, update `llms.txt` and `website/content/docs.ts`. When you add or remove a skill in `skills/`, update `skills/skills.txt`.
   - Update `docs/` only for feature changes, not for development setup. Development setup goes in this file.
+  - A merge to `main` puts the website live. Keep the doc of a feature that is not released as `hidden: 'unreleased'` in `website/content/docs.ts`, and do not write about the feature on the website as if it is available.
+  - Before you merge a release PR, give each `unreleased` doc of that release a `group`. Only `internal` docs stay hidden: features that a user cannot start or see.
 - Never create huge PRs. Use stacked PRs when a change has more than 1000 lines (not counting generated code) or more than 25 files.
 
 ## Code style

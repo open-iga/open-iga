@@ -1,5 +1,5 @@
 ---
-title: Built for LLMs, not retrofitted
+title: Skills guide. The CLI does the work.
 scene:
   title: Core
   subtitle: open-iga, one binary
@@ -22,4 +22,4 @@ scene:
     name: PostgreSQL
     detail: Your own database
 ---
-Core is one binary with everything in it: a CLI, skills and docs for your LLM, workflows, and a WASM sandbox with egress control. A connector gets only the secrets it declares. You just bring PostgreSQL.
+Your LLM follows a skill, and the CLI does each step with fixed commands and JSON output. The same binary is also the server, and its docs work offline. You bring PostgreSQL.

@@ -1,8 +1,4 @@
-import '@fontsource-variable/inter';
-import '@fontsource-variable/geist-mono';
-import './styles/tokens.css';
-import './styles/layout.css';
-import './styles/scenes.css';
+import './styles/index.css';
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import content from 'virtual:website-content';

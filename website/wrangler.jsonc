@@ -1,6 +1,8 @@
 {
     "name": "open-iga",
     "compatibility_date": "2026-12-31",
+    "workers_dev": false,
+    "preview_urls": true,
     "assets": {
         "directory": "./dist"
     },

@@ -1,8 +1,8 @@
 ---
-title: 'The first job: identity drift'
-note: Your agent sees the names and emails it finds, so use an LLM your company allows.
+title: Who left, but still has access?
+note: OpenIGA sends nothing to an LLM. If your agent runs the check, it reads the names and emails in the result, so use an LLM your company allows.
 scene:
   callout: Bob left. Still open.
   detail: bob@acme.com, iam-user
 ---
-People leave, and their accounts stay open. The beta compares your HR list with your accounts and shows you which ones. It only reads.
+OpenIGA compares the people in HR with the enabled accounts in your apps. It shows accounts whose owner left, and accounts that match nobody in HR. It matches by email, so check each finding before you act.

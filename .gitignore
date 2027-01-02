@@ -15,3 +15,4 @@ node_modules
 core/internal/cli/embedded_docs/
 core/internal/cli/embedded_skills/
 core/internal/api/embedded_console/
+website/build/generated/

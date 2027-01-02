@@ -18,7 +18,8 @@ scene:
     - name: JML
       detail: Joiner, mover, leaver
       status: Later
-    - name: Many more governance flows
+    - name: Many more workflows
+      detail: JML is not the end
       status: Later
 ---
-We’re building a full governance tool: who has access, why, and when it should end. The beta is how we find out if the first piece earns your trust.
+Today OpenIGA only reads, to earn your trust first. Later come grant and revoke, approvals, and joiner, mover and leaver flows. We will not stop there: many more governance workflows will follow.

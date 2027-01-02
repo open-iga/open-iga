@@ -12,6 +12,7 @@ describe('seo files', () => {
 
         expect(buildRobotsText(testSite)).toContain('Sitemap: https://example.com/sitemap.xml');
         expect(buildSitemap(testSite)).toContain('<loc>https://example.com/</loc>');
+        expect(buildSitemap(testSite, ['/docs/egress'])).toContain('<loc>https://example.com/docs/egress</loc>');
         expect(image?.attrs?.content).toBe('https://example.com/og-image.png');
     });
 

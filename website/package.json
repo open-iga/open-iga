@@ -4,12 +4,13 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build && bun run build/prerender.ts",
+    "generate": "bun build/generate-doc-files.ts",
+    "dev": "bun run generate && vite",
+    "build": "bun run typecheck && vite build && bun run build/prerender.ts",
     "preview": "vite preview",
-    "typecheck": "tsc -b --force",
-    "lint": "bun lint --no-script src build",
-    "pretty": "bun fmt src build",
+    "typecheck": "bun run generate && tsc -b --force",
+    "lint": "bun run typecheck && bun lint --no-script src build content",
+    "pretty": "bun fmt src build content/docs.ts",
     "test": "vitest run"
   },
   "dependencies": {

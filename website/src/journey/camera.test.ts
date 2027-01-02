@@ -21,13 +21,13 @@ describe('camera', () => {
     });
 
     it('interpolates phone camera width between stops', () => {
-        const atZero = computeCamera(0, 390, 354, false, 1440);
-        const atHalf = computeCamera(0.5, 390, 354, false, 1440);
-        const atOne = computeCamera(1, 390, 354, false, 1440);
+        const atDrift = computeCamera(1, 390, 354, false, 1440);
+        const atHalf = computeCamera(1.5, 390, 354, false, 1440);
+        const atCore = computeCamera(2, 390, 354, false, 1440);
 
-        expect(atZero.x).toBe(0);
-        expect(atZero.scale).toBeGreaterThan(atHalf.scale);
-        expect(atHalf.scale).toBeGreaterThan(atOne.scale);
+        expect(atDrift.x).toBe(0);
+        expect(atDrift.scale).toBeGreaterThan(atHalf.scale);
+        expect(atHalf.scale).toBeGreaterThan(atCore.scale);
     });
 
     it('computes target position across sticky stops with smoothstep transitions', () => {

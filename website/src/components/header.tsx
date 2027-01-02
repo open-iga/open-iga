@@ -3,6 +3,7 @@ import type { SiteContent } from '../content/types.ts';
 
 type HeaderProps = {
     site: SiteContent;
+    homeHref?: string;
 };
 
 function closeMenu(event: MouseEvent<HTMLAnchorElement>): void {
@@ -13,11 +14,11 @@ function closeMenu(event: MouseEvent<HTMLAnchorElement>): void {
     }
 }
 
-export function Header({ site }: HeaderProps) {
+export function Header({ site, homeHref = '#top' }: HeaderProps) {
     return (
         <header className="head">
-            <a className="head-logo" href="#top" aria-label={site.homeLabel}>
-                <img src="./logo.svg" alt={site.logoAlt} width={157} height={34} />
+            <a className="head-logo" href={homeHref} aria-label={site.homeLabel}>
+                <img src="/logo.svg" alt={site.logoAlt} width={157} height={34} />
             </a>
 
             <nav className="nav" aria-label={site.navLabel}>
