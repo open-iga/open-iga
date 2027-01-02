@@ -12,6 +12,7 @@ Reference: `open-iga <command> --help`, `open-iga docs docs/workflow_identity_dr
 ## Rules
 
 - Never ask for secret values in chat. Never read, print, or write `.env`.
+- Always inspect every connector first, show all `allowedDomains` and `endpoints` to the user, and wait for explicit approval before starting Postgres, running `connector add`, or running `drift run` — even if `.env` is already set.
 - Always start a new, empty Postgres container. Never use an existing database; commands run migrations and save data.
 - Never print `DATABASE_URL` or the Postgres password.
 - Use `--wasm` only for a connector that the user built. For a connector from the internet, use `--url` with `--sha` from the publisher. Never download a `.wasm` file to pass with `--wasm`, and never compute the sha256 yourself for `--sha`.
@@ -23,9 +24,9 @@ Reference: `open-iga <command> --help`, `open-iga docs docs/workflow_identity_dr
 Follow the steps in this order. Do not start a step before the one before it is done.
 
 1. Check the tools, and ask the user for the systems, tenants and connectors (steps 1 to 3).
-2. Inspect each connector. From the output, give the user the egress if they ask for it (step 3), and the env vars (step 4).
-3. Wait until the user has set the env vars in `.env` (step 4).
-4. Start Postgres and onboard each connector with `connector add` (steps 5 and 6).
+2. Inspect each connector. Show all `allowedDomains` and `endpoints` (step 3) and the env vars (step 4).
+3. Wait until the user explicitly approves the `allowedDomains` and `endpoints` of every connector and confirms `.env` is ready (steps 3 and 4).
+4. Only after approval, start Postgres and onboard each connector with `connector add` (steps 5 and 6).
 5. Run identity drift and report the findings (steps 7 and 8).
 6. Clean up, also after a failure (step 9).
 
@@ -78,8 +79,9 @@ Check `type` in the JSON output: you must have exactly one `source` and at least
 
 The output also has the egress of the connector: `allowedDomains` (the hosts that it can reach) and the `endpoints` of each operation (`method`, `url`, `description`). open-iga blocks all other requests.
 
-- If the user asks for the egress, show both. Identity drift runs only the `list` operations of the `identity` and `account-action` kinds, so mark their endpoints.
-- For a connector that is not from `open-iga/plugins`, always show `allowedDomains` and ask the user if they are correct, because the connector can send the credentials to these domains.
+- For **every** connector (including connectors from `open-iga/plugins`, another publisher, or built by the user), always show all `allowedDomains` and all `endpoints` (`method`, `url`, `description`) from the inspect output. For a local `--wasm` connector, also record its `sha256` from the inspect output.
+- Ask the user to explicitly approve the `allowedDomains` and `endpoints` of every connector before continuing, because the connector can send credentials to these hosts and endpoints.
+- Do **not** start Postgres or run `connector add` until the user explicitly approves them.
 
 ### 4. Ask the user to fill `.env`
 
@@ -87,7 +89,7 @@ List the `name`, `description` and `required` of every variable in the top-level
 
 When a system has two or more tenants, also list the exact tenant-scoped `<VAR>__<TENANT>` names alongside the shared names (where `<TENANT>` is the tenant `externalId` in uppercase with every character outside `A-Z0-9` replaced by `_`). Ask the user which values are shared across all tenants (for example `AWS_REGION`) and which belong to each tenant (for example credentials or role ARNs).
 
-Ask the user to put the values in `.env` as `NAME=value` lines, and to keep `.env` out of git. Note that an empty scoped variable (like `VAR__TENANT=`) does not fall back to the shared `VAR`. Wait until the user confirms `.env` is ready.
+Ask the user to put the values in `.env` as `NAME=value` lines, and to keep `.env` out of git. Note that an empty scoped variable (like `VAR__TENANT=`) does not fall back to the shared `VAR`. Wait until the user explicitly approves the `allowedDomains` and `endpoints` from step 3 and confirms `.env` is ready (even if `.env` already exists, do not proceed without egress approval).
 
 ### 5. Start a temporary Postgres container
 
@@ -111,7 +113,7 @@ Continue only when it prints `accepting connections`. Remember the container nam
 
 ### 6. Add each connector
 
-Run this once per connector, one after the other. It reads the port and the password from the container, and sets `DATABASE_URL` only for this command (it wins over `.env`). Repeat `--tenant <externalId>[=<name>]` for multiple tenants.
+Run this only after the user has explicitly approved every connector's `allowedDomains` and `endpoints` (step 3) and confirmed `.env` is ready (step 4). For a local `--wasm` connector, run `open-iga connector inspect --wasm "<path>"` again right before `connector add --wasm` and verify its `sha256` still matches step 3; if it changed, stop and repeat step 3 approval. Run `connector add` once per connector, one after the other. It reads the port and the password from the container, and sets `DATABASE_URL` only for this command (it wins over `.env`). Repeat `--tenant <externalId>[=<name>]` for multiple tenants.
 
 ```sh
 RT=<runtime> NAME=<container-name>

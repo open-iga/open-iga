@@ -4,4 +4,5 @@
 
 Print a skill with `open-iga skills <name>`, then follow its steps.
 
+- build-connector: write, compile to WASM, inspect, and test an OpenIGA source or sink connector in TypeScript with `@open-iga/connector-sdk` (Bun for build/test tooling; runs as WASM in QuickJS).
 - identity-drift: find the enabled accounts of people who left HR and the accounts that have no owner. It needs only the CLI, Docker or Podman, and the credentials of the connectors.
