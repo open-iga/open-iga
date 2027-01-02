@@ -32,7 +32,7 @@ Reference: `open-iga docs docs/egress.md`, `connector_cli.md`, `connector_runtim
 3. Scaffold the project (step 4).
 4. Write `list` first (step 5), then pass Gate A: `bun check`, compile, `open-iga connector inspect` (step 6).
 5. Pass Gate B: test the compiled `.wasm` on the real `open-iga` runtime (step 7).
-6. Implement the remaining schema operations (write/entitlements) if building a complete connector rather than beta-only `list` (step 8).
+6. Implement the remaining schema operations (write/entitlements) if building a complete connector rather than beta-only `list` (step 8), then repeat Gate A and Gate B before handoff.
 7. Hand off `.wasm`, sha256, config, egress, and unverified items (step 9).
 
 ## Steps
@@ -126,7 +126,7 @@ declare const console: { log(...d: unknown[]): void; warn(...d: unknown[]): void
 For SDK container tests, add `bunfig.toml` (`[test]\npreload = ['./test-setup.ts']`) and `test-setup.ts` (set `coreVersion` to your installed `open-iga --version`, e.g. `0.5.0`):
 ```ts
 import { setupTestContainer } from '@open-iga/connector-sdk/test';
-setupTestContainer({ coreVersion: '0.5.0', hosts: ['api.acme.example'] });
+setupTestContainer({ coreVersion: '0.5.0', hosts: ['demo.acme.example'] });
 ```
 
 Add `src/utils/client.ts` (`safeFetch` + UTF-8 `toBase64` for Basic auth since `btoa`/`Buffer` are missing):
@@ -338,7 +338,7 @@ open-iga connector test --wasm .open-iga/<Name>.wasm --kind identity --resource 
 | | `read` | `accountId` | `entitlementIds[]` |
 | `registerIdentities` | `list` | `cursor?` | `identities[] {identityId, status, email?, firstname, lastname, managerId?, metadata?}, nextCursor?` |
 
-Every write op must be idempotent (`create` on a verified existing account returns `{ accountId, created: false }` and changes nothing). Deliver temporary passwords only via `sendEmail({ template: 'credentials', reason: 'onboarded' | 'reenabled', system, loginUrl, username, password, passwordChangeRequired })` from `@open-iga/connector-sdk` (host injects recipient). On `0.5.0`, write/entitlement ops run only in `connector test` (`inspect`/`add` ignore disabled features).
+Every write op must be idempotent (`create` on a verified existing account returns `{ accountId, created: false }` and changes nothing). Deliver temporary passwords only via `sendEmail({ template: 'credentials', reason: 'onboarded' | 'reenabled', system, loginUrl, username, password, passwordChangeRequired })` from `@open-iga/connector-sdk` (host injects recipient). On `0.5.0`, write/entitlement ops run only in `connector test` (`inspect`/`add` ignore disabled features). After adding these operations, repeat **Gate A** (`bun check`, `bun run compile`, `open-iga connector inspect --wasm`) and **Gate B** (tests covering the new operations) before handoff.
 
 ### 9. Hand off
 
