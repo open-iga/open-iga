@@ -78,6 +78,17 @@ html.docs-root {
     color: var(--color-text-muted);
 }
 
+.docs-note {
+    margin: 16px 0 0;
+    font-size: 17px;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+}
+
+.docs-note code {
+    white-space: nowrap;
+}
+
 .docs-body {
     color: var(--color-text-body);
     font-size: 17px;

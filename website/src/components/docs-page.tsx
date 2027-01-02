@@ -79,6 +79,9 @@ function Index({ docs }: { docs: DocsContent }) {
                 {docs.title}
             </h1>
             <p className="docs-lead">{docs.description}</p>
+            <p className="docs-note">
+                {docs.offlineNote.text} <code>{docs.offlineNote.command}</code>
+            </p>
             {docs.groups.map(({ label, pages }) => (
                 <section key={label} className="docs-group">
                     <h2>{label}</h2>

@@ -31,6 +31,10 @@ export const docsText = {
     title: 'OpenIGA documentation',
     description:
         'How OpenIGA works, for people and LLMs. Set it up, find accounts of people who left, and see what a connector can and cannot do.',
+    offlineNote: {
+        text: 'These docs also ship inside the CLI, so LLMs can read them completely offline:',
+        command: 'open-iga docs',
+    },
     navLabel: 'Documentation',
     indexLabel: 'All docs',
 } as const;

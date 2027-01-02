@@ -164,6 +164,7 @@ export type DocGroup = {
 export type DocsContent = {
     title: string;
     description: string;
+    offlineNote: { text: string; command: string };
     navLabel: string;
     indexLabel: string;
     groups: DocGroup[];
