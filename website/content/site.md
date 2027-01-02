@@ -27,6 +27,8 @@ nav:
     href: '#workflow'
   - label: What’s next
     href: '#next'
+  - label: Docs
+    href: /docs/
 buttons:
   copyPrompt: Copy the setup prompt
   copied: Copied
@@ -36,7 +38,7 @@ footer:
   navLabel: Footer
   links:
     - label: Docs
-      href: https://github.com/open-iga/open-iga/tree/main/docs
+      href: /docs/
     - label: GitHub
       href: https://github.com/open-iga/open-iga
     - label: Plugins

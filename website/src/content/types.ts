@@ -146,3 +146,27 @@ export type WebsiteContent = {
     next: NextContent;
     setupPrompt: string;
 };
+
+export type DocPage = {
+    file: string;
+    href: string;
+    title: string;
+    summaryHtml: string;
+    description: string;
+    bodyHtml: string;
+};
+
+export type DocGroup = {
+    label: string;
+    pages: DocPage[];
+};
+
+export type DocsContent = {
+    title: string;
+    description: string;
+    navLabel: string;
+    indexLabel: string;
+    noteLabel: string;
+    versionNoteHtml: string;
+    groups: DocGroup[];
+};

@@ -8,8 +8,12 @@ const OPERATING_SYSTEMS = 'Linux, macOS, Windows';
 const PLUGINS_URL = 'https://github.com/open-iga/plugins';
 const SDK_URL = 'https://www.npmjs.com/package/@open-iga/connector-sdk';
 
+export function buildImageUrl(site: SiteContent): string {
+    return new URL(IMAGE_FILE, site.url).href;
+}
+
 export function buildSeoTags(site: SiteContent): HtmlTagDescriptor[] {
-    const imageUrl = new URL(IMAGE_FILE, site.url).href;
+    const imageUrl = buildImageUrl(site);
 
     return [
         createMeta('property', 'og:site_name', site.name),
@@ -31,10 +35,12 @@ export function buildRobotsText(site: SiteContent): string {
     return `User-agent: *\nAllow: /\n\nSitemap: ${new URL('sitemap.xml', site.url).href}\n`;
 }
 
-export function buildSitemap(site: SiteContent): string {
+export function buildSitemap(site: SiteContent, paths: string[] = []): string {
+    const urls = [site.url, ...paths.map((path) => new URL(path, site.url).href)];
+
     return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-    <url><loc>${site.url}</loc></url>
+${urls.map((url) => `    <url><loc>${url}</loc></url>`).join('\n')}
 </urlset>
 `;
 }

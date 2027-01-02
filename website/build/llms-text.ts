@@ -1,7 +1,7 @@
-import type { LinkItem, WebsiteContent } from '../src/content/types.ts';
+import type { DocsContent, LinkItem, WebsiteContent } from '../src/content/types.ts';
 import { readMarkdownBody } from './content.ts';
 
-export function buildLlmsText(contentDir: string, content: WebsiteContent): string {
+export function buildLlmsText(contentDir: string, content: WebsiteContent, docs: DocsContent): string {
     const { site, hero, core, wasm, egress, workflow, drift, next, setupPrompt } = content;
     const modules = [...core.scene.modules, core.scene.database].map(({ name, detail }) => `- ${name}: ${detail}`);
     const layers = next.scene.layers.map(({ name, detail, status }) => {
@@ -9,6 +9,11 @@ export function buildLlmsText(contentDir: string, content: WebsiteContent): stri
 
         return `- ${label}: ${status}`;
     });
+
+    const docLines = docs.groups.flatMap(({ pages }) =>
+        pages.map(({ title, href, description }) => `- [${title}](${new URL(href, site.url).href}): ${description}`),
+    );
+    const links = [site.docsIndex, ...site.footer.links, next.secondaryAction];
 
     const blocks = [
         `# ${site.title}`,
@@ -32,13 +37,15 @@ export function buildLlmsText(contentDir: string, content: WebsiteContent): stri
         layers.join('\n'),
         `## ${site.buttons.promptLabel}`,
         setupPrompt,
+        '## Docs',
+        docLines.join('\n'),
         '## Links',
-        [site.docsIndex, ...site.footer.links, next.secondaryAction].map(formatLink).join('\n'),
+        links.map((link) => formatLink(link, site.url)).join('\n'),
     ];
 
     return `${blocks.join('\n\n')}\n`;
 }
 
-function formatLink({ label, href }: LinkItem): string {
-    return `- [${label}](${href})`;
+function formatLink({ label, href }: LinkItem, siteUrl: string): string {
+    return `- [${label}](${new URL(href, siteUrl).href})`;
 }

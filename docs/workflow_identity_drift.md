@@ -10,7 +10,7 @@ Identity drift finds access that should not exist: accounts of people who left t
 
 ## Terms
 
-- **HR source**: the one source system, for example Personio, that lists the people of the company. See [Identity sync workflow](workflow_identity_sync.md).
+- **HR source**: the one source system, for example Personio, that lists the people of the company.
 - **Owner**: the person in HR with the same email as the account. The email match ignores case. An identity without an HR record is not an owner, for example a person who only signs in to the console.
 - **Present owner**: an owner with at least one HR record that is `active` or `pending`, and that the identity sync of the run listed.
 - **Finding**: one enabled human account with no present owner.
