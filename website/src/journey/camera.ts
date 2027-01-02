@@ -20,7 +20,7 @@ const TILT = 52;
 const TURN = -25;
 const SCENE_WIDTH = 1130;
 const SCENE_HEIGHT = 940;
-const PHONE_WIDTHS = [860, 1170, 1170, 1160, 1060, 1000, 900] as const;
+const PHONE_WIDTHS = [860, 1000, 1170, 1170, 1160, 1060, 900] as const;
 
 export function clamp(value: number, min = 0, max = 1): number {
     return Math.max(min, Math.min(max, value));

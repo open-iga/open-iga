@@ -286,10 +286,6 @@ header.head::before {
     font-weight: 600;
 }
 
-.copy--next .copy-actions {
-    margin-top: 24px;
-}
-
 .btn-primary {
     background: var(--color-primary);
     color: var(--color-text-strong);
@@ -307,34 +303,6 @@ header.head::before {
     border-radius: 999px;
     padding: 13px 26px;
     font-size: 18px;
-    font-weight: 600;
-}
-
-.pbox {
-    margin-top: 28px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 14px;
-    padding: 18px 20px;
-}
-
-.prompt {
-    margin: 0 0 14px;
-    white-space: pre-wrap;
-    font-family: var(--font-mono);
-    font-size: 14px;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
-}
-
-.btn-prompt {
-    min-height: 44px;
-    padding: 0 18px;
-    border-radius: 999px;
-    border: 1px solid var(--color-primary-light);
-    background: transparent;
-    color: var(--color-primary-light);
-    font-size: 16px;
     font-weight: 600;
 }
 
@@ -381,16 +349,6 @@ footer.foot {
     .hold {
         align-items: flex-start;
         padding-top: 96px;
-    }
-
-    .prompt {
-        display: none;
-    }
-
-    .pbox {
-        background: none;
-        border: 0;
-        padding: 0;
     }
 
     .stop:last-child .hold {
@@ -473,19 +431,8 @@ footer.foot {
         padding: 9px 16px;
     }
 
-    .copy .copy-actions,
-    .copy .pbox {
+    .copy .copy-actions {
         margin-top: 14px;
-    }
-
-    .prompt {
-        display: none;
-    }
-
-    .pbox {
-        background: none;
-        border: 0;
-        padding: 0;
     }
 
     footer.foot {
@@ -494,12 +441,12 @@ footer.foot {
 }
 
 @media (max-width: 639px), (max-width: 1023px) and (max-aspect-ratio: 13/10) {
-    /* The scene gets the height that the longest text (344px) does not need. */
+    /* The scene gets the height that the longest text (376px) does not need. */
     .page {
         --head: 64px;
         --stage: clamp(
-            var(--vh, 100vh) * 0.34,
-            var(--vh, 100vh) - var(--head) - 344px,
+            var(--vh, 100vh) * 0.3,
+            var(--vh, 100vh) - var(--head) - 376px,
             min(var(--vh, 100vh) * 0.56, 105vw)
         );
     }
@@ -518,16 +465,6 @@ footer.foot {
 
     footer.foot {
         padding: 20px;
-    }
-
-    .prompt {
-        display: none;
-    }
-
-    .pbox {
-        background: none;
-        border: 0;
-        padding: 0;
     }
 
     .journey {
@@ -549,27 +486,28 @@ footer.foot {
     }
 
     .progress {
-        position: absolute;
+        position: fixed;
         z-index: 1;
-        left: 50%;
-        bottom: 4px;
-        translate: -50% 0;
+        right: 8px;
+        top: calc((var(--vh, 100vh) + var(--head)) / 2);
+        translate: 0 -50%;
         display: flex;
+        flex-direction: column;
         gap: 6px;
     }
 
     .progress > i {
-        width: 8px;
-        height: 4px;
+        width: 4px;
+        height: 8px;
         border-radius: 999px;
         background: var(--color-border);
         transition:
-            width 0.4s,
+            height 0.4s,
             background-color 0.4s;
     }
 
     .progress > i[data-current='true'] {
-        width: 28px;
+        height: 28px;
         background: var(--color-primary-light);
     }
 
@@ -607,23 +545,13 @@ footer.foot {
         font-size: 15px;
     }
 
-    .copy-actions,
-    .copy--next .copy-actions,
-    .pbox {
-        margin-top: 20px;
-    }
-
-    .copy--next .copy-actions {
-        margin-top: 12px;
-    }
-
     .copy-actions {
+        margin-top: 20px;
         gap: 8px;
     }
 
     .btn-primary,
-    .btn-secondary,
-    .btn-prompt {
+    .btn-secondary {
         display: inline-flex;
         align-items: center;
         justify-content: center;

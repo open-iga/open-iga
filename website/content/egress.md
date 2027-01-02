@@ -1,5 +1,5 @@
 ---
-title: Only declared requests get out
+title: See where a connector can go
 scene:
   destination: hr.example.com
   gateLabel: Egress
@@ -12,4 +12,4 @@ scene:
     - DELETE /people
     - POST evil.example
 ---
-A connector lists the addresses it needs, and you see them first. The core blocks everything else, even when an LLM wrote the code.
+Each connector lists the hosts, methods and paths it needs. You see the list before you add it, and can use it for your own firewall rules. OpenIGA blocks every other host, method and path, and private addresses.

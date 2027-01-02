@@ -1,5 +1,5 @@
 ---
-title: Interrupted? It picks up again
+title: A failed check never looks clean
 scene:
   steps:
     - name: Read people
@@ -15,4 +15,4 @@ scene:
       detail: Up next
       status: pending
 ---
-Workflows turn governance into steps, and save each one. If a step fails, you get an error, never a half-true result.
+If a system cannot be read, the run fails and tells you why. You never get an empty list that only looks clean. After an interruption, the run continues from the last saved step.
