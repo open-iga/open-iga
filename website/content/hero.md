@@ -3,7 +3,7 @@ title: LLM-native identity governance
 primaryAction:
   label: Try the beta
   href: https://github.com/open-iga/open-iga#quick-start-with-an-llm
-note: Open source and self-hosted. The beta starts with identity drift, and it only reads.
+note: Open-source identity governance and administration (IGA). The beta only reads.
 scene:
   agentLabel: Your agent
   status: Working
