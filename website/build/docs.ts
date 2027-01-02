@@ -22,11 +22,9 @@ export function loadDocs(docsDir: string): DocsContent {
     const sources = publicFiles.map((file) => readDocSource(docsDir, file));
     const markdown = createDocsMarkdown(sources, hiddenFiles);
     const pages = sources.map((source) => buildDocPage(source, markdown));
-    const { versionNote, ...text } = docsText;
 
     return {
-        ...text,
-        versionNoteHtml: markdown.parseInline(versionNote, { async: false }),
+        ...docsText,
         groups: docGroups.map((label) => {
             const files = entries.filter(([, { group }]) => group === label).map(([file]) => file);
 

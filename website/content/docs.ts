@@ -33,6 +33,4 @@ export const docsText = {
         'How OpenIGA works, for people and LLMs. Set it up, find accounts of people who left, and see what a connector can and cannot do.',
     navLabel: 'Documentation',
     indexLabel: 'All docs',
-    noteLabel: 'Note',
-    versionNote: 'This describes the latest code. For your version, run `open-iga docs`.',
 } as const;

@@ -166,7 +166,5 @@ export type DocsContent = {
     description: string;
     navLabel: string;
     indexLabel: string;
-    noteLabel: string;
-    versionNoteHtml: string;
     groups: DocGroup[];
 };

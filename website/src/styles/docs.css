@@ -19,15 +19,16 @@ html.docs-root {
 }
 
 .docs-main {
-    grid-area: 1 / 2;
     min-width: 0;
 }
 
-.docs-nav {
-    grid-area: 1 / 1;
+.docs-sidebar {
     position: sticky;
     top: 100px;
     align-self: start;
+}
+
+.docs-nav {
     display: grid;
     gap: 24px;
     font-size: 16px;
@@ -52,18 +53,22 @@ html.docs-root {
     color: var(--color-primary-light);
 }
 
-.docs-back {
-    font-size: 16px;
-    color: var(--color-text-muted);
+.docs-menu {
+    display: none;
 }
 
 .docs-title {
-    margin: 12px 0 0;
+    margin: 0;
     font-size: 44px;
     line-height: 1.1;
     font-weight: 600;
     letter-spacing: -0.03em;
     text-wrap: balance;
+}
+
+/* The focus moves here when another doc opens, so a screen reader reads the title. */
+.docs-title:focus {
+    outline: none;
 }
 
 .docs-lead {
@@ -73,35 +78,7 @@ html.docs-root {
     color: var(--color-text-muted);
 }
 
-.docs-note {
-    margin: 28px 0 0;
-    padding: 4px 0 4px 16px;
-    border-left: 4px solid var(--color-info);
-    font-size: 16px;
-    color: var(--color-text-body);
-}
-
-.docs-note p {
-    margin: 0;
-}
-
-.docs-note .docs-note-label {
-    margin-bottom: 4px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
-    color: var(--color-info);
-}
-
-.docs-note svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-}
-
-.docs-entry .docs-body {
+.docs-body {
     color: var(--color-text-body);
     font-size: 17px;
     line-height: 1.65;
@@ -180,19 +157,9 @@ html.docs-root {
 
 @media (max-width: 1023px) {
     .docs {
-        display: block;
-        padding: 24px 20px 56px;
-    }
-
-    .docs-nav {
-        position: static;
-        margin-top: 56px;
-        padding-top: 28px;
-        border-top: 1px solid var(--color-border);
-    }
-
-    .docs-nav a {
-        padding: 9px 0;
+        grid-template-columns: 190px minmax(0, 1fr);
+        gap: 40px;
+        padding: 32px 20px 56px;
     }
 
     .docs-title {
@@ -201,5 +168,54 @@ html.docs-root {
 
     .docs-lead {
         font-size: 18px;
+    }
+}
+
+@media (max-width: 767px) {
+    html.docs-root {
+        scroll-padding-top: 140px;
+    }
+
+    .docs {
+        display: block;
+        padding-top: 0;
+    }
+
+    .docs-sidebar {
+        display: none;
+    }
+
+    .docs-menu {
+        display: block;
+        position: sticky;
+        top: var(--head, 76px);
+        z-index: 10;
+        margin: 0 -20px 28px;
+        background: var(--color-bg);
+        border-block: 1px solid var(--color-border);
+        font-size: 16px;
+    }
+
+    .docs-menu > summary {
+        padding: 12px 20px;
+        cursor: pointer;
+        font-weight: 600;
+    }
+
+    .docs-menu > .docs-nav {
+        position: absolute;
+        inset: 100% 0 auto;
+        max-height: 65vh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        box-sizing: border-box;
+        gap: 16px;
+        padding: 12px 20px 20px;
+        background: var(--color-surface);
+        border-block: 1px solid var(--color-border);
+    }
+
+    .docs-menu .docs-nav a {
+        padding: 9px 0;
     }
 }

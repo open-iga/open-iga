@@ -14,7 +14,7 @@ All visible text lives in `content/` as Markdown files with YAML frontmatter:
 - `setup-prompt.md`: raw prompt text copied to the clipboard as written.
 - `docs.ts`: which files of `../docs` are on the website, their group in the menu, and the other texts of the docs pages.
 
-The build makes one static page in `dist/docs/` from each feature doc in `../docs`. Edit the text there.
+The build makes one static page in `dist/docs/` from each feature doc in `../docs`. Edit the text there. `src/docs-navigation.ts` replaces only the text and the menu when a reader opens another doc. Without JavaScript, the browser loads the full page.
 
 To show a doc, give it a `group` in `content/docs.ts`. To hide it, give it `hidden: 'internal'` or `hidden: 'unreleased'`. `bun run lint` fails if a doc has no entry, or if a file name, a group or a reason does not exist. `bun run generate` writes the file names of `../docs` as a type for this check; the other commands run it first.
 

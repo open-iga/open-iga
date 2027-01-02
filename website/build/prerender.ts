@@ -17,6 +17,7 @@ const llmsPath = fileURLToPath(new URL('../dist/llms.txt', import.meta.url));
 const robotsPath = fileURLToPath(new URL('../dist/robots.txt', import.meta.url));
 const sitemapPath = fileURLToPath(new URL('../dist/sitemap.xml', import.meta.url));
 const placeholder = '<div id="root"></div>';
+const navigationPattern = /^docs-navigation-.*\.js$/;
 const fontPattern = /^(inter|geist-mono)-latin-wght-normal-.*\.woff2$/;
 const stylesheetPattern = /<link rel="stylesheet"[^>]*href="\.(\/assets\/[^"]+\.css)"/;
 
@@ -52,6 +53,7 @@ function writeDocs(): string[] {
             null,
             ...createFontPreloads(),
             createElement('link', { rel: 'stylesheet', href: stylesheetHref }),
+            createElement('script', { type: 'module', src: findAssets(navigationPattern, 1)[0] }),
         ),
     );
 
@@ -67,19 +69,17 @@ function writeDocs(): string[] {
 
 // Without a preload, the text first shows in a fallback font and then jumps.
 function createFontPreloads(): ReactNode[] {
-    const fonts = readdirSync(new URL('assets', distDir)).filter((file) => fontPattern.test(file));
+    return findAssets(fontPattern, 2).map((href) =>
+        createElement('link', { rel: 'preload', as: 'font', type: 'font/woff2', href, crossOrigin: 'anonymous' }),
+    );
+}
 
-    if (fonts.length !== 2) {
-        throw new Error(`dist/assets: expected 2 fonts to preload, found ${fonts.length}.`);
+function findAssets(pattern: RegExp, expectedCount: number): string[] {
+    const files = readdirSync(new URL('assets', distDir)).filter((file) => pattern.test(file));
+
+    if (files.length !== expectedCount) {
+        throw new Error(`dist/assets: expected ${expectedCount} files for ${pattern.source}, found ${files.length}.`);
     }
 
-    return fonts.map((file) =>
-        createElement('link', {
-            rel: 'preload',
-            as: 'font',
-            type: 'font/woff2',
-            href: `/assets/${file}`,
-            crossOrigin: 'anonymous',
-        }),
-    );
+    return files.map((file) => `/assets/${file}`);
 }
